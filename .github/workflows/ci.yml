@@ -15,17 +15,63 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    env:
+      COMPOSE_PROJECT_NAME: omnidine-web-ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: web
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: dinhdev-nu/omnidine-api
+          ref: 2baea546c953cf67993f853031250da73ad5bcab
+          path: api
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.10.0
+          package_json_file: web/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22.20.0
           cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            api/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Prepare the isolated API and inbox
+        id: prepare-api
+        working-directory: api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm env:setup
+          pnpm env:test:up
+          pnpm env:check --test
+
+      - name: Run browser tests against the test API
+        working-directory: api
+        run: |
+          NODE_ENV=test node dist/main.js &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:3002/health/ready
+          pnpm --dir ../web test:e2e
+
+      - name: Stop test dependencies
+        if: always() && steps.prepare-api.outcome != 'skipped'
+        working-directory: api
+        run: docker compose --profile test down --volumes --remove-orphans

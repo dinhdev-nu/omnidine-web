@@ -55,6 +55,7 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Running](#running)
+  - [Browser tests](#browser-tests)
 - [Project Structure](#project-structure)
 - [Scripts](#scripts)
 
@@ -85,7 +86,7 @@
 | **State Management** | [Zustand](https://zustand-demo.pmnd.rs/) | Quản lý global state (Auth, POS, User) nhỏ gọn |
 | **Routing** | [React Router DOM](https://reactrouter.com/) | Xử lý điều hướng đa tầng (Nested routing) |
 | **Networking** | [Axios](https://axios-http.com/) | HTTP Client với cơ chế Interceptors (Auth) |
-| **Icons & Animation** | [Lucide](https://lucide.dev/) + [Framer Motion](https://www.framer.com/motion/) | Hệ thống icon sắc nét và hiệu ứng mượt mà |
+| **Icons** | [Lucide](https://lucide.dev/) | Biểu tượng giao diện |
 
 ---
 
@@ -120,6 +121,26 @@ pnpm dev
 
 Mở `http://localhost:4028`. Nếu Vite chọn cổng khác, kiểm tra origin được BE cho phép trước khi thử đăng nhập.
 
+### Browser tests
+
+Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/2baea546c953cf67993f853031250da73ad5bcab). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm env:setup
+pnpm env:test:up
+NODE_ENV=test pnpm env:start
+```
+
+Với PowerShell, thay dòng cuối bằng hai lệnh `$env:NODE_ENV = "test"` và `pnpm env:start`. Khi [API test](http://127.0.0.1:3002/health/ready) đã sẵn sàng, mở terminal khác tại FE và để trống cổng 4028.
+
+```bash
+pnpm exec playwright install --only-shell chromium
+pnpm test:e2e
+```
+
+Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
+
 ---
 
 ## Project Structure
@@ -143,3 +164,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run lint` | Chạy ESLint để phân tích, tìm lỗi code và đảm bảo code style |
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
+| `pnpm test:e2e` | Kiểm thử đăng nhập và tài khoản trên desktop và mobile với API test |
