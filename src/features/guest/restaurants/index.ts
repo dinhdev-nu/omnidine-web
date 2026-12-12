@@ -9,7 +9,6 @@ export type {
   FeedFilter,
   FeedLocationSelection,
   FeedPost,
-  FeedUser,
   NearbyRestaurant,
   PostRestaurant,
   PromotionInfo,

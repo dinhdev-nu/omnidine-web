@@ -13,15 +13,6 @@ export interface FeedLocationSelection {
   district: SelectOption | null
 }
 
-export interface FeedUser {
-  full_name?: string | null
-  user_name?: string | null
-  email?: string | null
-  avatar_url?: string | null
-  avatar?: string | null
-  profileImage?: string | null
-}
-
 export interface NearbyRestaurant {
   id: string
   slug: string

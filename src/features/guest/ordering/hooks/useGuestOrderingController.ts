@@ -5,15 +5,11 @@ import { useFetch } from "@/hooks/useFetch"
 import { searchPublicMenu, getPublicMenu } from "@/services/menu"
 import { createPublicOrder } from "@/services/orders"
 import { getPublicTableByQrCode, listTables } from "@/services/tables"
-import { useUserStore } from "@/stores/user-store"
+import { useSessionStore } from "@/stores/session-store"
 import type { OperatingHours } from "@/types/domain/restaurant"
 import type { CreatePublicOrderPayload } from "@/types/domain/order"
 import type { TableListResponse } from "@/types/domain/table"
-import type {
-  CartItem,
-  OrderingMenuItem,
-  OrderingUser,
-} from "@/features/guest/ordering"
+import type { CartItem, OrderingMenuItem } from "../types"
 
 export type PublicOrderType = CreatePublicOrderPayload["order_type"] | ""
 interface GuestOrderingState {
@@ -213,8 +209,9 @@ export function useGuestOrderingController({
   tableQrCode,
   restaurantSlug: propRestaurantSlug,
 }: GuestOrderingProps) {
-  const profile = useUserStore((state) => state.profile)
-  const user = profile as OrderingUser | null
+  const user = useSessionStore((state) =>
+    state.status === "authenticated" ? state.user : null
+  )
   const tableFetchArgs = useMemo<[string]>(
     () => [tableQrCode ?? ""],
     [tableQrCode]
@@ -225,11 +222,9 @@ export function useGuestOrderingController({
     data: tableData,
     error: tableError,
     isLoading: isTableLoading,
-  } = useFetch(
-    getPublicTableByQrCode,
-    tableFetchArgs,
-    { enabled: !!tableQrCode }
-  )
+  } = useFetch(getPublicTableByQrCode, tableFetchArgs, {
+    enabled: !!tableQrCode,
+  })
 
   const isTableFixed = !!tableQrCode
   const resolvedSlug = tableData?.restaurant?.slug || propRestaurantSlug
@@ -243,11 +238,7 @@ export function useGuestOrderingController({
     data: menuData,
     error: menuError,
     isLoading: isMenuLoading,
-  } = useFetch(
-    getPublicMenu,
-    menuFetchArgs,
-    { enabled: !!resolvedSlug }
-  )
+  } = useFetch(getPublicMenu, menuFetchArgs, { enabled: !!resolvedSlug })
 
   const restaurantId = menuData?.restaurant?.id ?? null
 
@@ -288,7 +279,7 @@ export function useGuestOrderingController({
   const { data: searchData } = useFetch(searchPublicMenu, searchFetchArgs, {
     enabled: !!resolvedSlug && !!debouncedQuery,
   })
-  const defaultCustomerName = user?.full_name || user?.user_name || ""
+  const defaultCustomerName = user?.full_name || ""
   const defaultCustomerContact = user?.phone || ""
   const selectedOrderType = isTableFixed ? "dine_in" : flexibleOrderType
   const selectedTableId = isTableFixed ? initialTable : manualSelectedTableId
@@ -404,7 +395,8 @@ export function useGuestOrderingController({
       const eventTarget = event.target
       if (
         showClearCartDialog ||
-        (eventTarget instanceof Element && eventTarget.closest('[role="dialog"]'))
+        (eventTarget instanceof Element &&
+          eventTarget.closest('[role="dialog"]'))
       ) {
         return
       }
@@ -560,8 +552,7 @@ export function useGuestOrderingController({
       order_type: orderType,
       table_id: tableId,
       source,
-      customer_name:
-        resolvedCustomerName || user?.full_name || user?.user_name || null,
+      customer_name: resolvedCustomerName || user?.full_name || null,
       customer_phone: resolvedCustomerContact || user?.phone || null,
       notes: resolvedNotes || null,
       items: cartItems.map((item) => ({
@@ -598,7 +589,6 @@ export function useGuestOrderingController({
       isMenuLoading ||
       Boolean(resolvedSlug && !menuData && !menuError),
     isOperational,
-    user,
     menuData,
     resolvedSlug,
     showMobileCart,

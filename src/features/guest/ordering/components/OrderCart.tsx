@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea"
 import Button from "@/components/ui/ordering-button"
 import { TextField, NativeSelect } from "@/components/ui/form-field"
 
-import type { CartItem, OrderingUser, TableOption } from "../types"
+import type { CartItem, TableOption } from "../types"
 
 interface OrderCartProps {
     cartItems: CartItem[]
@@ -19,7 +19,6 @@ interface OrderCartProps {
     selectedTableId?: string | null
     onTableChange?: (value: string) => void
     tableOptions?: TableOption[]
-    user?: OrderingUser | null
     customerName?: string
     onCustomerNameChange?: (value: string) => void
     customerContact?: string

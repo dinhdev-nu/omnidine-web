@@ -1,5 +1,6 @@
 import { RouteLoadError } from "@/components/navigation/RouteLoadError"
 import { Spinner } from "@/components/ui/spinner"
+import { useSessionStore } from "@/stores/session-store"
 
 import "@/styles/ordering.css"
 
@@ -9,7 +10,7 @@ import {
   type GuestOrderingProps,
 } from "../hooks/useGuestOrderingController"
 
-const GuestOrderingScreen = (props: GuestOrderingProps) => {
+function GuestOrderingContent(props: GuestOrderingProps) {
   const controller = useGuestOrderingController(props)
 
   if (controller.isLoading) {
@@ -31,4 +32,13 @@ const GuestOrderingScreen = (props: GuestOrderingProps) => {
   return <GuestOrderingView controller={controller} />
 }
 
-export default GuestOrderingScreen
+export default function GuestOrderingScreen(props: GuestOrderingProps) {
+  const userId = useSessionStore((state) => state.user?.id)
+  const scope = JSON.stringify([
+    userId,
+    props.restaurantSlug,
+    props.tableQrCode,
+  ])
+
+  return <GuestOrderingContent key={scope} {...props} />
+}

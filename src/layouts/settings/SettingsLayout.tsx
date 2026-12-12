@@ -1,27 +1,19 @@
-import { Outlet, useLocation } from "react-router-dom"
-import { WORKSPACE_PATH } from "@/routes/paths"
-
-import {
-  ACCOUNT_NAV_ITEMS,
-  findActiveAccountNavItem,
-} from "@/features/settings/account"
+import { Outlet, useMatch } from "react-router-dom"
+import { ACCOUNT_SECTION_PATHS, WORKSPACE_PATH } from "@/routes/paths"
 
 import { SettingsHeader } from "./SettingsHeader"
 import { SettingsSidebar } from "./SettingsSidebar"
 
-export function SettingsLayout() {
-  const { pathname } = useLocation()
-
-  const activeItem = findActiveAccountNavItem(pathname)
-  const isRestaurantsSection = pathname.startsWith(WORKSPACE_PATH)
-  const sectionGroup = isRestaurantsSection ? "Quản lý" : "Tài khoản"
-  const sectionTitle = isRestaurantsSection
-    ? "Nhà hàng"
-    : (activeItem?.label ?? "Cài đặt")
-  const sectionDescription = isRestaurantsSection
+export default function SettingsLayout() {
+  const workspace = useMatch(WORKSPACE_PATH)
+  const security = useMatch(ACCOUNT_SECTION_PATHS.security)
+  const sectionGroup = workspace ? "Quản lý" : "Tài khoản"
+  const sectionTitle = workspace ? "Nhà hàng" : security ? "Bảo mật" : "Hồ sơ"
+  const sectionDescription = workspace
     ? "Quản lý danh sách nhà hàng và trạng thái vận hành."
-    : "Quản lý hồ sơ tài khoản, thông báo và thiết lập bảo mật."
-
+    : security
+      ? "Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên tất cả thiết bị."
+      : "Cập nhật tên hiển thị và số điện thoại liên hệ của bạn."
   return (
     <div className="flex min-h-dvh flex-col bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <a
@@ -35,13 +27,13 @@ export function SettingsLayout() {
       <div className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="order-first lg:order-none">
-            <SettingsSidebar items={ACCOUNT_NAV_ITEMS} />
+            <SettingsSidebar />
           </aside>
 
           <main
             id="settings-main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-5xl outline-none lg:max-w-none"
+            className="mx-auto w-full max-w-5xl min-w-0 outline-none lg:max-w-none"
           >
             <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-4 sm:px-6">
               <div className="flex flex-col gap-1">

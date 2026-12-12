@@ -7,26 +7,15 @@ import {
   WORKSPACE_PATH,
 } from "./paths"
 
-const SettingsLayout = lazy(async () => {
-  const module = await import("@/layouts/settings/SettingsLayout")
-  return { default: module.SettingsLayout }
-})
-const ProfileSection = lazy(async () => {
-  const module = await import("@/features/settings/account/ProfileSection")
-  return { default: module.ProfileSection }
-})
-const NotificationSection = lazy(async () => {
-  const module = await import("@/features/settings/account/NotificationSection")
-  return { default: module.NotificationSection }
-})
-const SecuritySection = lazy(async () => {
-  const module = await import("@/features/settings/account/SecuritySection")
-  return { default: module.SecuritySection }
-})
+const SettingsLayout = lazy(() => import("@/layouts/settings/SettingsLayout"))
+const AccountPage = lazy(() => import("@/pages/settings/AccountPage"))
+const ChangePasswordForm = lazy(
+  () => import("@/features/account/ChangePasswordForm")
+)
 const ListRestaurantsSection = lazy(async () => {
-  const module =
+  const { ListRestaurantsSection } =
     await import("@/features/settings/manages/ListRestaurantsSection")
-  return { default: module.ListRestaurantsSection }
+  return { default: ListRestaurantsSection }
 })
 
 const redirectToProfile = (
@@ -38,17 +27,10 @@ export const settingsRoutes = (
     <Route path="/profile/*" element={redirectToProfile} />
     <Route path={SETTINGS_BASE_PATH} element={<SettingsLayout />}>
       <Route index element={redirectToProfile} />
-      <Route
-        path={ACCOUNT_SECTION_PATHS.profile}
-        element={<ProfileSection />}
-      />
-      <Route
-        path={ACCOUNT_SECTION_PATHS.notifications}
-        element={<NotificationSection />}
-      />
+      <Route path={ACCOUNT_SECTION_PATHS.profile} element={<AccountPage />} />
       <Route
         path={ACCOUNT_SECTION_PATHS.security}
-        element={<SecuritySection />}
+        element={<ChangePasswordForm />}
       />
       <Route path={WORKSPACE_PATH} element={<ListRestaurantsSection />} />
       <Route path="*" element={redirectToProfile} />

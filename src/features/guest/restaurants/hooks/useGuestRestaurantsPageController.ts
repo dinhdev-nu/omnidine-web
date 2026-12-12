@@ -8,11 +8,8 @@ import type {
 } from "@/features/guest/restaurants"
 import { MOCK_PROVINCES } from "@/features/restaurant-onboarding/constants"
 import { RESTAURANT_ONBOARDING_ROUTE_PATH } from "@/routes/paths"
-import { logout as logoutApi } from "@/services/auth"
 import { toAppError } from "@/services/core/error"
 import { searchPublicRestaurants } from "@/services/restaurants"
-import { useAuthStore } from "@/stores/auth-store"
-import { useUserStore } from "@/stores/user-store"
 import type { PublicRestaurantSearchItem } from "@/types/domain/restaurant"
 
 const PUBLIC_RESTAURANT_PAGE = 1
@@ -287,9 +284,6 @@ function guestRestaurantsReducer(
 
 export function useGuestRestaurantsPageController() {
   const navigate = useNavigate()
-  const clearAuth = useAuthStore((state) => state.clearAuth)
-  const clearUser = useUserStore((state) => state.clear)
-  const profile = useUserStore((state) => state.profile)
 
   const [feedState, dispatchFeed] = useReducer(
     guestRestaurantsReducer,
@@ -420,18 +414,6 @@ export function useGuestRestaurantsPageController() {
     dispatchFeed({ type: "toggleBookmark", postId })
   }, [])
 
-  const handleLogout = useCallback(async () => {
-    try {
-      await logoutApi()
-    } catch {
-      // Local session cleanup still completes when the remote logout endpoint is unavailable.
-    } finally {
-      clearAuth()
-      clearUser()
-      navigate("/auth", { replace: true })
-    }
-  }, [clearAuth, clearUser, navigate])
-
   const filteredByLocationPosts = useMemo(() => {
     return posts
   }, [posts])
@@ -543,7 +525,6 @@ export function useGuestRestaurantsPageController() {
     handleLike,
     handleLoadMore,
     handleLocationChange,
-    handleLogout,
     hasMorePosts,
     isAttentionModalOpen,
     isLoadingMore,
@@ -554,7 +535,6 @@ export function useGuestRestaurantsPageController() {
     openCreatePage,
     openPublicRestaurant,
     openRestaurantsPage,
-    profile,
     remainingPostsCount,
     restaurantsError,
     restaurantsErrorMeta,

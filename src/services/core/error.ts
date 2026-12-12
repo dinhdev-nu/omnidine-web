@@ -1,24 +1,39 @@
 import axios from "axios"
-import type { ApiErrorResponse, AppError } from "../core/types"
+import type { AppError } from "./types"
 
-export function toAppError(error: unknown, fallbackMessage = "Something went wrong"): AppError {
-  let appError: AppError
-
-  if (axios.isAxiosError<ApiErrorResponse>(error)) {
-    const status = error.response?.status
-    const body = error.response?.data
-    appError = {
-      status,
-      errorCode: body?.errorCode,
-      message: body?.message || error.message || fallbackMessage,
-      details: body?.details,
-    }
-  } else if (error instanceof Error) {
-    appError = { message: error.message }
-  } else {
-    appError = { message: fallbackMessage }
-  }
-
-  return appError
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
+export function toAppError(
+  error: unknown,
+  fallbackMessage = "Đã xảy ra lỗi. Vui lòng thử lại."
+): AppError {
+  const request = axios.isAxiosError<unknown>(error) ? error : undefined
+  const response = request?.response
+  if (request && !response) {
+    return {
+      message: "Không thể kết nối máy chủ. Kiểm tra kết nối và thử lại.",
+    }
+  }
+
+  const data = response ? response.data : error
+  const body = isRecord(data) ? data : {}
+  const { details, errorCode, message } = body
+  const status = response?.status ?? body.status
+  const reason = isRecord(details) ? details.reason : body.reason
+  const correlationId =
+    body.correlationId ?? response?.headers["x-correlation-id"]
+  const retryAfter = Number(response?.headers["retry-after"] ?? body.retryAfter)
+  return {
+    status: typeof status === "number" ? status : undefined,
+    errorCode: typeof errorCode === "string" ? errorCode : undefined,
+    message: typeof message === "string" && message ? message : fallbackMessage,
+    details,
+    reason: typeof reason === "string" ? reason : undefined,
+    retryAfter:
+      Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined,
+    correlationId:
+      typeof correlationId === "string" ? correlationId : undefined,
+  }
+}

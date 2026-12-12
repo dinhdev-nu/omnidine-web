@@ -29,7 +29,6 @@ export function GuestRestaurantsView({
     handleLike,
     handleLoadMore,
     handleLocationChange,
-    handleLogout,
     hasMorePosts,
     isAttentionModalOpen,
     isLoadingMore,
@@ -38,7 +37,6 @@ export function GuestRestaurantsView({
     nearbyRestaurants,
     openAttentionModal,
     openCreatePage,
-    profile,
     remainingPostsCount,
     restaurantsError,
     restaurantsErrorMeta,
@@ -47,9 +45,7 @@ export function GuestRestaurantsView({
   return (
     <>
       <GuestRestaurantsLayout
-        user={profile}
         onLocationChange={handleLocationChange}
-        onLogout={handleLogout}
         showCreateFab={showFAB}
         onOpenAttentionModal={openAttentionModal}
       >
@@ -240,7 +236,7 @@ export function GuestRestaurantsView({
                   type="button"
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
-                  className="min-h-11 touch-manipulation rounded-2xl bg-primary px-8 py-3 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-11 touch-manipulation rounded-2xl bg-primary px-8 py-3 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
                 >
                   {isLoadingMore ? (
                     <span className="flex items-center gap-2">

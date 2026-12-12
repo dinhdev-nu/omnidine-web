@@ -15,5 +15,4 @@ export type {
   CustomerOrder,
   OrderSummary,
   TableOption,
-  OrderingUser,
 } from "./types"

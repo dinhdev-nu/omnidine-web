@@ -1,8 +1,9 @@
-import { Bell, Moon, Search, Sun } from "lucide-react"
-import { toast } from "sonner"
+import { Moon, Sun } from "lucide-react"
+import { Link } from "react-router-dom"
 
 import { AccountMenu } from "@/components/navigation/AccountMenu"
 import { useTheme } from "@/components/theme-context"
+import { Button } from "@/components/ui/button"
 
 export function SettingsHeader() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -10,52 +11,30 @@ export function SettingsHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-border bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:px-6">
-      <div className="flex items-center gap-3 sm:gap-6">
-        <a
-          href="/"
-          className="flex min-h-11 touch-manipulation items-center rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          aria-label="OmniDine - Trang chủ"
-        >
-          <img
-            src="/assets/home/brand-logo.png"
-            alt="OmniDine"
-            className="h-6 w-auto object-contain dark:invert"
-          />
-        </a>
-      </div>
-
+      <Link
+        to="/"
+        className="flex min-h-11 touch-manipulation items-center rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        aria-label="OmniDine - Trang chủ"
+      >
+        <img
+          src="/assets/home/brand-logo.png"
+          alt="OmniDine"
+          className="h-6 w-auto object-contain dark:invert"
+        />
+      </Link>
       <div className="flex items-center gap-2 sm:gap-4">
-        <div className="relative hidden w-48 transition-[width] duration-300 focus-within:w-64 motion-reduce:transition-none sm:flex">
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
-          <input
-            aria-label="Tìm kiếm"
-            name="search"
-            type="text"
-            placeholder="Tìm kiếm…"
-            className="h-11 w-full rounded-lg bg-secondary pr-4 pl-9 text-sm text-foreground ring-1 ring-border transition-[box-shadow,background-color] duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 focus:outline-none motion-reduce:transition-none"
-          />
-        </div>
-
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="flex size-11 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-[background-color,color] duration-200 hover:bg-secondary hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none"
+          className="text-muted-foreground hover:text-foreground"
           aria-label={
             isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"
           }
         >
-          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => toast.info("Bạn không có thông báo mới")}
-          className="flex size-11 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-[background-color,color] duration-200 hover:bg-secondary hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none"
-          aria-label="Mở thông báo"
-        >
-          <Bell className="h-5 w-5" />
-        </button>
-
+          {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+        </Button>
         <AccountMenu />
       </div>
     </header>

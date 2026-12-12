@@ -1,5 +1,3 @@
-import type { UserProfile } from "@/types/domain/user"
-
 export type NotificationType = "success" | "warning" | "error" | "info"
 
 export interface OrderingNotification {
@@ -79,9 +77,4 @@ export interface OrderSummary {
 export interface TableOption {
   value: string
   label: string
-}
-
-export type OrderingUser = UserProfile & {
-  user_name?: string
-  avatar?: string | null
 }

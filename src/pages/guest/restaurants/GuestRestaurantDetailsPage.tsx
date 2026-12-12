@@ -18,10 +18,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { GuestRestaurantsLayout } from "@/layouts/guest/GuestRestaurantsLayout"
-import { logout as logoutApi } from "@/services/auth"
 import { getPublicRestaurantBySlug } from "@/services/restaurants"
-import { useAuthStore } from "@/stores/auth-store"
-import { useUserStore } from "@/stores/user-store"
 import type { DayKey, PublicRestaurantDetail } from "@/types/domain/restaurant"
 
 const FALLBACK_RESTAURANT_IMAGE = "/assets/home/restaurant-placeholder.png"
@@ -76,25 +73,10 @@ function resolveTodayKey() {
 export default function GuestRestaurantDetailsPage() {
     const { slug } = useParams<{ slug: string }>()
     const navigate = useNavigate()
-    const clearAuth = useAuthStore((state) => state.clearAuth)
-    const clearUser = useUserStore((state) => state.clear)
-    const profile = useUserStore((state) => state.profile)
 
     const [restaurant, setRestaurant] = useState<PublicRestaurantDetail | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isLinkCopied, setIsLinkCopied] = useState(false)
-
-    const handleLogout = useCallback(async () => {
-        try {
-            await logoutApi()
-        } catch {
-            // Local session cleanup still completes when the remote logout endpoint is unavailable.
-        } finally {
-            clearAuth()
-            clearUser()
-            navigate("/auth", { replace: true })
-        }
-    }, [clearAuth, clearUser, navigate])
 
     useEffect(() => {
         let isActive = true
@@ -164,8 +146,6 @@ export default function GuestRestaurantDetailsPage() {
 
     return (
         <GuestRestaurantsLayout
-            user={profile}
-            onLogout={handleLogout}
             showCreateFab={false}
             onOpenAttentionModal={() => undefined}
         >

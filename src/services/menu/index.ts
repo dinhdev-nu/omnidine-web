@@ -1,4 +1,5 @@
 import { apiClient, unwrapResponseData } from '../core/client';
+import { toAppError } from '../core/error';
 import type { ApiSuccessResponse, AppError } from '../core/types';
 import type {
     MenuCategory,
@@ -18,51 +19,8 @@ import type {
     MenuImage
 } from '@/types/domain/menu';
 
-type ErrorWithResponse = AppError & {
-    response?: {
-        data?: ApiErrorResponse;
-        status?: number;
-    };
-};
-
-/**
- * Normalizes API errors for menu endpoints
- */
 export function toMenuEndpointError(operation: string, error: unknown): AppError {
-    const defaultMsg = `Lỗi ${operation} dữ liệu menu`;
-    if (typeof error === 'object' && error !== null) {
-        const err = error as ErrorWithResponse;
-        // Kiểm tra nếu là axios error
-        if ('response' in err && typeof err.response === 'object' && err.response !== null) {
-            const responseData = err.response.data;
-            if (responseData && responseData.errorCode) {
-                return {
-                    status: err.response.status || 500,
-                    errorCode: responseData.errorCode,
-                    message: responseData.message || defaultMsg,
-                    details: responseData.details,
-                }
-            }
-        }
-        return {
-            status: err.status || 500,
-            errorCode: err.errorCode || 'MENU_ERROR',
-            message: err.message || defaultMsg,
-            details: err.details,
-        };
-    }
-    return {
-        status: 500,
-        errorCode: 'UNKNOWN_ERROR',
-        message: error instanceof Error ? error.message : defaultMsg,
-    };
-}
-
-interface ApiErrorResponse {
-    success: boolean;
-    errorCode: string;
-    message: string;
-    details: unknown | null;
+    return toAppError(error, `Lỗi ${operation} dữ liệu menu`);
 }
 
 // -----------------------------------------------------------------------------
