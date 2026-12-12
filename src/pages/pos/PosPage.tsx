@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react"
-import { Link, Navigate, useMatch, useParams } from "react-router-dom"
+import { Suspense } from "react"
+import { Link, Outlet, useMatch, useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,20 +13,7 @@ import { PosContext } from "@/features/pos/contexts/usePosContext"
 import { usePosInit } from "@/features/pos/hooks/usePosInit"
 import PosLayout from "@/layouts/pos/PosLayout"
 import { POS_SECTIONS } from "@/layouts/pos/pos-sections"
-import { POS_BASE_PATH, WORKSPACE_PATH, posPath } from "@/routes/paths"
-
-const MainPosSection = lazy(
-  () => import("@/features/pos/sections/main-pos/MainPosSection")
-)
-const TableSection = lazy(() => import("@/features/tables/TableSection"))
-const PaymentSection = lazy(
-  () => import("@/features/pos/sections/payment/PaymentSection")
-)
-const OrderSection = lazy(
-  () => import("@/features/pos/sections/order/OrderSection")
-)
-const MenuSection = lazy(() => import("@/features/menu/MenuSection"))
-const StaffSection = lazy(() => import("@/features/staff/StaffSection"))
+import { POS_BASE_PATH, WORKSPACE_PATH } from "@/routes/paths"
 
 function Loading() {
   return (
@@ -45,10 +32,9 @@ export default function PosPage() {
 }
 
 function PosWorkspace({ slug }: { slug: string }) {
-  const { "*": section = "" } = useParams()
-  const payment = useMatch(`${POS_BASE_PATH}/:slug/payments/:orderId`)
+  const sales = useMatch(`${POS_BASE_PATH}/:slug`)
   const { data, loading, error, refresh, retryIn, retryable, receivingAction } =
-    usePosInit(slug, !section)
+    usePosInit(slug, !!sales)
 
   if (!data && loading) return <Loading />
   const actions = (
@@ -94,42 +80,16 @@ function PosWorkspace({ slug }: { slug: string }) {
   const sections = POS_SECTIONS.filter((item) =>
     data.capabilities.includes(item.capability)
   )
-  const path = payment ? "payments" : section.replace(/\/$/, "")
-  const active = sections.find((item) => item.path === path)
-  if (!active) return <Navigate to={posPath(slug)} replace />
-
-  const restaurantId = data.restaurant.id
-  const screens = {
-    "": <MainPosSection />,
-    tables: (
-      <TableSection
-        restaurantId={restaurantId}
-        slug={slug}
-        isPublished={data.restaurant.is_published}
-        canManage={data.capabilities.includes("manage_tables")}
-        onTablesChanged={refresh}
-      />
-    ),
-    payments: <PaymentSection orderId={payment?.params.orderId ?? null} />,
-    orders: <OrderSection />,
-    menu: (
-      <MenuSection
-        restaurantId={restaurantId}
-        slug={slug}
-        canManage={data.capabilities.includes("manage_menu")}
-        onMenuChanged={refresh}
-      />
-    ),
-    staff: <StaffSection restaurantId={restaurantId} slug={slug} />,
-  }
 
   return (
     <PosContext
       key={data.restaurant.id}
-      value={{ data, refreshing: loading, receivingAction }}
+      value={{ data, refresh, refreshing: loading, receivingAction }}
     >
-      <PosLayout sections={sections} activeSection={active.path}>
-        <Suspense fallback={<Loading />}>{screens[active.path]}</Suspense>
+      <PosLayout sections={sections}>
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </PosLayout>
       {error && (
         <Dialog open>

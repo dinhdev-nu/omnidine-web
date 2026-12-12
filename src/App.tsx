@@ -8,6 +8,7 @@ import { SessionBootstrap } from "@/features/auth/SessionBootstrap"
 import { authRoutes } from "@/routes/auth-routes"
 import { RequireSession, SignedOutOnly } from "@/routes/guards/RequireSession"
 import { guestRoutes } from "@/routes/guest-routes"
+import { posRoutes } from "@/routes/pos-routes"
 import { restaurantRoutes } from "@/routes/restaurant-routes"
 import { settingsRoutes } from "@/routes/settings-routes"
 
@@ -40,6 +41,7 @@ function AppRoutes() {
             <Route element={<RequireSession />}>
               {settingsRoutes}
               {restaurantRoutes}
+              {posRoutes}
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
