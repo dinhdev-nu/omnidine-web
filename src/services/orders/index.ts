@@ -16,13 +16,10 @@ import type {
   UpdateOrderDiscountResponse,
   CancelOrderPayload,
   CancelOrderResponse,
-  CreatePublicOrderPayload,
-  CreatePublicOrderResponse,
 } from "@/types/domain/order"
 
 export type OrderApiEndpoint =
   | "create"
-  | "create-public"
   | "list"
   | "detail"
   | "cancel-item"
@@ -34,7 +31,6 @@ export type OrderApiEndpoint =
 
 const ORDER_ENDPOINT_FALLBACK_MESSAGE: Record<OrderApiEndpoint, string> = {
   create: "Không thể tạo đơn hàng",
-  "create-public": "Không thể tạo đơn hàng công khai",
   list: "Không thể tải danh sách đơn hàng",
   detail: "Không thể tải chi tiết đơn hàng",
   "cancel-item": "Không thể hủy món trong đơn hàng",
@@ -155,14 +151,5 @@ export async function cancelOrder(
   const response = await apiClient.patch<
     ApiSuccessResponse<CancelOrderResponse>
   >(`/restaurants/${restaurantId}/orders/${orderId}/cancel`, payload)
-  return unwrapResponseData(response)
-}
-
-export async function createPublicOrder(
-  payload: CreatePublicOrderPayload
-): Promise<CreatePublicOrderResponse> {
-  const response = await apiClient.post<
-    ApiSuccessResponse<CreatePublicOrderResponse>
-  >("/public/orders", payload)
   return unwrapResponseData(response)
 }

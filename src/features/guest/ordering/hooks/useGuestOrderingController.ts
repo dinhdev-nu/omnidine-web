@@ -2,11 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer } from "react"
 import { toast } from "sonner"
 
 import { useResource } from "@/hooks/useResource"
-import { getPublicMenu } from "../../guest.api"
-import { createPublicOrder } from "@/services/orders"
-import { getPublicTableByQrCode } from "@/services/tables"
-import { useSessionStore } from "@/stores/session-store"
-import type { CreatePublicOrderPayload } from "@/types/domain/order"
+import { getPublicMenu, getPublicTable } from "../../guest.api"
 import type { CatalogItem } from "@/features/menu/menu.types"
 import type { CartItem } from "../types"
 
@@ -15,19 +11,12 @@ interface GuestOrderingState {
   cartItems: CartItem[]
   showMobileCart: boolean
   showClearCartDialog: boolean
-  isCreatingOrder: boolean
   searchQuery: string
-  customerNameOverride: string | null
-  customerContactOverride: string | null
-  orderNotes: string
 }
 
 type GuestOrderingAction =
   | { type: "setActiveCategory"; value: string }
   | { type: "setSearchQuery"; value: string }
-  | { type: "setCustomerNameOverride"; value: string | null }
-  | { type: "setCustomerContactOverride"; value: string | null }
-  | { type: "setOrderNotes"; value: string }
   | { type: "openMobileCart" }
   | { type: "closeMobileCart" }
   | { type: "openClearCartDialog" }
@@ -37,20 +26,13 @@ type GuestOrderingAction =
   | { type: "removeCartItem"; itemId: string }
   | { type: "updateCartNote"; itemId: string; note: string }
   | { type: "clearCart" }
-  | { type: "createOrderStarted" }
-  | { type: "createOrderSucceeded" }
-  | { type: "createOrderFinished" }
 
 const initialGuestOrderingState: GuestOrderingState = {
   activeCategory: "all",
   cartItems: [],
   showMobileCart: false,
   showClearCartDialog: false,
-  isCreatingOrder: false,
   searchQuery: "",
-  customerNameOverride: null,
-  customerContactOverride: null,
-  orderNotes: "",
 }
 
 function guestOrderingReducer(
@@ -62,12 +44,6 @@ function guestOrderingReducer(
       return { ...state, activeCategory: action.value }
     case "setSearchQuery":
       return { ...state, searchQuery: action.value }
-    case "setCustomerNameOverride":
-      return { ...state, customerNameOverride: action.value }
-    case "setCustomerContactOverride":
-      return { ...state, customerContactOverride: action.value }
-    case "setOrderNotes":
-      return { ...state, orderNotes: action.value }
     case "openMobileCart":
       return { ...state, showMobileCart: true }
     case "closeMobileCart":
@@ -138,17 +114,6 @@ function guestOrderingReducer(
       }
     case "clearCart":
       return { ...state, cartItems: [] }
-    case "createOrderStarted":
-      return { ...state, isCreatingOrder: true }
-    case "createOrderSucceeded":
-      return {
-        ...state,
-        cartItems: [],
-        showMobileCart: false,
-        isCreatingOrder: false,
-      }
-    case "createOrderFinished":
-      return { ...state, isCreatingOrder: false }
     default:
       return state
   }
@@ -163,18 +128,14 @@ export function useGuestOrderingController({
   tableQrCode = "",
   restaurantSlug = "",
 }: GuestOrderingProps) {
-  const user = useSessionStore((state) =>
-    state.status === "authenticated" ? state.user : null
-  )
   const isTableFixed = !!tableQrCode
   const loadTable = useCallback(
-    () => getPublicTableByQrCode(tableQrCode),
+    (signal: AbortSignal) => getPublicTable(tableQrCode, signal),
     [tableQrCode]
   )
   const table = useResource(isTableFixed ? loadTable : null, false, "public")
   const tableData = table.data
   const slug = tableData?.restaurant.slug ?? restaurantSlug
-  const initialTable = tableData?.table_id || null
   const loadMenu = useCallback(
     (signal: AbortSignal) => getPublicMenu(slug, signal),
     [slug]
@@ -182,9 +143,11 @@ export function useGuestOrderingController({
   const menu = useResource(slug ? loadMenu : null, false, "public")
   const menuData = menu.data
 
-  const restaurantId = menuData?.restaurant?.id ?? null
-
-  const isOperational = menuData?.restaurant.ordering.can_order ?? false
+  const ordering =
+    tableData?.ordering.can_order === false
+      ? tableData.ordering
+      : menuData?.restaurant.ordering
+  const isOperational = !!ordering?.can_order && !table.loading && !menu.loading
   const [orderingState, dispatchOrdering] = useReducer(
     guestOrderingReducer,
     initialGuestOrderingState
@@ -194,19 +157,21 @@ export function useGuestOrderingController({
     cartItems,
     showMobileCart,
     showClearCartDialog,
-    isCreatingOrder,
     searchQuery,
-    customerNameOverride,
-    customerContactOverride,
-    orderNotes,
   } = orderingState
 
-  const defaultCustomerName = user?.full_name || ""
-  const defaultCustomerContact = user?.phone || ""
-  const customerName = customerNameOverride ?? defaultCustomerName
-  const customerContact = customerContactOverride ?? defaultCustomerContact
-
   const categories = menuData?.categories
+  const availableIds = useMemo(
+    () =>
+      new Set(
+        isTableFixed
+          ? menuData?.items
+              .filter((item) => item.is_available)
+              .map((item) => item.id)
+          : []
+      ),
+    [menuData, isTableFixed]
+  )
 
   useEffect(() => {
     if (!isTableFixed) return
@@ -272,22 +237,22 @@ export function useGuestOrderingController({
   }, [categories])
 
   const handleAddToCart = (item: CatalogItem) => {
+    if (!isOperational) return
     if (!item.is_available) {
       toast.error(`${item.name} hiện đã hết hàng`)
       return
-    }
-
-    const existingItem = cartItems.find((cartItem) => cartItem.id === item.id)
-    if (existingItem) {
-      toast.success(`${item.name} x${existingItem.quantity + 1}`)
-    } else {
-      toast.success(`Đã thêm ${item.name} vào giỏ`)
     }
 
     dispatchOrdering({ type: "addCartItem", item })
   }
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
+    if (
+      (!isOperational || !availableIds.has(itemId)) &&
+      newQuantity >
+        (cartItems.find((item) => item.id === itemId)?.quantity ?? 0)
+    )
+      return
     dispatchOrdering({
       type: "updateCartQuantity",
       itemId,
@@ -321,56 +286,6 @@ export function useGuestOrderingController({
     dispatchOrdering({ type: "closeClearCartDialog" })
   }, [handleClearCart])
 
-  const handleCreateOrder = async () => {
-    if (!isOperational) {
-      toast.error("Không thể đặt hàng khi nhà hàng đã đóng cửa.")
-      return
-    }
-
-    if (cartItems.length === 0) {
-      toast.error("Vui lòng thêm món vào giỏ hàng để tạo đơn.")
-      return
-    }
-
-    if (!isTableFixed || !initialTable) return
-    if (!restaurantId) {
-      toast.error("Không thể xác định nhà hàng để tạo đơn.")
-      return
-    }
-
-    const resolvedCustomerName = customerName.trim()
-    const resolvedCustomerContact = customerContact.trim()
-    const resolvedNotes = orderNotes.trim()
-
-    const payload: CreatePublicOrderPayload = {
-      restaurant_id: restaurantId,
-      order_type: "dine_in",
-      table_id: initialTable,
-      source: "qr",
-      customer_name: resolvedCustomerName || user?.full_name || null,
-      customer_phone: resolvedCustomerContact || user?.phone || null,
-      notes: resolvedNotes || null,
-      items: cartItems.map((item) => ({
-        menu_item_id: item.id,
-        quantity: item.quantity,
-        notes: item.note ?? null,
-      })),
-    }
-
-    try {
-      dispatchOrdering({ type: "createOrderStarted" })
-      const response = await createPublicOrder(payload)
-
-      toast.success(response.message || "Tạo đơn hàng thành công")
-      dispatchOrdering({ type: "createOrderSucceeded" })
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Không thể tạo đơn hàng."
-      )
-      dispatchOrdering({ type: "createOrderFinished" })
-    }
-  }
-
   const totalItems = useMemo(
     () => cartItems.reduce((total, item) => total + item.quantity, 0),
     [cartItems]
@@ -379,6 +294,7 @@ export function useGuestOrderingController({
   return {
     resource: isTableFixed && !tableData ? table : menu,
     isOperational,
+    availableIds,
     menuData,
     showMobileCart,
     searchQuery,
@@ -390,13 +306,9 @@ export function useGuestOrderingController({
     handleRemoveItem,
     handleUpdateNote,
     handleOpenClearCartDialog,
-    tableNumber: tableData?.table_number,
-    customerName,
-    customerContact,
-    orderNotes,
+    tableNumber: tableData?.table.table_number,
+    ordering,
     isTableFixed,
-    isCreatingOrder,
-    handleCreateOrder,
     totalItems,
     showClearCartDialog,
     handleCloseClearCartDialog,

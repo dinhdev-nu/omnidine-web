@@ -1,6 +1,5 @@
 import Icon from "@/components/AppIcon"
 import { formatMoney } from "@/lib/format"
-import { Textarea } from "@/components/ui/textarea"
 import Button from "@/components/ui/ordering-button"
 import { TextField } from "@/components/ui/form-field"
 
@@ -13,12 +12,8 @@ interface OrderCartProps {
   onUpdateNote: (itemId: string, note: string) => void
   onClearCart: () => void
   tableNumber?: string
-  customerName?: string
-  onCustomerNameChange?: (value: string) => void
-  customerContact?: string
-  onCustomerContactChange?: (value: string) => void
-  orderNotes?: string
-  onOrderNotesChange?: (value: string) => void
+  availableIds: ReadonlySet<string>
+  canAdd: boolean
 }
 
 const OrderCart = ({
@@ -28,12 +23,8 @@ const OrderCart = ({
   onUpdateNote,
   onClearCart,
   tableNumber,
-  customerName = "",
-  onCustomerNameChange,
-  customerContact = "",
-  onCustomerContactChange,
-  orderNotes = "",
-  onOrderNotesChange,
+  availableIds,
+  canAdd,
 }: OrderCartProps) => {
   if (cartItems.length === 0) {
     return (
@@ -47,7 +38,7 @@ const OrderCart = ({
           Giỏ hàng trống
         </h3>
         <p className="text-sm text-muted-foreground">
-          Thêm món ăn từ thực đơn để bắt đầu đơn hàng
+          Chọn món trong thực đơn rồi gọi nhân viên để đặt món.
         </p>
       </div>
     )
@@ -58,21 +49,21 @@ const OrderCart = ({
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-foreground">
-            Đơn hàng ({cartItems.length} món)
+            Món đã chọn ({cartItems.length})
           </h3>
           <Button
             variant="ghost"
             size="sm"
             iconName="Trash2"
             onClick={onClearCart}
-            className="text-error hover:text-error"
+            className="text-red-700"
           >
             Xóa tất cả
           </Button>
         </div>
 
         {tableNumber && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm wrap-anywhere text-muted-foreground">
             Ăn tại bàn {tableNumber} · QR
           </p>
         )}
@@ -84,6 +75,9 @@ const OrderCart = ({
             key={item.id}
             className="rounded-lg border border-border bg-muted/30 p-3"
           >
+            {!availableIds.has(item.id) && (
+              <p className="text-sm text-red-700">Món này đã ngừng bán.</p>
+            )}
             <div className="mb-2 flex flex-col gap-2">
               <div className="min-w-0 flex-1">
                 <h4 className="text-sm font-medium text-foreground">
@@ -110,6 +104,7 @@ const OrderCart = ({
                 <Button
                   variant="outline"
                   size="icon"
+                  disabled={!canAdd || !availableIds.has(item.id)}
                   aria-label={`Tăng số lượng ${item.name}`}
                   onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
                   className="touch-target h-9 w-9 sm:h-8 sm:w-8"
@@ -144,43 +139,6 @@ const OrderCart = ({
             </div>
           </div>
         ))}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium text-foreground">
-          Thông tin khách hàng
-        </p>
-
-        <div className="flex flex-col gap-2">
-          <TextField
-            type="text"
-            name="customer-name"
-            aria-label="Tên khách hàng"
-            autoComplete="name"
-            placeholder="Nhập tên khách hàng..."
-            value={customerName}
-            onChange={(event) => onCustomerNameChange?.(event.target.value)}
-          />
-          <TextField
-            type="tel"
-            name="customer-phone"
-            aria-label="Số điện thoại"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="Nhập số điện thoại..."
-            value={customerContact}
-            onChange={(event) => onCustomerContactChange?.(event.target.value)}
-          />
-        </div>
-
-        <Textarea
-          name="order-notes"
-          aria-label="Ghi chú cho toàn bộ đơn hàng"
-          value={orderNotes}
-          onChange={(event) => onOrderNotesChange?.(event.target.value)}
-          placeholder="Ghi chú cho toàn bộ đơn hàng..."
-          rows={3}
-        />
       </div>
     </div>
   )

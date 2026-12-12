@@ -33,7 +33,14 @@ export function GuestOrderingView(props: GuestOrderingProps) {
     handleAddToCart,
   } = controller
   if (!menuData)
-    return <PublicLoadState label="thực đơn" resource={controller.resource} />
+    return (
+      <PublicLoadState
+        label={
+          isTableFixed && !controller.tableNumber ? "mã QR bàn" : "thực đơn"
+        }
+        resource={controller.resource}
+      />
+    )
 
   const menuPanel = (
     <div
@@ -62,7 +69,13 @@ export function GuestOrderingView(props: GuestOrderingProps) {
   return (
     <>
       <GuestOrderingLayout
-        header={<Header restaurant={menuData.restaurant} />}
+        header={
+          <Header
+            restaurant={menuData.restaurant}
+            ordering={controller.ordering}
+            tableNumber={controller.tableNumber}
+          />
+        }
         menuPanel={menuPanel}
         cartPanel={
           isTableFixed && <GuestOrderingCartPanel controller={controller} />
@@ -88,12 +101,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
     handleUpdateNote,
     handleOpenClearCartDialog,
     tableNumber,
-    customerName,
-    customerContact,
-    orderNotes,
-    isCreatingOrder,
     isOperational,
-    handleCreateOrder,
   } = controller
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const wasMobileCartOpenRef = useRef(false)
@@ -110,10 +118,10 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
 
   return (
     <div
-      className={`bg-surface w-full border-l border-border lg:w-96 ${showMobileCart ? "flex" : "hidden lg:flex"} flex-col overflow-hidden`}
+      className={`min-h-0 w-full flex-1 border-l border-border bg-card lg:w-96 lg:flex-none ${showMobileCart ? "flex" : "hidden lg:flex"} flex-col overflow-hidden`}
     >
       <div className="flex flex-shrink-0 items-center justify-between border-b border-border p-4">
-        <h2 className="text-lg font-semibold text-foreground">Đơn hàng</h2>
+        <h2 className="text-lg font-semibold text-foreground">Giỏ hàng</h2>
         <Button
           ref={closeButtonRef}
           variant="ghost"
@@ -126,7 +134,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <OrderCart
           cartItems={cartItems}
           onUpdateQuantity={handleUpdateQuantity}
@@ -134,66 +142,40 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
           onUpdateNote={handleUpdateNote}
           onClearCart={handleOpenClearCartDialog}
           tableNumber={tableNumber}
-          customerName={customerName}
-          onCustomerNameChange={(value) =>
-            dispatchOrdering({ type: "setCustomerNameOverride", value })
-          }
-          customerContact={customerContact}
-          onCustomerContactChange={(value) =>
-            dispatchOrdering({
-              type: "setCustomerContactOverride",
-              value,
-            })
-          }
-          orderNotes={orderNotes}
-          onOrderNotesChange={(value) =>
-            dispatchOrdering({ type: "setOrderNotes", value })
-          }
+          canAdd={isOperational}
+          availableIds={controller.availableIds}
         />
       </div>
 
       {cartItems.length > 0 && (
-        <div className="bg-surface flex flex-shrink-0 flex-col gap-2 border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <Button
-            variant="default"
-            size="default"
-            fullWidth
-            iconName={isCreatingOrder ? "Loader2" : "FileText"}
-            iconPosition="left"
-            onClick={handleCreateOrder}
-            disabled={isCreatingOrder || !isOperational}
-            className={`hover-scale touch-target ${isCreatingOrder ? "animate-pulse motion-reduce:animate-none" : ""}`}
-          >
-            {isCreatingOrder ? "Đang tạo đơn..." : "Tạo đơn hàng"}
-          </Button>
-        </div>
+        <p
+          role="status"
+          className="shrink-0 border-t border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm text-foreground"
+        >
+          Các món đã chọn chưa được gửi. Vui lòng gọi nhân viên để đặt món.
+        </p>
       )}
     </div>
   )
 }
 
 function GuestOrderingMobileCartButton({ controller }: GuestOrderingViewProps) {
-  const { dispatchOrdering, totalItems, cartItems, showMobileCart } = controller
+  const { dispatchOrdering, totalItems, showMobileCart } = controller
 
   if (showMobileCart) return null
 
   return (
-    <div className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[1000] lg:hidden">
+    <div className="shrink-0 border-t border-border bg-card px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:hidden">
       <Button
         id="mobile-cart-trigger"
         variant="default"
         size="lg"
         aria-label={`Mở giỏ hàng, ${totalItems} món`}
         onClick={() => dispatchOrdering({ type: "openMobileCart" })}
-        className="shadow-modal hover-scale relative rounded-full"
+        fullWidth
+        iconName="ShoppingCart"
       >
-        <Icon name="ShoppingCart" size={24} className="mr-2" />
-        <span>Giỏ hàng ({totalItems})</span>
-        {cartItems.length > 0 && (
-          <span className="bg-error text-error-foreground absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full text-xs">
-            {totalItems}
-          </span>
-        )}
+        <span aria-live="polite">Giỏ hàng ({totalItems})</span>
       </Button>
     </div>
   )

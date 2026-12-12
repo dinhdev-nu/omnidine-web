@@ -6,8 +6,12 @@ import { RestaurantLogo, OrderingStatus } from "../../RestaurantBrand"
 
 export default function Header({
   restaurant,
+  ordering = restaurant.ordering,
+  tableNumber,
 }: {
   restaurant: PublicRestaurantDetail
+  ordering?: PublicRestaurantDetail["ordering"]
+  tableNumber?: string
 }) {
   return (
     <header className="fixed inset-x-0 top-0 z-[1100] border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -19,11 +23,19 @@ export default function Header({
           title={restaurant.name}
         >
           <RestaurantLogo restaurant={restaurant} />
-          <span className="truncate text-sm font-semibold sm:text-base lg:text-lg">
-            {restaurant.name}
+          <span className="min-w-0 text-sm font-semibold sm:text-base lg:text-lg">
+            <span className="block truncate">{restaurant.name}</span>
+            {tableNumber && (
+              <span
+                className="block truncate text-xs font-medium"
+                title={tableNumber}
+              >
+                Bàn {tableNumber}
+              </span>
+            )}
           </span>
         </Link>
-        <OrderingStatus ordering={restaurant.ordering} />
+        <OrderingStatus ordering={ordering} />
         <div className="shrink-0">
           <SessionMenu pos showName />
         </div>

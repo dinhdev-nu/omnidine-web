@@ -134,12 +134,7 @@ export function MenuCatalog({
         </nav>
       </div>
 
-      <div
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible [@media(max-height:500px)]:p-2",
-          guest && onAddToCart && "max-lg:pb-24"
-        )}
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible [@media(max-height:500px)]:p-2">
         {items.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center p-4 text-center">
             <div className="mb-6 flex size-24 items-center justify-center rounded-full bg-muted/30 sm:size-32">

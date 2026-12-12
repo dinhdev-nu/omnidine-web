@@ -21,9 +21,8 @@ export function GuestOrderingLayout({
         <div className="flex h-[calc(100dvh-4rem-env(safe-area-inset-top))] flex-col lg:flex-row">
           {menuPanel}
           {cartPanel}
+          {mobileCartButton}
         </div>
-
-        {mobileCartButton}
       </main>
     </div>
   )
