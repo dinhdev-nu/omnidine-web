@@ -5,6 +5,50 @@ import { deliveredOtp } from "./mailpit"
 const securityPath = "/settings/account/security"
 const profilePath = "/settings/account/profile"
 
+const limited = {
+  status: 429,
+  headers: {
+    "Retry-After": "2",
+    "Access-Control-Expose-Headers": "Retry-After",
+  },
+  json: {
+    success: false,
+    errorCode: "RATELIMIT_001",
+    details: { reason: "RATE_LIMITED" },
+  },
+}
+
+test("registration during the resend cooldown still offers email verification", async ({
+  page,
+}) => {
+  const email = `f1-${randomUUID()}@omnidine.test`
+  const password = randomUUID()
+  await page.route("**/auths/register", (r) =>
+    r.fulfill({
+      ...limited,
+      headers: { ...limited.headers, "Retry-After": "30" },
+    })
+  )
+  await page.goto("/auth/register")
+  await page.locator("input[name=full_name]").fill("Minh")
+  await page.locator("input[name=email]").fill(email)
+  await page.locator("input[name=password]").fill(password)
+  await page.locator("input[name=confirm_password]").fill(password)
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click()
+  await page
+    .getByRole("button", { name: "Xác minh email", exact: true })
+    .click()
+  await expect(page).toHaveURL("/auth/verify-email")
+  await expect(page.getByText(email)).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: /Gửi lại mã sau/ })
+  ).toBeDisabled()
+  await page.locator("input[name=otp]").fill("123456")
+  await expect(
+    page.getByRole("button", { name: "Xác minh email" })
+  ).toBeEnabled()
+})
+
 test("verify email, restore a protected route, edit the profile and recover access", async ({
   page,
   request,
@@ -20,6 +64,16 @@ test("verify email, restore a protected route, edit the profile and recover acce
     await field("email").fill(email)
     await field("password").fill(secret)
     await submit("Đăng nhập")
+  }
+  async function checkCooldown(path: string, action: string) {
+    await page.route(`**/${path}`, (r) => r.fulfill(limited), { times: 1 })
+    await submit(action)
+    await expect(
+      page.getByRole("button", { name: /Thử lại sau/ })
+    ).toBeDisabled()
+    await expect(
+      page.getByRole("button", { name: action, exact: true })
+    ).toBeEnabled()
   }
   const accountMenu = page.getByRole("button", { name: "Mở menu tài khoản" })
   const refreshCookie = async () =>
@@ -38,6 +92,7 @@ test("verify email, restore a protected route, edit the profile and recover acce
   await expect(field("otp")).toHaveAttribute("aria-invalid", "true")
   await field("otp").fill(firstOtp)
   await expect(field("otp")).toHaveAttribute("aria-invalid", "false")
+  await checkCooldown("auths/verify-otp", "Xác minh email")
   await submit("Xác minh email")
   await expect(page).toHaveURL("/auth/login")
 
@@ -68,7 +123,20 @@ test("verify email, restore a protected route, edit the profile and recover acce
   )
   await expect(page).toHaveURL(securityPath)
   await field("current_password").fill(password)
+  await checkCooldown("auths/change-password", "Đổi mật khẩu")
+  // Refresh must run outside the lock held by the previous attempt.
+  await page.route(
+    "**/auths/change-password",
+    (r) =>
+      r.fulfill({
+        status: 401,
+        json: { success: false, errorCode: "AUTH_003" },
+      }),
+    { times: 1 }
+  )
+  const refreshed = page.waitForResponse("**/auths/refresh-token")
   await submit("Đổi mật khẩu")
+  expect((await refreshed).status()).toBe(200)
   await expect(page).toHaveURL("/auth/login")
 
   await login(changedPassword)
@@ -77,6 +145,7 @@ test("verify email, restore a protected route, edit the profile and recover acce
   await expect(field("full_name")).toHaveValue("Nguyễn Anh")
   await field("full_name").fill("Nguyễn Minh Anh")
   await field("phone").fill("0901234567")
+  await checkCooldown("users/me", "Lưu thay đổi")
 
   async function saveProfile() {
     const saved = page.waitForResponse(
@@ -103,6 +172,9 @@ test("verify email, restore a protected route, edit the profile and recover acce
   // A lost logout request must retry logout, never restore the old session.
   await page.route("**/auths/logout", (route) => route.abort(), { times: 1 })
   await accountMenu.click()
+  await expect(
+    page.getByRole("menuitem", { name: "Khám phá nhà hàng" })
+  ).toHaveCount(0)
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click()
   await page.getByRole("button", { name: "Thử đăng xuất lại" }).click()
   await expect(field("email")).toBeVisible()
@@ -132,6 +204,7 @@ test("verify email, restore a protected route, edit the profile and recover acce
   await expect(page).toHaveURL("/auth/reset-password")
   await field("new_password").fill(resetPassword)
   await field("confirm_password").fill(resetPassword)
+  await checkCooldown("auths/reset-password", "Đặt lại mật khẩu")
   await submit("Đặt lại mật khẩu")
   await expect(page).toHaveURL("/auth/login")
   await login(resetPassword)
