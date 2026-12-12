@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from "react"
-import { toast } from "sonner"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { usePageToast } from "@/hooks/usePageToast"
 import { useCooldown } from "@/hooks/useCooldown"
 import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
-import type { AppError } from "@/services/core/types"
+import { explainFailure } from "./restaurant-errors"
 import {
   archiveRestaurant,
   getRestaurantDetail,
@@ -15,26 +15,10 @@ import {
 import { matchesPatch } from "./restaurant-form"
 import type { Restaurant, RestaurantPatch } from "./restaurant.types"
 
-function explainFailure(error: AppError) {
-  switch (error.reason) {
-    case "NO_SALEABLE_ITEMS":
-      return "Cần ít nhất một món đang bán trong danh mục hoạt động. Hãy kiểm tra thực đơn rồi thử lại."
-    case "OPEN_ORDERS":
-      return "Nhà hàng vẫn còn đơn đang xử lý. Hãy hoàn tất hoặc hủy các đơn đó trước khi lưu trữ."
-    case "RESTAURANT_ARCHIVED":
-      return "Nhà hàng đã được lưu trữ và chỉ có thể xem."
-  }
-  if (error.status === 429) return "Bạn đã gửi quá nhiều yêu cầu."
-  if (error.status === 400)
-    return "Thông tin chưa hợp lệ. Kiểm tra hồ sơ, giờ hoạt động và các mức phí."
-  if (error.status === 403 || error.status === 404)
-    return "Không thể cập nhật nhà hàng với quyền hiện tại."
-  return "Chưa xác nhận được thay đổi. Hãy kiểm tra lại dữ liệu trước khi tiếp tục."
-}
-
 type Action = "profile" | "publish" | "receiving" | "archive"
 
 export function useRestaurant(id: string) {
+  const toast = usePageToast()
   const load = useCallback(
     (signal: AbortSignal) => getRestaurantDetail(id, signal),
     [id]
@@ -43,9 +27,32 @@ export function useRestaurant(id: string) {
     useResource(load, true)
   const [action, setAction] = useState<Action | null>(null)
   const [message, setMessage] = useState("")
+  const [recheckFlags, setRecheckFlags] = useState(false)
   const busy = useRef(false)
   const { seconds, onRateLimit } = useCooldown()
-  const blocked = !!(error || seconds || action || data?.deleted_at)
+  const blocked = !!(
+    error ||
+    loading ||
+    seconds ||
+    action ||
+    recheckFlags ||
+    data?.deleted_at
+  )
+
+  // Retry only the read. The resource hook guards the current restaurant/session
+  // and keeps the controls locked on read failure until a successful retry.
+  useEffect(() => {
+    if (!recheckFlags || seconds) return
+    let active = true
+    void refresh().then(() => {
+      if (!active) return
+      setRecheckFlags(false)
+      setMessage("")
+    })
+    return () => {
+      active = false
+    }
+  }, [recheckFlags, seconds, refresh])
 
   async function change(
     key: Action,
@@ -69,10 +76,9 @@ export function useRestaurant(id: string) {
       onRateLimit(failure)
       const uncertain = isOutcomeUnknown(failure)
       // A failed flag request must not roll back a separate, confirmed change.
-      if (
-        failure.status !== 429 &&
-        (key !== "profile" || failure.status !== 400)
-      ) {
+      if (failure.status === 429) {
+        if (key === "publish" || key === "receiving") setRecheckFlags(true)
+      } else if (key !== "profile" || failure.status !== 400) {
         const current = await refresh()
         if (!isCurrent()) return false
         if (uncertain && current && confirmed(current)) {

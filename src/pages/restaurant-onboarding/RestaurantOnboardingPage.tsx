@@ -15,12 +15,12 @@ export default function RestaurantOnboardingPage() {
         Đến biểu mẫu tạo nhà hàng
       </a>
       <SettingsHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 pt-6 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:border-x sm:px-8 sm:pt-8">
+      <main className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 pt-5 sm:border-x sm:px-8 sm:pt-7">
         <div>
           <h1 className="text-xl font-semibold">Tạo nhà hàng</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nhà hàng mới chưa công khai và chưa nhận đơn. Bạn có thể tiếp tục
-            cấu hình sau khi tạo.
+            Sau khi tạo, bạn có thể thêm món, công khai thực đơn và bật nhận
+            đơn.
           </p>
         </div>
         <RegistrationForm userId={userId} />

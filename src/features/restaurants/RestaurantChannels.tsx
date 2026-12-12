@@ -26,7 +26,7 @@ export function RestaurantChannels({
       title: "Thực đơn công khai",
       icon: Globe,
       active: restaurant.is_published,
-      help: "Cho phép khách xem thực đơn qua liên kết hoặc mã QR.",
+      help: "Khách có thể xem thực đơn qua liên kết hoặc mã QR.",
       enable: "Công khai thực đơn",
       disable: "Ẩn thực đơn",
       run: publish,
@@ -36,7 +36,7 @@ export function RestaurantChannels({
       title: "Nhận đơn mới",
       icon: ReceiptText,
       active: restaurant.accepts_orders,
-      help: "Áp dụng cho POS và đặt món tại bàn. Tắt vẫn xử lý được đơn đang mở.",
+      help: "Áp dụng cho POS và mã QR tại bàn. Khi tắt, bạn vẫn có thể xử lý đơn đang mở.",
       enable: "Bật nhận đơn",
       disable: "Tắt nhận đơn",
       run: receive,
@@ -44,28 +44,45 @@ export function RestaurantChannels({
   ]
   return (
     <section
+      id="restaurant-channels"
+      tabIndex={-1}
       aria-label="Trạng thái vận hành"
-      className="grid gap-4 md:grid-cols-2"
+      className="scroll-mt-24 border-y"
     >
+      {!restaurant.is_published && !restaurant.accepts_orders && (
+        <p className="pt-4 text-sm text-muted-foreground">
+          Bạn có thể bật từng tùy chọn riêng khi có ít nhất một món đang bán.
+        </p>
+      )}
       {controls.map(
         ({ key, icon: Icon, title, active, help, enable, disable, run }) => (
           <div
             key={key}
-            className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5"
+            className="flex min-w-0 flex-col gap-3 border-b py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                <Icon className="size-4" aria-hidden="true" />
-                {title}
-              </h2>
-              <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-                {active ? "Đang bật" : "Đang tắt"}
-              </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <h2 className="flex items-center gap-2 text-base font-medium">
+                  <Icon className="size-4" aria-hidden="true" />
+                  {title}
+                </h2>
+                <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      active
+                        ? "size-2 rounded-full bg-success"
+                        : "size-2 rounded-full bg-muted-foreground"
+                    }
+                  />
+                  {active ? "Đang bật" : "Đang tắt"}
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground sm:pl-6">{help}</p>
             </div>
-            <p className="grow text-sm text-muted-foreground">{help}</p>
             <Button
               type="button"
-              className="w-full sm:w-fit sm:px-4"
+              className="w-full sm:w-auto sm:min-w-44 sm:px-4"
               variant={active ? "outline" : "default"}
               disabled={disabled}
               onClick={() => void run(!active)}
@@ -99,7 +116,11 @@ export function ArchiveRestaurant({
     setOpen(false)
   }
   return (
-    <section className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+    <section
+      id="restaurant-archive"
+      tabIndex={-1}
+      className="flex scroll-mt-24 flex-wrap items-center justify-between gap-4 border-t pt-5"
+    >
       <div className="max-w-xl">
         <h2 className="font-semibold">Lưu trữ nhà hàng</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -117,6 +138,7 @@ export function ArchiveRestaurant({
         Lưu trữ nhà hàng
       </Button>
       <ConfirmationDialog
+        className="analysis-reporting text-foreground"
         isOpen={open}
         onClose={() => setOpen(false)}
         onConfirm={() => void confirm()}

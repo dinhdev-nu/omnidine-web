@@ -25,6 +25,7 @@ export interface ConfirmationDialogProps {
   icon?: string
   isLoading?: boolean
   children?: ReactNode
+  className?: string
   returnFocusRef?: RefObject<HTMLElement | null>
 }
 
@@ -59,6 +60,7 @@ const ConfirmationDialog = ({
   icon = "AlertCircle",
   isLoading = false,
   children,
+  className,
   returnFocusRef,
 }: ConfirmationDialogProps) => {
   const styles = variantStyles[variant]
@@ -77,7 +79,10 @@ const ConfirmationDialog = ({
       <DialogContent
         showCloseButton={false}
         overlayClassName="z-[1300] bg-black/50 backdrop-blur-sm"
-        className="z-[1301] w-[calc(100%-2rem)] max-w-md gap-0 overflow-hidden p-0 sm:max-w-md"
+        className={cn(
+          "z-[1301] w-[calc(100%-2rem)] max-w-md gap-0 overflow-x-hidden overflow-y-auto p-0 sm:max-w-md",
+          className
+        )}
         onEscapeKeyDown={(event) => {
           if (isLoading) event.preventDefault()
         }}
@@ -127,7 +132,7 @@ const ConfirmationDialog = ({
           </DialogClose>
         </div>
 
-        <div className="max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div className="p-4 sm:p-6">
           <DialogDescription className="leading-relaxed break-words">
             {message}
           </DialogDescription>

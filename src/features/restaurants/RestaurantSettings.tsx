@@ -11,7 +11,13 @@ import { TextField } from "@/components/ui/form-field"
 import { Spinner } from "@/components/ui/spinner"
 import { RestaurantProfileFields } from "./components/RestaurantProfileFields"
 import { OperatingHours } from "./components/OperatingHours"
-import { settingsForm, type SettingsDraft } from "./restaurant-form"
+import {
+  reconcileSettings,
+  restaurantFieldLabels,
+  settingsForm,
+  type SettingsDraft,
+  type SettingsEdits,
+} from "./restaurant-form"
 import type { Restaurant, RestaurantPatch } from "./restaurant.types"
 
 interface Props {
@@ -27,23 +33,41 @@ export function RestaurantSettings({
   saving,
   onSave,
 }: Props) {
-  const [draft, setDraft] = useState<SettingsDraft>({})
+  const [edits, setEdits] = useState<SettingsEdits>()
+  if (edits && edits.base !== restaurant) {
+    setEdits(reconcileSettings(restaurant, edits))
+  }
   const archived = !!restaurant.deleted_at
   const blocked = disabled || archived
-  const { profile, rates, hours, errors, invalidDays, patch, canSave } =
-    settingsForm(restaurant, archived ? {} : draft)
+  const draft = edits?.values ?? {}
+  const { profile, rates, hours, errors, invalidDays, patch, canSave, dirty } =
+    settingsForm(restaurant, draft)
+  const conflicts =
+    edits?.conflicts.filter((field) => dirty.includes(field)) ?? []
 
   function change<K extends keyof SettingsDraft>(
     field: K,
     value: SettingsDraft[K]
   ) {
-    setDraft((current) => ({ ...current, [field]: value }))
+    setEdits({
+      base: restaurant,
+      values: { ...draft, [field]: value },
+      conflicts,
+    })
+  }
+
+  function resolveConflicts(keepDraft: boolean) {
+    const values = { ...draft }
+    if (!keepDraft) {
+      for (const field of conflicts) delete values[field]
+    }
+    setEdits({ base: restaurant, values, conflicts: [] })
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (blocked || !canSave) return
-    if (await onSave(patch)) setDraft({})
+    if (blocked || !canSave || conflicts.length) return
+    if (await onSave(patch)) setEdits(undefined)
   }
 
   return (
@@ -62,7 +86,7 @@ export function RestaurantSettings({
           onChange={change}
           errors={errors}
         />
-        <Card>
+        <Card id="restaurant-rates" tabIndex={-1} className="scroll-mt-24">
           <CardHeader>
             <CardTitle>
               <h2>Thuế và phí dịch vụ</h2>
@@ -76,7 +100,7 @@ export function RestaurantSettings({
               <TextField
                 key={field}
                 name={field}
-                label={field === "tax_rate" ? "Thuế (%)" : "Phí dịch vụ (%)"}
+                label={restaurantFieldLabels[field]}
                 inputMode="decimal"
                 required
                 value={rates[field]}
@@ -93,17 +117,48 @@ export function RestaurantSettings({
           readOnly={archived}
           onChange={(value) => change("operating_hours", value)}
         />
+        {conflicts.length > 0 && (
+          <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+            <p role="alert">
+              Dữ liệu đã thay đổi ở nơi khác cho các trường{" "}
+              {conflicts
+                .map((field) => restaurantFieldLabels[field])
+                .join(", ")}
+              . Nếu giữ bản nháp, lần lưu tiếp theo sẽ ghi đè các trường này.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => resolveConflicts(false)}
+              >
+                Dùng dữ liệu đã lưu
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => resolveConflicts(true)}
+              >
+                Giữ bản nháp
+              </Button>
+            </div>
+          </div>
+        )}
         {!archived && (
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
-              disabled={!Object.keys(draft).length}
-              onClick={() => setDraft({})}
+              disabled={!dirty.length}
+              onClick={() => setEdits(undefined)}
             >
               Hủy thay đổi
             </Button>
-            <Button type="submit" className="sm:px-5" disabled={!canSave}>
+            <Button
+              type="submit"
+              className="sm:px-5"
+              disabled={!canSave || conflicts.length > 0}
+            >
               {saving && <Spinner />}
               {saving ? "Đang lưu…" : "Lưu thay đổi"}
             </Button>

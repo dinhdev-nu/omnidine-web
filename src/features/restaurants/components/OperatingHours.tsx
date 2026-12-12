@@ -42,7 +42,7 @@ export function OperatingHours({
   }
 
   return (
-    <Card>
+    <Card id="restaurant-hours" tabIndex={-1} className="scroll-mt-24">
       <CardHeader>
         <CardTitle>
           <h2>Giờ hoạt động</h2>

@@ -42,6 +42,18 @@ export interface SettingsDraft extends Partial<ProfileValues> {
   operating_hours?: HoursSlot[] | null
 }
 
+export const restaurantFieldLabels = {
+  name: "Tên nhà hàng",
+  slug: "Đường dẫn",
+  address: "Địa chỉ",
+  city: "Tỉnh/thành phố",
+  phone: "Số điện thoại",
+  description: "Mô tả",
+  tax_rate: "Thuế (%)",
+  service_charge_rate: "Phí dịch vụ (%)",
+  operating_hours: "Giờ hoạt động",
+}
+
 // The API represents rates as fractions with up to six decimal places.
 function formatRate(rate: number) {
   return String(Math.round(rate * 1_000_000) / 10_000).replace(".", ",")
@@ -131,9 +143,48 @@ export function settingsForm(restaurant: Restaurant, draft: SettingsDraft) {
             (slot.open_time ?? "") >= (slot.close_time ?? ""))
       )
       .map((slot) => slot.day) ?? []
+  const dirty = (Object.keys(draft) as (keyof SettingsDraft)[]).filter(
+    (field) => field in patch || field in errors
+  )
   const canSave =
     !invalidDays.length &&
     !Object.keys(errors).length &&
     !!Object.keys(patch).length
-  return { profile, rates, hours, errors, invalidDays, patch, canSave }
+  return { profile, rates, hours, errors, invalidDays, patch, canSave, dirty }
+}
+
+export interface SettingsEdits {
+  base: Restaurant
+  values: SettingsDraft
+  conflicts: (keyof SettingsDraft)[]
+}
+
+// Keep raw input while editing (including a trailing decimal separator). When
+// the server snapshot changes, compare normalized values to both snapshots.
+export function reconcileSettings(
+  restaurant: Restaurant,
+  edits: SettingsEdits
+) {
+  const { base, values, conflicts } = edits
+  if (restaurant.deleted_at || restaurant.id !== base.id) return
+  const before = settingsForm(base, values).dirty
+  const after = settingsForm(restaurant, values).dirty
+  const pending = before.filter((field) => after.includes(field))
+  if (!pending.length) return
+
+  const remaining = { ...values }
+  for (const field of Object.keys(values) as (keyof SettingsDraft)[]) {
+    if (!pending.includes(field)) delete remaining[field]
+  }
+  return {
+    base: restaurant,
+    values: remaining,
+    conflicts: pending.filter(
+      (field) =>
+        conflicts.includes(field) ||
+        (field === "operating_hours"
+          ? !sameHours(base.operating_hours, restaurant.operating_hours)
+          : base[field] !== restaurant[field])
+    ),
+  }
 }

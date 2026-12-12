@@ -4,7 +4,13 @@ import { AUTH_ROUTE_PATHS } from "@/routes/paths"
 import { useSessionStore } from "@/stores/session-store"
 import { logout } from "./session"
 
-export function SessionMenu({ showName }: { showName?: boolean }) {
+export function SessionMenu({
+  showName,
+  pos,
+}: {
+  showName?: boolean
+  pos?: boolean
+}) {
   const navigate = useNavigate()
   const publicPage = useMatch("/public/*")
   const user = useSessionStore((state) =>
@@ -20,5 +26,12 @@ export function SessionMenu({ showName }: { showName?: boolean }) {
       navigate(AUTH_ROUTE_PATHS.login, { replace: true })
   }
 
-  return <AccountMenu user={user} showName={showName} onLogout={handleLogout} />
+  return (
+    <AccountMenu
+      pos={pos}
+      user={user}
+      showName={showName}
+      onLogout={handleLogout}
+    />
+  )
 }

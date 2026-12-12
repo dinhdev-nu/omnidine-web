@@ -1,0 +1,55 @@
+.analysis-reporting {
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #f8f8fa;
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: #1e1e24;
+  --primary-foreground: var(--background);
+  --secondary: #f5f5f7;
+  --secondary-foreground: var(--foreground);
+  --muted: #ececf0;
+  --muted-foreground: #6a6a73;
+  --accent: #16a34a;
+  --accent-foreground: var(--background);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e8e8ec;
+  --input: var(--secondary);
+  --ring: var(--accent);
+  --radius: 0.75rem;
+  --sidebar: #f9f9fb;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-foreground);
+  --sidebar-accent: #f0f0f3;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--accent);
+  --success: var(--accent);
+  --warning: #d97706;
+}
+
+.dark .analysis-reporting {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #0a0a0c;
+  --popover: var(--card);
+  --primary: var(--foreground);
+  --secondary: #131316;
+  --muted: var(--secondary);
+  --muted-foreground: #909099;
+  --accent: #22c55e;
+  --destructive: #ef4444;
+  --destructive-foreground: var(--foreground);
+  --border: #1e1e24;
+  --sidebar: #050506;
+  --sidebar-accent: var(--secondary);
+  --warning: #f59e0b;
+}
+
+.analysis-reporting :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

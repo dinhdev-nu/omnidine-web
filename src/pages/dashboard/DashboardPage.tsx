@@ -75,16 +75,12 @@ function RestaurantDashboard({ id }: { id: string }) {
       )}
       {restaurant && (
         <>
-          <header>
-            <h1 className="text-xl font-semibold">
-              {archived ? "Nhà hàng đã lưu trữ" : "Cài đặt nhà hàng"}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {archived
-                ? "Thông tin chỉ đọc. Nhà hàng không còn nhận đơn hoặc hiển thị công khai."
-                : "Công khai thực đơn và nhận đơn là hai tùy chọn độc lập. Cần có món đang bán để bật từng tùy chọn."}
+          {archived && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Thông tin chỉ đọc. Nhà hàng không còn nhận đơn hoặc hiển thị công
+              khai.
             </p>
-          </header>
+          )}
           {!archived && restaurant.platform_status === "suspended" && (
             <p
               role="status"
@@ -111,12 +107,14 @@ function RestaurantDashboard({ id }: { id: string }) {
               {message} {seconds > 0 && `Thử lại sau ${seconds}s.`}
             </p>
           )}
-          <RestaurantSettings
-            restaurant={restaurant}
-            disabled={blocked}
-            saving={action === "profile"}
-            onSave={save}
-          />
+          <div id="restaurant-profile" tabIndex={-1} className="scroll-mt-24">
+            <RestaurantSettings
+              restaurant={restaurant}
+              disabled={blocked}
+              saving={action === "profile"}
+              onSave={save}
+            />
+          </div>
           {!archived && (
             <ArchiveRestaurant
               name={restaurant.name}

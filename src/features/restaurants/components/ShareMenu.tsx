@@ -12,10 +12,17 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
+import { cn } from "@/lib/utils"
 import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
 import type { Restaurant } from "../restaurant.types"
 
-export function ShareMenu({ restaurant }: { restaurant: Restaurant }) {
+export function ShareMenu({
+  restaurant,
+  pos,
+}: {
+  restaurant: Restaurant
+  pos?: boolean
+}) {
   const url = `${window.location.origin}${GUEST_RESTAURANTS_ROUTE_PATH}/${restaurant.slug}/menu`
 
   async function copyLink() {
@@ -41,7 +48,10 @@ export function ShareMenu({ restaurant }: { restaurant: Restaurant }) {
       </DialogTrigger>
       <DialogContent
         overlayClassName="z-[1500]"
-        className="z-[1501] max-h-[90dvh] overflow-y-auto sm:max-w-md"
+        className={cn(
+          "z-[1501] max-h-[90dvh] overflow-y-auto sm:max-w-md",
+          pos && "pos"
+        )}
       >
         <DialogHeader className="pr-9">
           <DialogTitle>Chia sẻ thực đơn</DialogTitle>

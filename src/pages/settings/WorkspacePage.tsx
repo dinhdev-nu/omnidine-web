@@ -1,6 +1,6 @@
 import { useCallback } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -16,10 +16,7 @@ import {
   getWorkspaces,
 } from "@/features/workspace/workspace.api"
 import { useResource } from "@/hooks/useResource"
-import {
-  RESTAURANT_ONBOARDING_ROUTE_PATH,
-  WORKSPACE_PATH,
-} from "@/routes/paths"
+import { WORKSPACE_PATH } from "@/routes/paths"
 
 const views = [
   { id: "all", label: "Nơi làm việc", empty: "Bạn chưa có nơi làm việc nào." },
@@ -87,34 +84,27 @@ export default function WorkspacePage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-        <nav
-          aria-label="Danh sách nhà hàng"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:flex sm:flex-wrap"
-        >
-          {views.map(({ id, label }) => (
-            <Button
-              key={id}
-              asChild
-              variant={id === view.id ? "outline" : "ghost"}
-              className="px-2"
+    <div className="space-y-4">
+      <nav
+        aria-label="Danh sách nhà hàng"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:grid-cols-4"
+      >
+        {views.map(({ id, label }) => (
+          <Button
+            key={id}
+            asChild
+            variant={id === view.id ? "default" : "ghost"}
+            className="px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            <Link
+              to={workspaceUrl(id)}
+              aria-current={id === view.id ? "page" : undefined}
             >
-              <Link
-                to={workspaceUrl(id)}
-                aria-current={id === view.id ? "page" : undefined}
-              >
-                {label}
-              </Link>
-            </Button>
-          ))}
-        </nav>
-        <Button asChild>
-          <Link to={RESTAURANT_ONBOARDING_ROUTE_PATH}>
-            <Plus aria-hidden="true" /> Tạo nhà hàng
-          </Link>
-        </Button>
-      </div>
+              {label}
+            </Link>
+          </Button>
+        ))}
+      </nav>
 
       {error ? (
         <div role="alert" className="space-y-3 py-6 text-center text-sm">

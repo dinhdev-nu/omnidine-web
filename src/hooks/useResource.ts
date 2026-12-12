@@ -6,13 +6,17 @@ import { useCooldown } from "./useCooldown"
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>
 
+function inSession(generation: number | null) {
+  return generation === null || isCurrentSession(generation)
+}
+
 function canRetry(error: AppError) {
   return isOutcomeUnknown(error) || error.status === 429
 }
 
 interface Snapshot<T> {
   load: Loader<T>
-  generation: number
+  generation: number | null
   loading: boolean
   data: T | null
   error: AppError | null
@@ -20,8 +24,14 @@ interface Snapshot<T> {
 
 // A memoized loader identifies the current restaurant or list query.
 // Explicit refreshes after a write supersede any older read in this scope.
-export function useResource<T>(load: Loader<T>, retainOnError = false) {
-  const generation = useSessionStore((state) => state.sessionGeneration)
+export function useResource<T>(
+  load: Loader<T> | null,
+  retainOnError = false,
+  access: "session" | "public" = "session"
+) {
+  const generation = useSessionStore((state) =>
+    access === "public" ? null : state.sessionGeneration
+  )
   const [result, setResult] = useState<Snapshot<T>>()
   const active = useRef<{
     load: Loader<T>
@@ -36,9 +46,10 @@ export function useResource<T>(load: Loader<T>, retainOnError = false) {
     async (force: boolean) => {
       const scope = active.current
       if (
+        !load ||
         !scope ||
         scope.load !== load ||
-        !isCurrentSession(generation) ||
+        !inSession(generation) ||
         (scope.pending && !force) ||
         Date.now() < scope.retryAt
       )
@@ -46,8 +57,7 @@ export function useResource<T>(load: Loader<T>, retainOnError = false) {
       scope.pending?.abort()
       const request = new AbortController()
       scope.pending = request
-      const valid = () =>
-        !request.signal.aborted && isCurrentSession(generation)
+      const valid = () => !request.signal.aborted && inSession(generation)
       setResult((prev) =>
         prev?.load === load && prev.generation === generation
           ? { ...prev, loading: true }
@@ -88,6 +98,7 @@ export function useResource<T>(load: Loader<T>, retainOnError = false) {
   )
 
   useEffect(() => {
+    if (!load) return
     const scope: NonNullable<typeof active.current> = {
       load,
       pending: null,
@@ -113,7 +124,8 @@ export function useResource<T>(load: Loader<T>, retainOnError = false) {
   const replace = useCallback(
     (data: T) => {
       const scope = active.current
-      if (!scope || scope.load !== load || !isCurrentSession(generation)) return
+      if (!load || !scope || scope.load !== load || !inSession(generation))
+        return
       scope.pending?.abort()
       scope.pending = null
       scope.retryAt = 0
@@ -125,12 +137,11 @@ export function useResource<T>(load: Loader<T>, retainOnError = false) {
   return {
     data: current?.data ?? null,
     error: current?.error ?? null,
-    loading: current?.loading ?? true,
+    loading: current?.loading ?? !!load,
     retryable: !!current?.error && canRetry(current.error),
     retryIn: current?.error?.status === 429 ? seconds : 0,
     refresh,
     replace,
-    isCurrent: () =>
-      active.current?.load === load && isCurrentSession(generation),
+    isCurrent: () => active.current?.load === load && inSession(generation),
   }
 }

@@ -26,7 +26,7 @@ export function RegistrationForm({ userId }: { userId: string }) {
     submit,
   } = useRestaurantOnboarding(userId)
   const [profile, setProfile] = useState(emptyProfile)
-  const [slugInput, setSlugInput] = useState(recovery?.slug ?? "")
+  const [slugInput, setSlugInput] = useState("")
   const [showErrors, setShowErrors] = useState(false)
   const slug = slugInput.trim()
   const validSlug = isValidSlug(slug)
@@ -89,7 +89,14 @@ export function RegistrationForm({ userId }: { userId: string }) {
             </Button>
           )}
           {recovery.status === "missing" && (
-            <Button type="button" variant="outline" onClick={resumeEditing}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSlugInput(recovery.slug)
+                resumeEditing()
+              }}
+            >
               Tiếp tục chỉnh sửa
             </Button>
           )}
@@ -108,7 +115,7 @@ export function RegistrationForm({ userId }: { userId: string }) {
       onSubmit={handleSubmit}
       noValidate
       aria-busy={submitting}
-      className="space-y-5"
+      className="scroll-mt-20 space-y-5 [&_input]:scroll-my-24 [&_textarea]:scroll-my-24"
     >
       <RestaurantProfileFields
         values={profile}
@@ -120,7 +127,7 @@ export function RegistrationForm({ userId }: { userId: string }) {
       >
         <TextField
           required
-          label="Đường dẫn (slug)"
+          label="Đường dẫn nhà hàng"
           name="slug"
           autoComplete="off"
           autoCapitalize="none"
@@ -136,10 +143,10 @@ export function RegistrationForm({ userId }: { userId: string }) {
               {checking
                 ? "Đang kiểm tra đường dẫn…"
                 : available === true
-                  ? "Đường dẫn có thể sử dụng. Sau khi tạo, bạn không thể thay đổi đường dẫn."
+                  ? "Có thể sử dụng. Đường dẫn sẽ cố định sau khi tạo."
                   : available === null
                     ? "Chưa kiểm tra được đường dẫn. Hệ thống sẽ kiểm tra khi tạo."
-                    : "Dùng chữ thường không dấu, số và dấu gạch ngang. Không thể đổi sau khi tạo."}
+                    : "Dùng 3–80 ký tự gồm chữ thường không dấu, số và dấu gạch ngang. Không thể đổi sau khi tạo."}
             </span>
           }
         />
@@ -149,7 +156,7 @@ export function RegistrationForm({ userId }: { userId: string }) {
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 [@media(max-height:500px)]:static">
         <Button variant="ghost" asChild>
           <Link to={WORKSPACE_PATH}>
             <ChevronLeft />
@@ -159,7 +166,7 @@ export function RegistrationForm({ userId }: { userId: string }) {
         <Button
           type="submit"
           disabled={submitting || checking || !!seconds}
-          className="sm:px-8"
+          className="min-w-0 max-sm:grow sm:px-8"
         >
           {submitting && <Spinner />}
           {submitting

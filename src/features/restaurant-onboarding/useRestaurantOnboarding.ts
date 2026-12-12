@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import {
@@ -6,7 +12,11 @@ import {
   getOwnerRestaurants,
   trackRestaurantChange,
 } from "@/features/restaurants/restaurant.api"
-import type { RestaurantCreate } from "@/features/restaurants/restaurant.types"
+import { explainFailure } from "@/features/restaurants/restaurant-errors"
+import type {
+  Restaurant,
+  RestaurantCreate,
+} from "@/features/restaurants/restaurant.types"
 import { useCooldown } from "@/hooks/useCooldown"
 import { dashboardPath } from "@/routes/paths"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
@@ -15,8 +25,15 @@ import { isValidSlug } from "./useSlugAvailability"
 
 type Recovery = { slug: string; status: "checking" | "failed" | "missing" }
 
-// Keep just the lookup key, never the owner's private form data.
+// One pending creation per user in this tab. Persist only the lookup slug.
+const creating = new Map<
+  string,
+  { slug: string; request?: Promise<Restaurant> }
+>()
+
 function pendingSlug(key: string) {
+  const pending = creating.get(key)
+  if (pending) return pending.slug
   try {
     const slug = sessionStorage.getItem(key)
     return slug && isValidSlug(slug) ? slug : null
@@ -25,17 +42,20 @@ function pendingSlug(key: string) {
   }
 }
 
-function savePending(key: string, slug: string | null) {
+function savePending(
+  key: string,
+  slug: string | null,
+  request?: Promise<Restaurant>
+) {
+  if (slug) creating.set(key, { slug, request })
+  else creating.delete(key)
   try {
     if (slug) sessionStorage.setItem(key, slug)
     else sessionStorage.removeItem(key)
   } catch {
-    // Recovery is still possible in the current screen when storage is unavailable.
+    // In-memory lookup still works across route changes when storage is blocked.
   }
 }
-
-// Returning to the form must not race the previous POST, even after unmount.
-const creating = new Map<string, Promise<unknown>>()
 
 async function findOwned(
   userId: string,
@@ -69,7 +89,7 @@ export function useRestaurantOnboarding(userId: string) {
   const mounted = useRef(false)
   const { seconds, onRateLimit } = useCooldown()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
@@ -78,14 +98,20 @@ export function useRestaurantOnboarding(userId: string) {
 
   function finish(id: string, message: string) {
     savePending(key, null)
+    if (!mounted.current) return
     toast.success(message)
     navigate(dashboardPath(id), { replace: true })
   }
 
   const recover = useEffectEvent(async (slug: string, signal: AbortSignal) => {
     try {
-      await creating.get(key)?.catch(() => undefined)
+      await creating.get(key)?.request?.catch(() => undefined)
       if (signal.aborted || !isCurrentSession(generation)) return
+      // The original form may have unmounted before its POST completed.
+      if (pendingSlug(key) !== slug) {
+        setRecovery(null)
+        return
+      }
       const restaurant = await findOwned(userId, slug, generation, signal)
       if (signal.aborted || !isCurrentSession(generation)) return
       if (restaurant) finish(restaurant.id, "Đã tìm thấy nhà hàng của bạn.")
@@ -109,12 +135,11 @@ export function useRestaurantOnboarding(userId: string) {
     const { slug } = input
     setError("")
     setSubmitting(true)
-    savePending(key, slug)
     const request = trackRestaurantChange(createRestaurant(input))
-    creating.set(key, request)
+    savePending(key, slug, request)
     try {
       const restaurant = await request
-      if (!mounted.current || !isCurrentSession(generation)) return
+      if (!isCurrentSession(generation)) return
       if (
         restaurant.slug !== slug ||
         restaurant.owner_id !== userId ||
@@ -123,25 +148,27 @@ export function useRestaurantOnboarding(userId: string) {
         throw new Error("Không thể xác nhận nhà hàng vừa tạo.")
       finish(restaurant.id, "Đã tạo nhà hàng.")
     } catch (cause) {
-      if (!mounted.current || !isCurrentSession(generation)) return
+      if (!isCurrentSession(generation)) return
       const failure = toAppError(cause)
       if (isOutcomeUnknown(failure)) {
-        setRecovery({ slug, status: "checking" })
+        if (mounted.current) setRecovery({ slug, status: "checking" })
         return
       }
       savePending(key, null)
+      if (!mounted.current) return
       onRateLimit(failure)
       if (failure.status === 409) setConflict(slug)
       else
         setError(
-          failure.status === 429
-            ? "Bạn đã gửi quá nhiều yêu cầu."
+          failure.status === 429 || failure.status === 400
+            ? explainFailure(failure)
             : failure.status === 403
               ? "Tài khoản chưa được phép tạo nhà hàng."
               : "Không thể tạo nhà hàng. Hãy kiểm tra lại thông tin."
         )
     } finally {
-      creating.delete(key)
+      // Drop the private response promise, retain only unresolved metadata.
+      if (creating.get(key)?.request === request) creating.set(key, { slug })
       if (mounted.current) setSubmitting(false)
     }
   }
