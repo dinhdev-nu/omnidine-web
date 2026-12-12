@@ -136,6 +136,14 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   ).toBeVisible()
   await toggle("Bật lại")
   await expect(button("Ngừng dùng bàn A1")).toBeEnabled()
+  // Keep the guest on a failed menu while the owner rotates the original QR.
+  await guest.route(
+    api + "/public/restaurants/" + slug + "/menu",
+    (route) => route.fulfill({ status: 503, json: {} }),
+    { times: 1 }
+  )
+  await guest.reload()
+  await expect(guest.getByRole("alert")).toContainText("Không thể tải thực đơn")
   await button("Mã QR bàn A1").click()
   await expect(dialog).not.toContainText("Thực đơn chưa công khai")
   await expect(link).toHaveValue(qr)
@@ -157,9 +165,11 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   await expect(dialog).toHaveCount(0)
 
   const invalidated = guest.waitForResponse(api + new URL(qr).pathname)
-  await guest.reload()
+  await guest.getByRole("button", { name: "Thử lại" }).click()
   expect((await invalidated).status()).toBe(404)
-  await expect(guest.getByRole("alert")).toBeVisible()
+  await expect(guest.getByRole("alert")).toContainText(
+    "Không tìm thấy mã QR bàn"
+  )
   await guest.goto(next)
   await expect(guest.getByText("Đang nhận đơn", { exact: true })).toBeVisible()
   await expect(guest.getByText("Bàn A1", { exact: true })).toBeVisible()

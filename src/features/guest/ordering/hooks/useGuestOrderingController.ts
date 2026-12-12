@@ -256,8 +256,21 @@ export function useGuestOrderingController({
     [cartItems]
   )
 
+  const resource = isTableFixed && !tableData ? table : menu
   return {
-    resource: isTableFixed && !tableData ? table : menu,
+    resource: {
+      error: resource.error,
+      retryIn: resource.retryIn,
+      loading: table.loading || menu.loading,
+      async refresh() {
+        // The owner may have disabled the table or rotated its QR since the menu failed.
+        if (isTableFixed && tableData) {
+          const current = await table.refresh()
+          if (current?.restaurant.slug !== slug) return
+        }
+        return resource.refresh()
+      },
+    },
     isOperational,
     menuData,
     showMobileCart,
