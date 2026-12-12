@@ -4,13 +4,12 @@ import {
   updateMenuCategory,
 } from "@/features/menu/menu.api"
 import type { MenuCategory } from "@/features/menu/menu.types"
+import { menuPatch } from "../menu-patch"
 import type { SaveMenu } from "./useMenuManagement"
 
 export function useCategoryForm(restaurantId: string, save: SaveMenu) {
   const [showCategoryModal, setShowCategoryModal] = useState(false)
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
-    null
-  )
+  const [editingCategory, setEditingCategory] = useState<MenuCategory>()
   const [categoryName, setName] = useState("")
   const [categoryDescription, setCategoryDescription] = useState("")
   const [categorySortOrder, setSortOrder] = useState("")
@@ -21,7 +20,7 @@ export function useCategoryForm(restaurantId: string, save: SaveMenu) {
   function open(category?: MenuCategory) {
     categoryModalTriggerRef.current =
       document.activeElement as HTMLElement | null
-    setEditingCategoryId(category?.id ?? null)
+    setEditingCategory(category)
     setName(category?.name ?? "")
     setCategoryDescription(category?.description ?? "")
     setSortOrder(category?.sort_order.toString() ?? "")
@@ -49,12 +48,14 @@ export function useCategoryForm(restaurantId: string, save: SaveMenu) {
       description: categoryDescription.trim() || null,
       sort_order: order,
     }
+    const patch = editingCategory && menuPatch(editingCategory, input)
+    if (patch && !Object.keys(patch).length) return setShowCategoryModal(false)
     const close = await save(
       () =>
-        editingCategoryId
-          ? updateMenuCategory(restaurantId, editingCategoryId, input)
+        editingCategory && patch
+          ? updateMenuCategory(restaurantId, editingCategory.id, patch)
           : createMenuCategory(restaurantId, input),
-      editingCategoryId
+      editingCategory
         ? "Cập nhật danh mục thành công"
         : "Thêm danh mục thành công"
     )
@@ -64,7 +65,7 @@ export function useCategoryForm(restaurantId: string, save: SaveMenu) {
   return {
     showCategoryModal,
     setShowCategoryModal,
-    editingCategoryId,
+    editingCategoryId: editingCategory?.id,
     openAddCategory: () => open(),
     openEditCategory: open,
     categoryName,

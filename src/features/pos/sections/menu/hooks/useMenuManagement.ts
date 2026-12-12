@@ -1,4 +1,9 @@
 import { useCallback, useState } from "react"
+import {
+  trackRestaurantChange,
+  waitForRestaurantChanges,
+} from "@/features/restaurants/restaurant.api"
+import type { Restaurant } from "@/features/restaurants/restaurant.types"
 import { usePageToast } from "@/hooks/usePageToast"
 import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
@@ -20,7 +25,7 @@ export type SaveMenu = (
 ) => Promise<boolean>
 
 export function useMenuManagement(
-  restaurantId: string,
+  { id: restaurantId, slug }: Pick<Restaurant, "id" | "slug">,
   onMenuChanged: () => void
 ) {
   const toast = usePageToast()
@@ -32,12 +37,16 @@ export function useMenuManagement(
   const [pending, setPending] = useState<string | null>(null)
 
   const loadCategories = useCallback(
-    (signal: AbortSignal) => listMenuCategories(restaurantId, signal),
-    [restaurantId]
+    async (signal: AbortSignal) => {
+      await waitForRestaurantChanges(signal, slug)
+      return listMenuCategories(restaurantId, signal)
+    },
+    [restaurantId, slug]
   )
   const loadItems = useCallback(
-    (signal: AbortSignal) =>
-      listMenuItems(
+    async (signal: AbortSignal) => {
+      await waitForRestaurantChanges(signal, slug)
+      return listMenuItems(
         restaurantId,
         {
           page,
@@ -49,8 +58,9 @@ export function useMenuManagement(
               : filterAvailability === "available",
         },
         signal
-      ),
-    [restaurantId, page, limit, filterCategory, filterAvailability]
+      )
+    },
+    [restaurantId, slug, page, limit, filterCategory, filterAvailability]
   )
   const categoryList = useResource(loadCategories)
   const itemList = useResource(loadItems)
@@ -74,7 +84,7 @@ export function useMenuManagement(
     setPending(`${target}:${action}`)
     let refresh = true
     try {
-      await write()
+      await trackRestaurantChange(write(), slug)
       if (categoryList.isCurrent()) toast.success(message)
     } catch (cause) {
       const error = toAppError(cause)

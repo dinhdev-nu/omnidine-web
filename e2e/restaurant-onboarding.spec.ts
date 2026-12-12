@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { expect, test } from "@playwright/test"
-import { api, apiLogin, createAccount, login } from "./helpers"
+import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
 
 const workspace = "/settings/manage/restaurants"
 
@@ -132,6 +132,7 @@ test("recover a lost creation, configure independently and archive the correct r
   await expect(field("description")).toHaveValue("Món Huế")
   await expect(page.getByRole("alert")).toHaveCount(0)
 
+  let itemUrl = ""
   await test.step("create the first category and item from the owner's dashboard", async () => {
     await link("Quản lý thực đơn").click()
     await button("Thêm danh mục").click()
@@ -152,7 +153,9 @@ test("recover a lost creation, configure independently and archive the correct r
         r.url() === resource + "/menu/items" && r.request().method() === "POST"
     )
     await dialog.getByRole("button", { name: "Thêm mới", exact: true }).click()
-    expect((await created).status()).toBe(201)
+    const response = await created
+    expect(response.status()).toBe(201)
+    itemUrl = resource + "/menu/items/" + (await response.json()).data.id
     await expect(dialog).toHaveCount(0)
     await link("Cài đặt nhà hàng").click()
   })
@@ -174,7 +177,48 @@ test("recover a lost creation, configure independently and archive the correct r
   await button("Công khai thực đơn").click()
   await expect(button("Ẩn thực đơn")).toBeEnabled()
   await expect(button("Tắt nhận đơn")).toBeEnabled()
-  await link("Mở POS").click()
+  if (isMobile) {
+    await link("Mở POS").click()
+  } else {
+    await test.step("keep a concurrent sale status and reopen POS during a menu write", async () => {
+      await link("Quản lý thực đơn").click()
+      await button("Chỉnh sửa món Bún bò").click()
+      const dialog = page.getByRole("dialog")
+      const availability = itemUrl + "/availability"
+      const stopped = await request.patch(availability, {
+        headers,
+        data: { is_available: false },
+      })
+      expect(stopped.status()).toBe(200)
+      await dialog.locator("#menu-item-description").fill("Bún bò Huế")
+      const edited = page.waitForResponse(itemUrl)
+      await dialog
+        .getByRole("button", { name: "Cập nhật", exact: true })
+        .click()
+      const result = await edited
+      expect(result.status()).toBe(200)
+      expect(result.request().postDataJSON()).toEqual({
+        description: "Bún bò Huế",
+      })
+      expect((await result.json()).data.is_available).toBe(false)
+
+      const gate = await holdNext(page, availability)
+      const enabled = page.waitForResponse(availability)
+      try {
+        await button("Kích hoạt món Bún bò").click()
+        await gate.sent
+        await link("Đổi nhà hàng").click()
+        await page
+          .getByRole("article", { name: profile.name, exact: true })
+          .getByRole("link", { name: "Mở POS", exact: true })
+          .click()
+        await expect(page).toHaveURL("/pos/" + slug)
+      } finally {
+        gate.release()
+      }
+      expect((await enabled).status()).toBe(200)
+    })
+  }
   const add = button("Thêm Bún bò vào giỏ hàng")
   await add.click()
   const cartItem = isMobile

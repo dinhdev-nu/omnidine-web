@@ -1,25 +1,9 @@
 import { randomUUID } from "node:crypto"
-import { expect, test, type Page } from "@playwright/test"
-import { api, apiLogin, createAccount, login } from "./helpers"
+import { expect, test } from "@playwright/test"
+import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
 
 const workspace = "/settings/manage/restaurants"
 type Membership = { id: string; version: number }
-
-async function holdNext(page: Page, url: string) {
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(
-    url,
-    async (route) => {
-      await gate
-      await route.continue()
-    },
-    { times: 1 }
-  )
-  return { release, sent: page.waitForRequest(url) }
-}
 
 test("only the current invitation grants POS access and the workspace follows the signed-in account", async ({
   page,

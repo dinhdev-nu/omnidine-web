@@ -12,10 +12,19 @@ type RestaurantResponse = ApiSuccessResponse<Restaurant>
 
 // Navigating away does not cancel a server write. A new view in the same
 // session should read the resulting state, even when the write failed.
-const pendingChanges = new Map<Promise<Restaurant>, number>()
+const pendingChanges = new Map<
+  Promise<unknown>,
+  { generation: number; menuSlug?: string }
+>()
 
-export async function trackRestaurantChange(request: Promise<Restaurant>) {
-  pendingChanges.set(request, useSessionStore.getState().sessionGeneration)
+export async function trackRestaurantChange<T>(
+  request: Promise<T>,
+  menuSlug?: string
+) {
+  pendingChanges.set(request, {
+    generation: useSessionStore.getState().sessionGeneration,
+    menuSlug,
+  })
   try {
     return await request
   } finally {
@@ -23,10 +32,15 @@ export async function trackRestaurantChange(request: Promise<Restaurant>) {
   }
 }
 
-export async function waitForRestaurantChanges(signal: AbortSignal) {
+export async function waitForRestaurantChanges(
+  signal: AbortSignal,
+  slug?: string
+) {
   const generation = useSessionStore.getState().sessionGeneration
   const pending = Array.from(pendingChanges).filter(
-    ([, scope]) => scope === generation
+    ([, scope]) =>
+      scope.generation === generation &&
+      (!scope.menuSlug || scope.menuSlug === slug)
   )
   if (pending.length)
     await Promise.allSettled(pending.map(([request]) => request))

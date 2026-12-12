@@ -92,7 +92,7 @@ export function useMenuSectionController(onMenuChanged: () => void) {
     menuUiInitialState
   )
   const categoryManagerTriggerRef = React.useRef<HTMLElement | null>(null)
-  const management = useMenuManagement(restaurant.id, onMenuChanged)
+  const management = useMenuManagement(restaurant, onMenuChanged)
   const menu = useMenuForm(restaurant.id, management.saveItem)
   const category = useCategoryForm(restaurant.id, management.saveCategory)
 

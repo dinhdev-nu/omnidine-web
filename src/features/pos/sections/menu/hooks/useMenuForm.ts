@@ -3,20 +3,21 @@ import { createMenuItem, updateMenuItem } from "@/features/menu/menu.api"
 import type { MenuItem } from "@/features/menu/menu.types"
 import { DEFAULT_MENU_ITEM } from "../components/menu-item-modal.constants"
 import type { MenuItemFormData } from "../components/menu-item-modal.types"
+import { menuPatch } from "../menu-patch"
 import type { SaveMenu } from "./useMenuManagement"
 
 type Errors = Partial<Record<keyof MenuItemFormData, string>>
 
 export function useMenuForm(restaurantId: string, save: SaveMenu) {
   const [showItemModal, setShowItemModal] = useState(false)
-  const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [editingItem, setEditingItem] = useState<MenuItem>()
   const [itemFormData, setFormData] = useState(DEFAULT_MENU_ITEM)
   const [itemFormErrors, setFormErrors] = useState<Errors>({})
   const itemModalTriggerRef = useRef<HTMLElement | null>(null)
 
   function open(item?: MenuItem) {
     itemModalTriggerRef.current = document.activeElement as HTMLElement | null
-    setEditingItemId(item?.id ?? null)
+    setEditingItem(item)
     setFormData(
       item
         ? {
@@ -61,12 +62,14 @@ export function useMenuForm(restaurantId: string, save: SaveMenu) {
       is_available: status === "available",
       sort_order: order,
     }
+    const patch = editingItem && menuPatch(editingItem, input)
+    if (patch && !Object.keys(patch).length) return setShowItemModal(false)
     const close = await save(
       () =>
-        editingItemId
-          ? updateMenuItem(restaurantId, editingItemId, input)
+        editingItem && patch
+          ? updateMenuItem(restaurantId, editingItem.id, patch)
           : createMenuItem(restaurantId, input),
-      editingItemId ? "Cập nhật món thành công" : "Thêm món thành công"
+      editingItem ? "Cập nhật món thành công" : "Thêm món thành công"
     )
     if (close) setShowItemModal(false)
   }
@@ -74,7 +77,7 @@ export function useMenuForm(restaurantId: string, save: SaveMenu) {
   return {
     showItemModal,
     setShowItemModal,
-    isEditingMenuItem: Boolean(editingItemId),
+    isEditingMenuItem: Boolean(editingItem),
     itemFormData,
     itemFormErrors,
     handleFieldChange(field: keyof MenuItemFormData, value: string) {

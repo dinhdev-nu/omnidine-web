@@ -44,3 +44,19 @@ export async function login(page: Page, account: Account) {
     .getByRole("button", { name: "Đăng nhập", exact: true })
     .click()
 }
+
+export async function holdNext(page: Page, url: string) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    url,
+    async (route) => {
+      await gate
+      await route.continue()
+    },
+    { times: 1 }
+  )
+  return { release, sent: page.waitForRequest(url) }
+}
