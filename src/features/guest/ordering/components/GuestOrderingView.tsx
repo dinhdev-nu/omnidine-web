@@ -5,30 +5,24 @@ import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { GuestOrderingLayout } from "@/layouts/guest/GuestOrderingLayout"
 import Button from "@/components/ui/ordering-button"
 import { MenuCatalog } from "@/features/menu/MenuCatalog"
+import { cn } from "@/lib/utils"
 
+import { PublicLoadState } from "../../PublicLoadState"
 import Header from "./Header"
 import OrderCart from "./OrderCart"
 
-import type { GuestOrderingController } from "../hooks/useGuestOrderingController"
+import {
+  useGuestOrderingController,
+  type GuestOrderingController,
+  type GuestOrderingProps,
+} from "../hooks/useGuestOrderingController"
 
 interface GuestOrderingViewProps {
   controller: GuestOrderingController
 }
 
-function GuestOrderingHeader({ controller }: GuestOrderingViewProps) {
-  const { isOperational, menuData, resolvedSlug } = controller
-  return (
-    <Header
-      isOperational={isOperational}
-      notifications={[]}
-      restaurantName={menuData?.restaurant?.name || "Nhà hàng"}
-      restaurantLogo={menuData?.restaurant?.logo_url || null}
-      restaurantSlug={resolvedSlug}
-    />
-  )
-}
-
-function GuestOrderingMenuPanel({ controller }: GuestOrderingViewProps) {
+export function GuestOrderingView(props: GuestOrderingProps) {
+  const controller = useGuestOrderingController(props)
   const {
     menuData,
     showMobileCart,
@@ -38,16 +32,19 @@ function GuestOrderingMenuPanel({ controller }: GuestOrderingViewProps) {
     searchQuery,
     handleAddToCart,
   } = controller
-  if (!menuData) return null
-  return (
+  if (!menuData)
+    return <PublicLoadState label="thực đơn" resource={controller.resource} />
+
+  const menuPanel = (
     <div
-      className={[
+      className={cn(
         "min-h-0 min-w-0 flex-1",
         isTableFixed ? "lg:pl-8 xl:pl-12" : "mx-auto w-full max-w-7xl",
-        showMobileCart ? "hidden lg:flex" : "flex",
-      ].join(" ")}
+        showMobileCart ? "hidden lg:flex" : "flex"
+      )}
     >
       <MenuCatalog
+        variant="guest"
         catalog={menuData}
         activeCategory={activeCategory}
         searchQuery={searchQuery}
@@ -61,6 +58,23 @@ function GuestOrderingMenuPanel({ controller }: GuestOrderingViewProps) {
         disabled={!controller.isOperational}
       />
     </div>
+  )
+  return (
+    <>
+      <GuestOrderingLayout
+        header={<Header restaurant={menuData.restaurant} />}
+        menuPanel={menuPanel}
+        cartPanel={
+          isTableFixed && <GuestOrderingCartPanel controller={controller} />
+        }
+        mobileCartButton={
+          isTableFixed && (
+            <GuestOrderingMobileCartButton controller={controller} />
+          )
+        }
+      />
+      {isTableFixed && <GuestOrderingClearCartDialog controller={controller} />}
+    </>
   )
 }
 
@@ -197,30 +211,5 @@ function GuestOrderingClearCartDialog({ controller }: GuestOrderingViewProps) {
       onClose={handleCloseClearCartDialog}
       onConfirm={handleConfirmClearCart}
     />
-  )
-}
-
-export function GuestOrderingView({ controller }: GuestOrderingViewProps) {
-  return (
-    <>
-      <GuestOrderingLayout
-        header={<GuestOrderingHeader controller={controller} />}
-        menuPanel={<GuestOrderingMenuPanel controller={controller} />}
-        cartPanel={
-          controller.isTableFixed && (
-            <GuestOrderingCartPanel controller={controller} />
-          )
-        }
-        mobileCartButton={
-          controller.isTableFixed && (
-            <GuestOrderingMobileCartButton controller={controller} />
-          )
-        }
-      />
-
-      {controller.isTableFixed && (
-        <GuestOrderingClearCartDialog controller={controller} />
-      )}
-    </>
   )
 }

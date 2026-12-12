@@ -1,12 +1,33 @@
-export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
-
-export interface DailyOperatingHour {
-  closed: boolean
-  open: string
-  close: string
+export interface PublicRestaurantDetail {
+  id: string
+  name: string
+  slug: string
+  address: string
+  city: string
+  phone: string | null
+  description: string | null
+  logo_url: string | null
+  operating_hours: Array<{
+    day: number
+    is_closed: boolean
+    open_time?: string
+    close_time?: string
+  }> | null
+  currency: "VND"
+  tax_rate: number
+  service_charge_rate: number
+  ordering: {
+    can_order: boolean
+    reason:
+      | "unpublished"
+      | "owner_closed"
+      | "suspended"
+      | "table_inactive"
+      | "table_busy"
+      | "no_saleable_items"
+      | null
+  }
 }
-
-export type OperatingHours = Record<DayKey, DailyOperatingHour>
 
 export interface PublicRestaurantSearchItem {
   id: string
@@ -24,19 +45,8 @@ export interface PublicRestaurantSearchItem {
   latitude: number | null
   longitude: number | null
   phone: string | null
-  operating_hours: OperatingHours
   accepts_online_orders: boolean
   distance_km: number | null
-}
-
-export interface PublicRestaurantDetail extends Omit<
-  PublicRestaurantSearchItem,
-  "distance_km"
-> {
-  gallery_urls: string[]
-  email: string | null
-  website: string | null
-  is_published: boolean
 }
 
 export interface PublicRestaurantsSearchQuery {

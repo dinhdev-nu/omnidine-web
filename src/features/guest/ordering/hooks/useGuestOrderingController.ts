@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer } from "react"
 import { toast } from "sonner"
 
-import { useFetch } from "@/hooks/useFetch"
-import { getPublicMenu } from "../public-menu.api"
+import { useResource } from "@/hooks/useResource"
+import { getPublicMenu } from "../../guest.api"
 import { createPublicOrder } from "@/services/orders"
 import { getPublicTableByQrCode } from "@/services/tables"
 import { useSessionStore } from "@/stores/session-store"
@@ -154,43 +154,33 @@ function guestOrderingReducer(
   }
 }
 
-const NO_ARGS: [] = []
-
-function usePublicRead<T>(read: (key: string) => Promise<T>, key?: string) {
-  // Share the same GET across StrictMode effect restarts, only for this mounted route.
-  const load = useMemo(() => {
-    let pending: Promise<T> | undefined
-    return () => (pending ??= read(key ?? ""))
-  }, [read, key])
-  return useFetch(load, NO_ARGS, { enabled: !!key })
-}
-
 export interface GuestOrderingProps {
   tableQrCode?: string
   restaurantSlug?: string
 }
 
 export function useGuestOrderingController({
-  tableQrCode,
-  restaurantSlug: propRestaurantSlug,
+  tableQrCode = "",
+  restaurantSlug = "",
 }: GuestOrderingProps) {
   const user = useSessionStore((state) =>
     state.status === "authenticated" ? state.user : null
   )
-  const {
-    data: tableData,
-    error: tableError,
-    isLoading: isTableLoading,
-  } = usePublicRead(getPublicTableByQrCode, tableQrCode)
-
   const isTableFixed = !!tableQrCode
-  const resolvedSlug = tableData?.restaurant?.slug || propRestaurantSlug
+  const loadTable = useCallback(
+    () => getPublicTableByQrCode(tableQrCode),
+    [tableQrCode]
+  )
+  const table = useResource(isTableFixed ? loadTable : null, false, "public")
+  const tableData = table.data
+  const slug = tableData?.restaurant.slug ?? restaurantSlug
   const initialTable = tableData?.table_id || null
-  const {
-    data: menuData,
-    error: menuError,
-    isLoading: isMenuLoading,
-  } = usePublicRead(getPublicMenu, resolvedSlug)
+  const loadMenu = useCallback(
+    (signal: AbortSignal) => getPublicMenu(slug, signal),
+    [slug]
+  )
+  const menu = useResource(slug ? loadMenu : null, false, "public")
+  const menuData = menu.data
 
   const restaurantId = menuData?.restaurant?.id ?? null
 
@@ -387,15 +377,9 @@ export function useGuestOrderingController({
   )
 
   return {
-    tableError,
-    menuError,
-    isLoading:
-      isTableLoading ||
-      isMenuLoading ||
-      Boolean(resolvedSlug && !menuData && !menuError),
+    resource: isTableFixed && !tableData ? table : menu,
     isOperational,
     menuData,
-    resolvedSlug,
     showMobileCart,
     searchQuery,
     dispatchOrdering,

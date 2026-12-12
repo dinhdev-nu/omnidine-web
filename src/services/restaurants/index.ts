@@ -1,7 +1,6 @@
 import { apiClient, unwrapResponseData } from "../core/client"
 import type { ApiSuccessResponse, Page } from "../core/types"
 import type {
-  PublicRestaurantDetail,
   PublicRestaurantsSearchQuery,
   PublicRestaurantSearchItem,
 } from "@/types/domain/restaurant"
@@ -46,14 +45,5 @@ export async function searchPublicRestaurants(
   >("/public/restaurants", {
     params,
   })
-  return unwrapResponseData(response)
-}
-
-export async function getPublicRestaurantBySlug(
-  slug: string
-): Promise<PublicRestaurantDetail> {
-  const response = await apiClient.get<
-    ApiSuccessResponse<PublicRestaurantDetail>
-  >(`/public/restaurants/${slug}`)
   return unwrapResponseData(response)
 }
