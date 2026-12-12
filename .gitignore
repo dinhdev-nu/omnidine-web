@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Generated test and audit artifacts
+/.codex/
 /.playwright-cli/
 /playwright-report/
 /blob-report/
@@ -41,4 +42,4 @@ skills-lock.json
 .env
 
 /docs/*
-!/docs/responsive-coverage-matrix.md
+!/docs/README.md
