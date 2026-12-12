@@ -27,7 +27,7 @@ export function MenuSectionContent({ controller }: MenuSectionViewProps) {
             <h2 className="font-semibold text-foreground">
               Không thể tải thực đơn
             </h2>
-            <p className="mt-1 break-words text-sm text-muted-foreground">
+            <p className="mt-1 text-sm break-words text-muted-foreground">
               {controller.loadError}
             </p>
           </div>
@@ -35,9 +35,12 @@ export function MenuSectionContent({ controller }: MenuSectionViewProps) {
             variant="outline"
             iconName="RefreshCw"
             iconPosition="left"
-            onClick={() => void controller.retry()}
+            disabled={controller.retryIn > 0}
+            onClick={controller.retry}
           >
-            Thử lại
+            {controller.retryIn
+              ? `Thử lại sau ${controller.retryIn}s`
+              : "Thử lại"}
           </Button>
         </div>
       </div>
@@ -46,11 +49,15 @@ export function MenuSectionContent({ controller }: MenuSectionViewProps) {
 
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
-      <MenuPageHeader controller={controller} />
-      <MenuFiltersPanel controller={controller} />
-      <MenuResultsSummary controller={controller} />
-      <MenuContent controller={controller} />
-      <MenuPagination controller={controller} />
+      <fieldset className="min-w-0" disabled={controller.isSaving}>
+        <MenuPageHeader controller={controller} />
+        <MenuFiltersPanel controller={controller} />
+        <MenuResultsSummary controller={controller} />
+        {(controller.categories.length > 0 || controller.items.length > 0) && (
+          <MenuContent controller={controller} />
+        )}
+        <MenuPagination controller={controller} />
+      </fieldset>
       <MenuDialogs controller={controller} />
     </div>
   )

@@ -1,19 +1,15 @@
 import React from "react"
+import { Archive } from "lucide-react"
 
 import Icon from "@/components/AppIcon"
 import { formatMoney } from "@/lib/format"
 import Image from "@/components/AppImage"
-import type { MenuItem } from "@/types/domain/menu"
+import type { MenuItem } from "@/features/menu/menu.types"
 
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
 
-type ItemAction =
-  | "toggle-availability"
-  | "toggle-featured"
-  | "reorder-up"
-  | "reorder-down"
-  | "delete"
+type ItemAction = "toggle-availability" | "delete"
 
 interface MenuItemCardProps {
   item: MenuItem
@@ -21,8 +17,7 @@ interface MenuItemCardProps {
   onEdit: (item: MenuItem) => void
   onDelete: (id: string) => void
   onToggleAvailability: (id: string, isAvailable: boolean) => void
-  onToggleFeatured: (id: string, isFeatured: boolean) => void
-  onMoveItem: (id: string, direction: "up" | "down") => void
+
   isItemActionPending: (itemId: string, action: ItemAction) => boolean
 }
 
@@ -32,27 +27,15 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({
   onEdit,
   onDelete,
   onToggleAvailability,
-  onToggleFeatured,
-  onMoveItem,
+
   isItemActionPending,
 }) => {
-  const isMoveUpPending = isItemActionPending(item.id, "reorder-up")
-  const isMoveDownPending = isItemActionPending(item.id, "reorder-down")
-  const isToggleFeaturedPending = isItemActionPending(
-    item.id,
-    "toggle-featured"
-  )
   const isToggleAvailabilityPending = isItemActionPending(
     item.id,
     "toggle-availability"
   )
   const isDeletePending = isItemActionPending(item.id, "delete")
-  const isAnyPending =
-    isMoveUpPending ||
-    isMoveDownPending ||
-    isToggleFeaturedPending ||
-    isToggleAvailabilityPending ||
-    isDeletePending
+  const isAnyPending = isToggleAvailabilityPending || isDeletePending
 
   return (
     <article
@@ -61,80 +44,42 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({
     >
       <div className="flex flex-col gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-            <Image
-              src={item.images?.[0]?.url ?? ""}
-              alt={item.name}
-              className="size-full object-cover"
-            />
+          <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+            {item.image_url ? (
+              <Image
+                src={item.image_url}
+                alt={item.name}
+                className="size-full object-cover"
+              />
+            ) : (
+              <Icon
+                name="Utensils"
+                size={18}
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
+            )}
           </div>
           <div className="min-w-0 flex-1 pt-1">
-            <h2 className="truncate text-sm font-medium text-foreground" title={item.name}>
+            <h2
+              className="truncate text-sm font-medium text-foreground"
+              title={item.name}
+            >
               {item.name}
             </h2>
-            <p className="truncate text-xs text-muted-foreground" title={categoryName}>
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={categoryName}
+            >
               {categoryName}
             </p>
           </div>
         </div>
 
         <div
-          className="grid grid-cols-5 gap-1"
+          className="grid grid-cols-2 gap-1"
           aria-label={`Thao tác cho món ${item.name}`}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onMoveItem(item.id, "up")}
-            className="justify-self-center"
-            disabled={isAnyPending}
-            aria-label={`Đưa món ${item.name} lên`}
-            title="Đưa lên"
-          >
-            {isMoveUpPending ? (
-              <Spinner className="size-4" />
-            ) : (
-              <Icon name="ChevronUp" size={16} aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onMoveItem(item.id, "down")}
-            className="justify-self-center"
-            disabled={isAnyPending}
-            aria-label={`Đưa món ${item.name} xuống`}
-            title="Đưa xuống"
-          >
-            {isMoveDownPending ? (
-              <Spinner className="size-4" />
-            ) : (
-              <Icon name="ChevronDown" size={16} aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onToggleFeatured(item.id, item.is_featured)}
-            className="justify-self-center"
-            disabled={isAnyPending}
-            aria-label={
-              item.is_featured
-                ? `Bỏ nổi bật món ${item.name}`
-                : `Đánh dấu nổi bật món ${item.name}`
-            }
-            title={item.is_featured ? "Bỏ nổi bật" : "Đánh dấu nổi bật"}
-          >
-            {isToggleFeaturedPending ? (
-              <Spinner className="size-4" />
-            ) : (
-              <Icon
-                name={item.is_featured ? "StarOff" : "Star"}
-                size={16}
-                aria-hidden="true"
-              />
-            )}
-          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -150,15 +95,15 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({
             variant="ghost"
             size="icon"
             onClick={() => onDelete(item.id)}
-            className="justify-self-center text-error hover:text-error"
+            className="justify-self-center text-destructive hover:text-destructive"
             disabled={isAnyPending}
-            aria-label={`Xóa món ${item.name}`}
-            title="Xóa"
+            aria-label={`Lưu trữ món ${item.name}`}
+            title="Lưu trữ"
           >
             {isDeletePending ? (
               <Spinner className="size-4" />
             ) : (
-              <Icon name="Trash2" size={16} aria-hidden="true" />
+              <Archive size={16} aria-hidden="true" />
             )}
           </Button>
         </div>
@@ -170,12 +115,6 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({
             {formatMoney(item.base_price)}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {item.is_featured && (
-              <span className="flex items-center gap-1 text-warning">
-                <Icon name="Star" size={12} aria-hidden="true" />
-                <span className="text-xs">Nổi bật</span>
-              </span>
-            )}
             <span
               className={
                 item.is_available

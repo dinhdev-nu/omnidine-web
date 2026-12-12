@@ -12,7 +12,9 @@ export function MenuPageHeader({ controller }: MenuSectionViewProps) {
             Quản lý thực đơn
           </h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground sm:text-base">
-            Quản lý món ăn, giá cả và tình trạng kho hàng
+            {controller.categories.length
+              ? "Quản lý món ăn, giá và trạng thái bán."
+              : "Thêm danh mục trước khi tạo món ăn đầu tiên."}
           </p>
         </div>
 
@@ -52,6 +54,7 @@ export function MenuPageHeader({ controller }: MenuSectionViewProps) {
           <Button
             variant="default"
             onClick={openAddItem}
+            disabled={!controller.categories.length}
             iconName="Plus"
             iconPosition="left"
             className="w-full min-[430px]:w-auto"

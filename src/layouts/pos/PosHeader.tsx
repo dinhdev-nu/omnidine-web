@@ -1,17 +1,11 @@
-import { type Ref } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeftRight, Menu, Settings, Store } from "lucide-react"
+import { ArrowLeftRight, Settings, Store } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SessionMenu } from "@/features/auth/SessionMenu"
-import type { PosInitData } from "@/features/pos/pos.types"
+import { usePosContext } from "@/features/pos/contexts/usePosContext"
 import { ShareMenu } from "@/features/restaurants/components/ShareMenu"
 import { dashboardPath, WORKSPACE_PATH } from "@/routes/paths"
-
-interface HeaderProps {
-  data: PosInitData
-  onToggleSidebar: () => void
-  menuButtonRef: Ref<HTMLButtonElement>
-}
 
 const reasons = {
   owner_closed: "Đã tắt nhận đơn",
@@ -19,12 +13,12 @@ const reasons = {
   no_saleable_items: "Chưa có món đang bán",
 }
 
-export default function PosHeader({
-  data,
-  onToggleSidebar,
-  menuButtonRef,
-}: HeaderProps) {
-  const { restaurant, receiving, capabilities, role } = data
+export default function PosHeader({ navigation }: { navigation: ReactNode }) {
+  const { data, receivingAction } = usePosContext()
+  const { restaurant, receiving, role } = data
+  const toggleLabel = restaurant.accepts_orders
+    ? "Tắt nhận đơn"
+    : "Bật nhận đơn"
   const status = receiving.can_order
     ? "Đang nhận đơn"
     : receiving.reason
@@ -32,19 +26,8 @@ export default function PosHeader({
       : "Chưa nhận đơn"
   return (
     <header className="relative z-[1100] shrink-0 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 p-2 sm:px-4 lg:flex-nowrap">
-        <Button
-          ref={menuButtonRef}
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="shrink-0 lg:hidden"
-          onClick={onToggleSidebar}
-          aria-label="Mở menu điều hướng"
-          aria-controls="pos-mobile-navigation"
-        >
-          <Menu />
-        </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 p-2 sm:flex-nowrap sm:px-4">
+        {navigation}
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {restaurant.logo_url ? (
             <img
@@ -71,9 +54,9 @@ export default function PosHeader({
             </p>
           </div>
         </div>
-        <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 border-t border-border pt-1 lg:order-none lg:w-auto lg:border-0 lg:pt-0">
+        <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 border-t border-border pt-1 sm:order-none sm:w-auto sm:border-0 sm:pt-0">
           <span
-            className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground"
+            className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground sm:max-w-28 lg:max-w-none lg:text-sm"
             role="status"
           >
             <span
@@ -87,8 +70,24 @@ export default function PosHeader({
             {status}
           </span>
           <div className="flex shrink-0 items-center gap-1">
-            {restaurant.is_published && <ShareMenu restaurant={restaurant} />}
-            {capabilities.includes("manage_restaurant") && (
+            {receivingAction && (
+              <Button
+                type="button"
+                size="sm"
+                variant={restaurant.accepts_orders ? "outline" : "default"}
+                disabled={receivingAction.blocked}
+                aria-busy={receivingAction.saving}
+                onClick={receivingAction.toggle}
+              >
+                {toggleLabel}
+                {receivingAction.seconds > 0 &&
+                  " (" + receivingAction.seconds + "s)"}
+              </Button>
+            )}
+            {restaurant.is_published && (
+              <ShareMenu restaurant={restaurant} pos />
+            )}
+            {receivingAction && (
               <Button asChild variant="outline" size="icon">
                 <Link
                   to={dashboardPath(restaurant.id)}
@@ -108,10 +107,10 @@ export default function PosHeader({
             title="Đổi nhà hàng"
           >
             <ArrowLeftRight />
-            <span className="hidden sm:inline">Đổi nhà hàng</span>
+            <span className="hidden lg:inline">Đổi nhà hàng</span>
           </Link>
         </Button>
-        <SessionMenu />
+        <SessionMenu pos />
       </div>
     </header>
   )

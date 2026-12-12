@@ -1,7 +1,6 @@
-import { useMemo } from "react"
-
 import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
-
+import type { MainPosState, PosOption } from "../main-pos.state"
+import type { CartPreview } from "../cart-totals"
 import {
   CartItemsList,
   CustomerInfoFields,
@@ -10,112 +9,75 @@ import {
   OrderContextFields,
   OrderSummary,
 } from "./OrderCartSections"
-import type { OrderCartProps, TableOption } from "./order-cart.types"
 
-const EMPTY_TABLE_OPTIONS: TableOption[] = []
+export interface OrderCartProps {
+  state: MainPosState
+  tableOptions: PosOption[]
+  orderNumber?: string | null
+  onUpdateQuantity: (id: string, quantity: number) => void
+  onRemoveItem: (id: string) => void
+  onUpdateNote: (id: string, note: string) => void
+  onRequestClearCart: () => void
+  onTableChange: (value: string) => void
+  onOrderTypeChange: (value: string) => void
+  onOrderSourceChange: (value: string) => void
+  onCustomerNameChange: (value: string) => void
+  onCustomerPhoneChange: (value: string) => void
+  onOrderNotesChange: (value: string) => void
+}
 
-const OrderCart = ({
-  cartItems,
+export default function OrderCart({
+  state,
+  tableOptions,
+  orderNumber,
   onUpdateQuantity,
   onRemoveItem,
   onUpdateNote,
-  onClearCart,
-  orderNumber = null,
-  selectedOrderType = "",
-  onOrderTypeChange,
-  selectedOrderSource = "pos",
-  onOrderSourceChange,
-  customerName = "",
-  onCustomerNameChange,
-  customerPhone = "",
-  onCustomerPhoneChange,
-  orderNotes = "",
-  onOrderNotesChange,
-  selectedTable = null,
+  onRequestClearCart,
   onTableChange,
-  tableOptions = EMPTY_TABLE_OPTIONS,
-  discountType = "percent",
-  discountValue = 0,
-  hideDiscount = false,
-}: OrderCartProps) => {
-  const { restaurant } = useRequiredPosData()
-  const { tax_rate: taxRate, service_charge_rate: serviceChargeRate } =
-    restaurant
-
-  const { subtotal, discount, tax, serviceCharge, finalTotal } = useMemo(() => {
-    const st =
-      cartItems?.reduce(
-        (total, item) => total + item.price * item.quantity,
-        0
-      ) ?? 0
-    const disc =
-      discountType === "percent"
-        ? st * (discountValue / 100)
-        : Math.min(discountValue, st)
-    const tx = (st - disc) * taxRate
-    const sc = (st - disc) * serviceChargeRate
-    return {
-      subtotal: st,
-      discount: disc,
-      tax: tx,
-      serviceCharge: sc,
-      finalTotal: st - disc + tx + sc,
-    }
-  }, [cartItems, discountType, discountValue, taxRate, serviceChargeRate])
-
-  if (cartItems?.length === 0) {
-    return <EmptyOrderCart />
-  }
-
+  onOrderTypeChange,
+  onOrderSourceChange,
+  onCustomerNameChange,
+  onCustomerPhoneChange,
+  onOrderNotesChange,
+  itemCount,
+  preview,
+}: OrderCartProps & { itemCount: number; preview: CartPreview | null }) {
+  const { receiving } = useRequiredPosData()
+  if (!itemCount) return <EmptyOrderCart canOrder={receiving.can_order} />
   return (
     <div className="space-y-4">
       <div className="space-y-3">
         <OrderCartHeader
-          itemCount={cartItems?.length ?? 0}
-          orderNumber={orderNumber}
-          onClearCart={onClearCart}
+          itemCount={itemCount}
+          orderNumber={orderNumber ?? null}
+          onClearCart={onRequestClearCart}
         />
         <OrderContextFields
-          selectedOrderType={selectedOrderType}
+          selectedOrderType={state.selectedOrderType}
           onOrderTypeChange={onOrderTypeChange}
-          selectedOrderSource={selectedOrderSource}
+          selectedOrderSource={state.selectedOrderSource}
           onOrderSourceChange={onOrderSourceChange}
-          selectedTable={selectedTable}
+          selectedTable={state.selectedTable}
           onTableChange={onTableChange}
           tableOptions={tableOptions}
         />
       </div>
-
       <CartItemsList
-        cartItems={cartItems}
+        cartItems={state.cartItems}
         onUpdateQuantity={onUpdateQuantity}
         onRemoveItem={onRemoveItem}
         onUpdateNote={onUpdateNote}
       />
-
       <CustomerInfoFields
-        customerName={customerName}
+        customerName={state.customerName}
         onCustomerNameChange={onCustomerNameChange}
-        customerPhone={customerPhone}
+        customerPhone={state.customerPhone}
         onCustomerPhoneChange={onCustomerPhoneChange}
-        orderNotes={orderNotes}
+        orderNotes={state.orderNotes}
         onOrderNotesChange={onOrderNotesChange}
       />
-
-      <OrderSummary
-        subtotal={subtotal}
-        discount={discount}
-        tax={tax}
-        serviceCharge={serviceCharge}
-        finalTotal={finalTotal}
-        taxRate={taxRate}
-        serviceChargeRate={serviceChargeRate}
-        discountType={discountType}
-        discountValue={discountValue}
-        hideDiscount={hideDiscount}
-      />
+      {preview && <OrderSummary {...preview} />}
     </div>
   )
 }
-
-export default OrderCart

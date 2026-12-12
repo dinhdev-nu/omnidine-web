@@ -1,18 +1,18 @@
 import { TextField, NativeSelect } from "@/components/ui/form-field"
-import { FEATURED_OPTIONS, STATUS_OPTIONS } from "./menu-item-modal.constants"
+import { STATUS_OPTIONS } from "./menu-item-modal.constants"
 import type { MenuItemDetailsFieldsProps } from "./menu-item-modal.types"
 
 export function MenuItemDetailsFields({
   formData,
   categoryOptions,
   errors,
-  isEditing,
   onFieldChange,
 }: MenuItemDetailsFieldsProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <TextField
         id="menu-item-name"
+        maxLength={150}
         name="name"
         label="Tên món ăn"
         type="text"
@@ -26,6 +26,7 @@ export function MenuItemDetailsFields({
 
       <TextField
         id="menu-item-description"
+        maxLength={2000}
         name="description"
         label="Mô tả"
         type="text"
@@ -42,7 +43,7 @@ export function MenuItemDetailsFields({
           label="Giá (VNĐ)"
           type="number"
           inputMode="numeric"
-          min={0}
+          min={1}
           step={1}
           value={formData.price}
           onChange={(e) => onFieldChange("price", e.target.value)}
@@ -64,7 +65,7 @@ export function MenuItemDetailsFields({
         />
       </div>
 
-      {!isEditing && (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField
           id="menu-item-sort-order"
           name="sortOrder"
@@ -72,15 +73,13 @@ export function MenuItemDetailsFields({
           type="number"
           inputMode="numeric"
           min={0}
+          max={99999}
           step={1}
           value={formData.sortOrder}
           onChange={(e) => onFieldChange("sortOrder", e.target.value)}
           error={errors.sortOrder}
-          placeholder="Để trống để hệ thống tự sắp xếp"
+          placeholder="Ví dụ 0"
         />
-      )}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <NativeSelect
           id="menu-item-status"
           name="status"
@@ -89,16 +88,6 @@ export function MenuItemDetailsFields({
           value={formData.status}
           onChange={(event) => onFieldChange("status", event.target.value)}
           placeholder="Chọn trạng thái"
-        />
-
-        <NativeSelect
-          id="menu-item-featured"
-          name="featured"
-          label="Hiển thị"
-          options={FEATURED_OPTIONS}
-          value={formData.featured}
-          onChange={(event) => onFieldChange("featured", event.target.value)}
-          placeholder="Chọn hiển thị"
         />
       </div>
     </div>

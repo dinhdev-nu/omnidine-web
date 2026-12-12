@@ -1,12 +1,12 @@
 import { DialogClose, DialogFooter } from "@/components/ui/dialog"
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
-import type { MenuItemModalFooterProps } from "./menu-item-modal.types"
+import type { MenuItemModalHeaderProps } from "./menu-item-modal.types"
 
 export function MenuItemModalFooter({
   isLoading,
   isEditing,
-}: MenuItemModalFooterProps) {
+}: MenuItemModalHeaderProps) {
   return (
     <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none bg-card p-4 sm:p-6">
       <DialogClose asChild>

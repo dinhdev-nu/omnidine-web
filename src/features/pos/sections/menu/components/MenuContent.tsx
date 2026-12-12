@@ -14,8 +14,7 @@ export function MenuContent({ controller }: MenuSectionViewProps) {
     openEditItem,
     dispatchMenuUi,
     handleToggleAvailability,
-    handleToggleFeatured,
-    handleReorderItem,
+
     isItemActionPending,
   } = controller
 
@@ -29,8 +28,6 @@ export function MenuContent({ controller }: MenuSectionViewProps) {
           dispatchMenuUi({ type: "requestDeleteItem", itemId: id })
         }
         onToggleAvailability={handleToggleAvailability}
-        onToggleFeatured={handleToggleFeatured}
-        onMoveItem={handleReorderItem}
         isItemActionPending={isItemActionPending}
         onAddItem={openAddItem}
       />
@@ -49,8 +46,6 @@ export function MenuContent({ controller }: MenuSectionViewProps) {
             dispatchMenuUi({ type: "requestDeleteItem", itemId: id })
           }
           onToggleAvailability={handleToggleAvailability}
-          onToggleFeatured={handleToggleFeatured}
-          onMoveItem={handleReorderItem}
           isItemActionPending={isItemActionPending}
         />
       ))}

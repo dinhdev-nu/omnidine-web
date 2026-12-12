@@ -1,9 +1,7 @@
 import React from "react"
 import type { RefObject } from "react"
-import { toast } from "sonner"
 
 import Icon from "@/components/AppIcon"
-import Image from "@/components/AppImage"
 import {
   Dialog,
   DialogClose,
@@ -13,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { uploadSingleFile } from "@/services/uploads"
 
 import Button from "@/components/ui/ordering-button"
 import { TextField } from "@/components/ui/form-field"
@@ -25,7 +22,6 @@ interface CategoryFormModalProps {
   isEditing: boolean
   categoryName: string
   categoryDescription: string
-  categoryImageUrl: string
   categorySortOrder: string
   categoryNameError?: string | null
   categorySortOrderError?: string | null
@@ -33,7 +29,6 @@ interface CategoryFormModalProps {
   onSubmit: () => void
   onCategoryNameChange: (value: string) => void
   onCategoryDescriptionChange: (value: string) => void
-  onCategoryImageUrlChange: (value: string) => void
   onCategorySortOrderChange: (value: string) => void
   returnFocusRef?: RefObject<HTMLElement | null>
 }
@@ -44,7 +39,6 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   isEditing,
   categoryName,
   categoryDescription,
-  categoryImageUrl,
   categorySortOrder,
   categoryNameError = null,
   categorySortOrderError = null,
@@ -52,49 +46,26 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   onSubmit,
   onCategoryNameChange,
   onCategoryDescriptionChange,
-  onCategoryImageUrlChange,
   onCategorySortOrderChange,
   returnFocusRef,
 }) => {
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
-  const [isUploadingImage, setIsUploadingImage] = React.useState(false)
-  const isBusy = isSubmitting || isUploadingImage
-
-  const handleUploadImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    setIsUploadingImage(true)
-    try {
-      const uploaded = await uploadSingleFile(file)
-      onCategoryImageUrlChange(uploaded.url)
-      toast.success("Tải ảnh danh mục thành công")
-    } catch (error) {
-      const uploadError = error as Error
-      toast.error(uploadError.message || "Không thể tải ảnh danh mục")
-    } finally {
-      setIsUploadingImage(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-    }
-  }
-
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open && !isBusy) onClose()
+        if (!open && !isSubmitting) onClose()
       }}
     >
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/50"
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-md"
-        aria-busy={isBusy}
+        className="pos flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-md"
+        aria-busy={isSubmitting}
         onEscapeKeyDown={(event) => {
-          if (isBusy) event.preventDefault()
+          if (isSubmitting) event.preventDefault()
         }}
         onPointerDownOutside={(event) => {
-          if (isBusy) event.preventDefault()
+          if (isSubmitting) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
           const trigger = returnFocusRef?.current
@@ -109,7 +80,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!isBusy) onSubmit()
+            if (!isSubmitting) onSubmit()
           }}
         >
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
@@ -128,7 +99,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                 </DialogTitle>
                 <DialogDescription className="sr-only">
                   {isEditing
-                    ? "Cập nhật tên, mô tả và hình ảnh của danh mục."
+                    ? "Cập nhật tên, mô tả và thứ tự của danh mục."
                     : "Nhập thông tin cho danh mục thực đơn mới."}
                 </DialogDescription>
               </div>
@@ -138,7 +109,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               <Button
                 variant="ghost"
                 size="icon"
-                disabled={isBusy}
+                disabled={isSubmitting}
                 aria-label="Đóng hộp thoại danh mục"
                 className="shrink-0"
               >
@@ -150,6 +121,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
             <TextField
               id="category-name"
+              maxLength={120}
               name="categoryName"
               label="Tên danh mục"
               type="text"
@@ -163,6 +135,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
 
             <TextField
               id="category-description"
+              maxLength={2000}
               name="categoryDescription"
               label="Mô tả"
               type="text"
@@ -181,114 +154,14 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               type="number"
               inputMode="numeric"
               min={0}
+              max={99999}
               step={1}
               value={categorySortOrder}
               onChange={(event) =>
                 onCategorySortOrderChange(event.target.value)
               }
               placeholder="Ví dụ: 0"
-              disabled={isEditing}
-              description={
-                isEditing
-                  ? "Dùng chức năng sắp xếp danh mục để thay đổi thứ tự hiển thị."
-                  : undefined
-              }
               error={categorySortOrderError}
-            />
-
-            <fieldset className="flex min-w-0 flex-col gap-3">
-              <legend className="text-sm font-medium text-foreground">
-                Ảnh danh mục
-              </legend>
-
-              <div className="flex flex-col gap-3 min-[360px]:flex-row min-[360px]:items-center">
-                <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
-                  {categoryImageUrl ? (
-                    <Image
-                      src={categoryImageUrl}
-                      alt={
-                        categoryName
-                          ? `Ảnh xem trước của ${categoryName}`
-                          : "Ảnh xem trước của danh mục"
-                      }
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center">
-                      <Icon
-                        name="Image"
-                        size={20}
-                        className="text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <input
-                    ref={fileInputRef}
-                    id="category-image-file"
-                    name="categoryImage"
-                    type="file"
-                    aria-label="Chọn ảnh danh mục"
-                    aria-describedby="category-image-help"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    onChange={handleUploadImage}
-                  />
-                  <span id="category-image-help" className="sr-only">
-                    Chấp nhận ảnh JPEG, PNG hoặc WEBP.
-                  </span>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isBusy}
-                    iconName={isUploadingImage ? undefined : "Upload"}
-                    iconPosition="left"
-                    className="w-full min-[360px]:w-auto"
-                  >
-                    {isUploadingImage ? (
-                      <span
-                        className="inline-flex items-center gap-2"
-                        role="status"
-                      >
-                        <Spinner className="size-4" />
-                        Đang tải ảnh…
-                      </span>
-                    ) : (
-                      "Tải ảnh từ máy"
-                    )}
-                  </Button>
-
-                  {categoryImageUrl && (
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      onClick={() => onCategoryImageUrlChange("")}
-                      disabled={isBusy}
-                      className="w-full justify-start text-muted-foreground min-[360px]:w-auto"
-                    >
-                      Xóa ảnh
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </fieldset>
-
-            <TextField
-              id="category-image-url"
-              name="categoryImageUrl"
-              label="Hoặc nhập URL ảnh"
-              type="url"
-              inputMode="url"
-              autoComplete="url"
-              value={categoryImageUrl}
-              onChange={(event) =>
-                onCategoryImageUrlChange(event.target.value)
-              }
-              placeholder="https://example.com/category.jpg"
             />
           </div>
 
@@ -296,7 +169,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
             <DialogClose asChild>
               <Button
                 variant="outline"
-                disabled={isBusy}
+                disabled={isSubmitting}
                 className="w-full sm:w-auto"
               >
                 Hủy
@@ -305,10 +178,8 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
             <Button
               type="submit"
               variant="default"
-              disabled={isBusy}
-              iconName={
-                isSubmitting ? undefined : isEditing ? "Save" : "Plus"
-              }
+              disabled={isSubmitting}
+              iconName={isSubmitting ? undefined : isEditing ? "Save" : "Plus"}
               iconPosition="left"
               className="w-full sm:w-auto"
             >

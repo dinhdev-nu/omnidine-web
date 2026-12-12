@@ -1,8 +1,7 @@
-import { useCallback, useMemo, useReducer, useRef } from "react"
-import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
+import { useCallback, useMemo, useReducer } from "react"
+import { usePosContext } from "@/features/pos/contexts/usePosContext"
 import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { MainPosCartPanel } from "./components/MainPosCartPanel"
-import { MobileCartFab } from "./components/MobileCartFab"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { MenuCatalog } from "@/features/menu/MenuCatalog"
@@ -12,7 +11,7 @@ import { createInitialMainPosState, mainPosReducer } from "./main-pos.state"
 import type { PosOrderSource, PosOrderType } from "./main-pos.state"
 
 function MainPosSection() {
-  const data = useRequiredPosData()
+  const { data, receivingAction } = usePosContext()
   const { restaurant, tables, receiving, capabilities } = data
   const restaurantId = restaurant.id
   const [state, dispatch] = useReducer(
@@ -20,7 +19,7 @@ function MainPosSection() {
     undefined,
     createInitialMainPosState
   )
-  const mobileCartTriggerRef = useRef<HTMLButtonElement>(null)
+  const canOrder = receiving.can_order && !receivingAction?.saving
 
   const handleUpdateQuantity = useCallback((id: string, quantity: number) => {
     dispatch({ type: "updateQuantity", id, quantity })
@@ -74,7 +73,7 @@ function MainPosSection() {
   })
 
   const onCreateOrder = () => {
-    if (!receiving.can_order) return
+    if (!canOrder) return
     createOrder({
       selectedOrderType: state.selectedOrderType,
       selectedOrderSource: state.selectedOrderSource,
@@ -86,17 +85,12 @@ function MainPosSection() {
     })
   }
 
-  const totalItems = state.cartItems.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  )
-
   return (
     <>
       <div className="relative flex h-full min-h-0 flex-col lg:flex-row">
         <MenuCatalog
           catalog={data}
-          disabled={!receiving.can_order}
+          disabled={!canOrder}
           emptyAction={
             capabilities.includes("manage_menu") && (
               <Button asChild variant="outline">
@@ -125,7 +119,7 @@ function MainPosSection() {
         <MainPosCartPanel
           state={state}
           tableOptions={tableOptions}
-          canOrder={receiving.can_order}
+          canOrder={canOrder}
           orderNumber={hookOrderNumber}
           isCreatingOrder={isCreatingOrder}
           onUpdateQuantity={handleUpdateQuantity}
@@ -147,19 +141,8 @@ function MainPosSection() {
             dispatch({ type: "setOrderNotes", value })
           }
           onCreateOrder={onCreateOrder}
-          onHideMobileCart={() =>
-            dispatch({ type: "setShowMobileCart", value: false })
-          }
-          mobileCartTriggerRef={mobileCartTriggerRef}
         />
       </div>
-
-      <MobileCartFab
-        cartItems={state.cartItems}
-        totalItems={totalItems}
-        onOpen={() => dispatch({ type: "setShowMobileCart", value: true })}
-        triggerRef={mobileCartTriggerRef}
-      />
 
       <ClearCartDialog
         isOpen={state.showClearCartDialog}

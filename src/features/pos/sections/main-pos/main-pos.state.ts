@@ -31,7 +31,6 @@ export type MainPosState = {
   orderNotes: string
   searchQuery: string
   activeCategory: string
-  showMobileCart: boolean
   showClearCartDialog: boolean
 }
 
@@ -49,7 +48,6 @@ export type MainPosAction =
   | { type: "setOrderNotes"; value: string }
   | { type: "setSearchQuery"; value: string }
   | { type: "setActiveCategory"; value: string }
-  | { type: "setShowMobileCart"; value: boolean }
   | { type: "setShowClearCartDialog"; value: boolean }
   | { type: "orderCreated" }
 
@@ -63,7 +61,6 @@ export const createInitialMainPosState = (): MainPosState => ({
   orderNotes: "",
   searchQuery: "",
   activeCategory: "all",
-  showMobileCart: false,
   showClearCartDialog: false,
 })
 
@@ -140,8 +137,6 @@ export function mainPosReducer(
       return { ...state, searchQuery: action.value }
     case "setActiveCategory":
       return { ...state, activeCategory: action.value }
-    case "setShowMobileCart":
-      return { ...state, showMobileCart: action.value }
     case "setShowClearCartDialog":
       return { ...state, showClearCartDialog: action.value }
     case "orderCreated":

@@ -6,7 +6,7 @@ export const POS_SECTIONS = [
     label: "Bán hàng",
     icon: "Monitor",
     capability: "operate_orders",
-    description: "Giao diện bán hàng chính",
+    description: "Chọn món và tạo đơn",
   },
   {
     path: "tables",

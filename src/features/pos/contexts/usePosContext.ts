@@ -1,10 +1,20 @@
 import { createContext, use } from "react"
+import type { usePosInit } from "../hooks/usePosInit"
 import type { PosInitData } from "../pos.types"
 
-export const PosContext = createContext<PosInitData | null>(null)
+interface PosContextValue {
+  data: PosInitData
+  receivingAction: ReturnType<typeof usePosInit>["receivingAction"]
+}
+
+export const PosContext = createContext<PosContextValue | null>(null)
+
+export function usePosContext() {
+  const context = use(PosContext)
+  if (!context) throw new Error("POS data is required")
+  return context
+}
 
 export function useRequiredPosData() {
-  const data = use(PosContext)
-  if (!data) throw new Error("POS data is required")
-  return data
+  return usePosContext().data
 }

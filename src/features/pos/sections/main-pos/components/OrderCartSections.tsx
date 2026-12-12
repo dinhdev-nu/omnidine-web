@@ -7,9 +7,10 @@ import Button from "@/components/ui/ordering-button"
 import { TextField, NativeSelect } from "@/components/ui/form-field"
 import { Switch } from "@/components/ui/switch"
 
-import type { CartItem, TableOption } from "./order-cart.types"
+import type { PosCartItem, PosOption } from "../main-pos.state"
+import type { CartPreview } from "../cart-totals"
 
-export function EmptyOrderCart() {
+export function EmptyOrderCart({ canOrder }: { canOrder: boolean }) {
   return (
     <div className="flex min-h-64 flex-col items-center justify-center p-4 text-center">
       <Icon
@@ -22,7 +23,9 @@ export function EmptyOrderCart() {
         Giỏ hàng trống
       </h3>
       <p className="max-w-xs text-sm text-pretty text-muted-foreground">
-        Thêm món ăn từ thực đơn để bắt đầu đơn hàng.
+        {canOrder
+          ? "Thêm món từ thực đơn để bắt đầu đơn hàng."
+          : "Nhà hàng hiện chưa nhận đơn mới."}
       </p>
     </div>
   )
@@ -60,7 +63,7 @@ export function OrderCartHeader({
         iconName="Trash2"
         iconPosition="left"
         onClick={onClearCart}
-        className="text-error hover:text-error shrink-0"
+        className="shrink-0 text-foreground hover:text-destructive"
       >
         Xóa tất cả
       </Button>
@@ -75,7 +78,7 @@ interface OrderContextFieldsProps {
   onOrderSourceChange?: (value: string) => void
   selectedTable: string | null
   onTableChange?: (value: string) => void
-  tableOptions: TableOption[]
+  tableOptions: PosOption[]
 }
 
 export function OrderContextFields({
@@ -148,7 +151,7 @@ export function OrderContextFields({
 }
 
 interface CartItemsListProps {
-  cartItems: CartItem[]
+  cartItems: PosCartItem[]
   onUpdateQuantity: (id: string, quantity: number) => void
   onRemoveItem: (id: string) => void
   onUpdateNote: (id: string, note: string) => void
@@ -202,7 +205,7 @@ export function CartItemsList({
                 size="icon"
                 aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
                 onClick={() => onRemoveItem(item.id)}
-                className="text-error hover:text-error"
+                className="text-foreground hover:text-destructive"
               >
                 <Icon name="X" size={16} aria-hidden="true" />
               </Button>
@@ -297,106 +300,38 @@ export function CustomerInfoFields({
   )
 }
 
-interface OrderSummaryProps {
-  subtotal: number
-  discount: number
-  tax: number
-  serviceCharge: number
-  finalTotal: number
-  taxRate: number
-  serviceChargeRate: number
-  discountType: "percent" | "amount"
-  discountValue: number
-  hideDiscount: boolean
-}
+const percent = new Intl.NumberFormat("vi-VN", {
+  style: "percent",
+  maximumFractionDigits: 4,
+})
 
 export function OrderSummary({
   subtotal,
-  discount,
   tax,
-  serviceCharge,
-  finalTotal,
+  service,
   taxRate,
-  serviceChargeRate,
-  discountType,
-  discountValue,
-  hideDiscount,
-}: OrderSummaryProps) {
+  serviceRate,
+}: CartPreview) {
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      {!hideDiscount ? (
-        <div className="flex flex-col gap-2 rounded-lg bg-muted/20 p-3">
-          <p className="text-sm font-medium text-foreground">Giảm giá</p>
-          <div className="flex flex-col gap-2 min-[390px]:flex-row">
-            <TextField
-              type="number"
-              name="pos-discount"
-              aria-label="Giảm giá"
-              autoComplete="off"
-              placeholder="Nhập giảm giá…"
-              value={discountValue || ""}
-              min="0"
-              max={discountType === "percent" ? 100 : subtotal}
-              readOnly
-            />
-            <NativeSelect
-              aria-label="Loại giảm giá"
-              value={discountType}
-              onChange={() => {}}
-              options={[
-                { value: "percent", label: "%" },
-                { value: "amount", label: "VNĐ" },
-              ]}
-              className="min-[390px]:w-24"
-            />
-          </div>
-          {discountValue > 0 ? (
-            <p className="flex items-center text-xs text-success">
-              <Icon name="Tag" size={12} aria-hidden="true" className="mr-1" />
-              Tiết kiệm: {formatMoney(discount)}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      <dl className="flex flex-col gap-2">
-        <div className="flex min-w-0 justify-between gap-3 text-sm">
-          <dt className="text-muted-foreground">Tạm tính:</dt>
-          <dd className="shrink-0 text-foreground tabular-nums">
-            {formatMoney(subtotal)}
-          </dd>
-        </div>
-        {discountValue > 0 ? (
-          <div className="flex min-w-0 justify-between gap-3 text-sm">
-            <dt className="text-muted-foreground">Giảm giá:</dt>
-            <dd className="shrink-0 text-success tabular-nums">
-              -{formatMoney(discount)}
-            </dd>
-          </div>
-        ) : null}
-        <div className="flex min-w-0 justify-between gap-3 text-sm">
-          <dt className="text-muted-foreground">
-            VAT ({(taxRate * 100).toFixed(0)}%):
-          </dt>
-          <dd className="shrink-0 text-foreground tabular-nums">
-            {formatMoney(tax)}
-          </dd>
-        </div>
-        <div className="flex min-w-0 justify-between gap-3 text-sm">
-          <dt className="text-muted-foreground">
-            Phí phục vụ ({(serviceChargeRate * 100).toFixed(0)}%):
-          </dt>
-          <dd className="shrink-0 text-foreground tabular-nums">
-            {formatMoney(serviceCharge)}
-          </dd>
-        </div>
-        <div className="flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-lg font-semibold">
-          <dt className="text-foreground">Tổng cộng:</dt>
-          <dd className="shrink-0 text-primary tabular-nums">
-            {formatMoney(finalTotal)}
-          </dd>
-        </div>
-      </dl>
-    </div>
+    <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-3">
+        <dt className="text-muted-foreground">Tạm tính</dt>
+        <dd className="text-foreground tabular-nums">
+          {formatMoney(subtotal)}
+        </dd>
+      </div>
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-3">
+        <dt className="text-muted-foreground">
+          VAT ({percent.format(taxRate)})
+        </dt>
+        <dd className="text-foreground tabular-nums">{formatMoney(tax)}</dd>
+      </div>
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-3">
+        <dt className="text-muted-foreground">
+          Phí phục vụ ({percent.format(serviceRate)})
+        </dt>
+        <dd className="text-foreground tabular-nums">{formatMoney(service)}</dd>
+      </div>
+    </dl>
   )
 }

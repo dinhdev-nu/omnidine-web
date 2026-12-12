@@ -1,16 +1,11 @@
-import type React from "react"
-
 import { MenuSectionContent } from "./components/MenuSectionContent"
 import { useMenuSectionController } from "./hooks/useMenuSectionController"
 
-const MenuSection: React.FC = () => {
-  const controller = useMenuSectionController()
-
-  return (
-    <div>
-      <MenuSectionContent controller={controller} />
-    </div>
-  )
+export default function MenuSection({
+  onMenuChanged,
+}: {
+  onMenuChanged: () => void
+}) {
+  const controller = useMenuSectionController(onMenuChanged)
+  return <MenuSectionContent controller={controller} />
 }
-
-export default MenuSection

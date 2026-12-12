@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback } from "react"
+import { Suspense, lazy } from "react"
 import { Link, Navigate, useMatch, useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,8 +10,7 @@ import {
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { PosContext } from "@/features/pos/contexts/usePosContext"
-import { fetchPosInit } from "@/features/pos/pos.api"
-import { useResource } from "@/hooks/useResource"
+import { usePosInit } from "@/features/pos/hooks/usePosInit"
 import PosLayout from "@/layouts/pos/PosLayout"
 import { POS_SECTIONS } from "@/layouts/pos/pos-sections"
 import { POS_BASE_PATH, WORKSPACE_PATH, posPath } from "@/routes/paths"
@@ -47,16 +46,15 @@ function Loading() {
 }
 
 export default function PosPage() {
-  const { slug = "", "*": section = "" } = useParams()
+  const { slug = "" } = useParams()
+  return <PosWorkspace key={slug} slug={slug} />
+}
+
+function PosWorkspace({ slug }: { slug: string }) {
+  const { "*": section = "" } = useParams()
   const payment = useMatch(`${POS_BASE_PATH}/:slug/payments/:orderId`)
-  const load = useCallback(
-    (signal: AbortSignal) => fetchPosInit(slug, signal),
-    [slug]
-  )
-  const { data, loading, error, refresh, retryIn, retryable } = useResource(
-    load,
-    true
-  )
+  const { data, loading, error, refresh, retryIn, retryable, receivingAction } =
+    usePosInit(slug)
 
   if (!data && loading) return <Loading />
   const actions = (
@@ -111,12 +109,12 @@ export default function PosPage() {
     tables: <TableSection />,
     payments: <PaymentSection orderId={payment?.params.orderId ?? null} />,
     orders: <OrderSection />,
-    menu: <MenuSection />,
+    menu: <MenuSection onMenuChanged={refresh} />,
     staff: <StaffSection />,
   }
 
   return (
-    <PosContext key={data.restaurant.id} value={data}>
+    <PosContext key={data.restaurant.id} value={{ data, receivingAction }}>
       <PosLayout sections={sections} activeSection={active.path}>
         <Suspense fallback={<Loading />}>{screens[active.path]}</Suspense>
       </PosLayout>
@@ -126,7 +124,7 @@ export default function PosPage() {
             role="alertdialog"
             showCloseButton={false}
             overlayClassName="z-[1500] bg-black/45"
-            className="z-[1501]"
+            className="pos z-[1501]"
           >
             <DialogTitle>Chưa thể cập nhật dữ liệu POS</DialogTitle>
             <DialogDescription>
