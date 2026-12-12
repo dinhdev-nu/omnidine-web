@@ -190,7 +190,7 @@ test("recover a lost creation, configure independently and archive the correct r
         data: { is_available: false },
       })
       expect(stopped.status()).toBe(200)
-      await dialog.locator("#menu-item-description").fill("Bún bò Huế")
+      await dialog.locator("#menu-item-description").fill("Bún bò\nHuế")
       const edited = page.waitForResponse(itemUrl)
       await dialog
         .getByRole("button", { name: "Cập nhật", exact: true })
@@ -198,7 +198,7 @@ test("recover a lost creation, configure independently and archive the correct r
       const result = await edited
       expect(result.status()).toBe(200)
       expect(result.request().postDataJSON()).toEqual({
-        description: "Bún bò Huế",
+        description: "Bún bò\nHuế",
       })
       expect((await result.json()).data.is_available).toBe(false)
 
@@ -268,6 +268,38 @@ test("recover a lost creation, configure independently and archive the correct r
   await interrupted.getByRole("button", { name: "Thử lại" }).click()
   await expect(interrupted).toHaveCount(0)
   await expect(cartItem).toBeVisible()
+  if (!isMobile) {
+    await test.step("refresh only tables on idle and reconcile a POS selection on focus", async () => {
+      const cart = page.getByRole("complementary", { name: "Giỏ hàng" })
+      const note = page.getByLabel("Ghi chú cho Bún bò")
+      await note.fill("Ít cay")
+      const poll = await page.waitForResponse(
+        (res) =>
+          res.url().endsWith("/pos/init") ||
+          res.url().startsWith(resource + "/tables?")
+      )
+      expect(poll.status()).toBe(200)
+      expect(new URL(poll.url()).searchParams.get("is_active")).toBe("true")
+
+      const update = async (url: string, data: object) => {
+        const result = await request.patch(url, { headers, data })
+        expect(result.status()).toBe(200)
+        await page.evaluate("window.dispatchEvent(new Event('focus'))")
+      }
+      await update(itemUrl, { base_price: 55000 })
+      await expect(cart).toContainText(/55\.000\s*₫/)
+      await add.click()
+      await expect(cart).toContainText(/110\.000\s*₫/)
+      await expect(note).toHaveValue("Ít cay")
+      await update(itemUrl + "/availability", { is_available: false })
+      await expect(cart).toContainText("Món này đã ngừng bán.")
+      await expect(cartItem).toBeDisabled()
+      await expect(button("Giảm số lượng Bún bò")).toBeEnabled()
+      await expect(button("Tạo đơn hàng")).toBeDisabled()
+      await update(itemUrl + "/availability", { is_available: true })
+      await expect(cartItem).toBeEnabled()
+    })
+  }
   await link("Cài đặt nhà hàng").click()
   await button("Tắt nhận đơn").click()
   await expect(button("Bật nhận đơn")).toBeEnabled()
@@ -348,6 +380,108 @@ test("recover a lost creation, configure independently and archive the correct r
   await link("Trang sau").click()
   await first.getByRole("link", { name: "Quản lý", exact: true }).click()
   await expect(field("name")).toHaveValue(profile.name)
+  if (!isMobile) {
+    await link("Quản lý thực đơn").click()
+    await test.step("queue a focus refresh and respect its rate limit across filters", async () => {
+      await expect(button("Chỉnh sửa món Bún bò")).toBeEnabled()
+      const items = resource + "/menu/items?*"
+      const read = await holdNext(page, items)
+      try {
+        await page.evaluate("window.dispatchEvent(new Event('focus'))")
+        await read.sent
+        await page.route(
+          items,
+          (route) =>
+            route.fulfill({
+              status: 429,
+              headers: {
+                "Retry-After": "2",
+                "Access-Control-Expose-Headers": "Retry-After",
+              },
+              json: {},
+            }),
+          { times: 1 }
+        )
+        await page.evaluate("window.dispatchEvent(new Event('focus'))")
+      } finally {
+        read.release()
+      }
+      await expect(
+        page.getByRole("button", { name: /Thử lại sau/ })
+      ).toBeDisabled()
+      await expect(field("availabilityFilter")).toBeDisabled()
+      await button("Thử lại").click()
+      await expect(field("availabilityFilter")).toBeEnabled()
+    })
+    await test.step("protect a non-empty category and archive its item without deleting history", async () => {
+      const dialog = page.getByRole("dialog")
+      await button("Quản lý danh mục").click()
+      await button("Ẩn danh mục Món chính").click()
+      await button("Vẫn ẩn").click()
+      await expect(button("Hiện danh mục Món chính")).toBeEnabled()
+      await page.keyboard.press("Escape")
+      await expect(
+        page.getByText("Ẩn theo danh mục", { exact: true })
+      ).toBeVisible()
+      await button("Quản lý danh mục").click()
+      await button("Hiện danh mục Món chính").click()
+      await button("Xóa danh mục Món chính").click()
+      const removal = page.waitForResponse(
+        (r) =>
+          r.url().startsWith(resource + "/menu/categories/") &&
+          r.request().method() === "DELETE"
+      )
+      await button("Xóa").click()
+      expect((await removal).status()).toBe(409)
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Danh mục vẫn còn món" })
+      ).toBeVisible()
+      await button("Hủy").click()
+      await expect(dialog).toHaveCount(1)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toHaveCount(0)
+
+      await button("Chỉnh sửa món Bún bò").click()
+      const price = dialog.locator("#menu-item-price")
+      await price.fill("0")
+      await button("Cập nhật").click()
+      await expect(price).toBeFocused()
+      await price.fill("52000")
+      const concurrent = await request.patch(itemUrl, {
+        headers,
+        data: { base_price: 60000 },
+      })
+      expect(concurrent.status()).toBe(200)
+      await page.evaluate("window.dispatchEvent(new Event('focus'))")
+      await expect(dialog.getByRole("alert")).toContainText(/60\.000/)
+      await expect(price).toHaveValue("52000")
+      await expect(button("Cập nhật")).toBeDisabled()
+      await button("Giữ bản nháp").click()
+      await expect(dialog.locator("#menu-item-description")).toHaveValue(
+        "Bún bò\nHuế"
+      )
+      const saved = page.waitForResponse(itemUrl)
+      await button("Cập nhật").click()
+      const updated = await saved
+      expect((await updated.json()).data.description).toBe("Bún bò\nHuế")
+      expect(updated.request().postDataJSON()).toEqual({
+        base_price: 52000,
+      })
+      await expect(dialog).toHaveCount(0)
+      await button("Lưu trữ món Bún bò").click()
+      const archived = page.waitForResponse(itemUrl)
+      await button("Lưu trữ").click()
+      expect((await archived).status()).toBe(200)
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByText("Bún bò", { exact: true })).toHaveCount(0)
+      await page.locator('[name="availabilityFilter"]').selectOption("archived")
+      await expect(
+        page.getByText("Bún bò", { exact: true }).first()
+      ).toBeVisible()
+      await expect(button("Chỉnh sửa món Bún bò")).toHaveCount(0)
+      await link("Cài đặt nhà hàng").click()
+    })
+  }
   await button("Lưu trữ nhà hàng").click()
   await button("Xác nhận lưu trữ").click()
   await expect(

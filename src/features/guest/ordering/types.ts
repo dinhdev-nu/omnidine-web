@@ -5,10 +5,8 @@ export interface PublicMenu extends MenuCatalogData {
   restaurant: PublicRestaurantDetail
 }
 
-export interface CartItem {
-  id: string
-  name: string
-  price: number
-  quantity: number
-  note?: string
+export interface PublicTableContext {
+  restaurant: PublicRestaurantDetail
+  table: { id: string; table_number: string; name: string | null }
+  ordering: PublicRestaurantDetail["ordering"]
 }

@@ -29,6 +29,16 @@
   font-family: "Inter", sans-serif;
 }
 
+/* POS keeps its light palette even when account pages use dark mode. */
+.dark .pos [data-slot="button"][data-variant="outline"]:not(:focus-visible) {
+  border-color: var(--border);
+  background-color: var(--background);
+}
+
+.dark .pos [data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--muted);
+}
+
 .pos .font-mono {
   font-family: "JetBrains Mono", monospace;
 }

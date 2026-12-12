@@ -4,6 +4,7 @@ import type { PosInitData } from "../pos.types"
 
 interface PosContextValue {
   data: PosInitData
+  refreshing: boolean
   receivingAction: ReturnType<typeof usePosInit>["receivingAction"]
 }
 

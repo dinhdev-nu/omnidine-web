@@ -15,12 +15,14 @@ import { previewCart } from "../cart-totals"
 import OrderCart, { type OrderCartProps } from "./OrderCart"
 
 interface MainPosCartPanelProps extends OrderCartProps {
+  hasUnavailable: boolean
   canOrder: boolean
   isCreatingOrder: boolean
   onCreateOrder: () => void
 }
 
 export function MainPosCartPanel({
+  hasUnavailable,
   canOrder,
   isCreatingOrder,
   onCreateOrder,
@@ -30,11 +32,9 @@ export function MainPosCartPanel({
   const { restaurant } = useRequiredPosData()
   const items = cart.state.cartItems
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
-  const preview = previewCart(
-    items,
-    restaurant.tax_rate,
-    restaurant.service_charge_rate
-  )
+  const preview = hasUnavailable
+    ? null
+    : previewCart(items, restaurant.tax_rate, restaurant.service_charge_rate)
 
   const panel = (
     <>
@@ -60,7 +60,11 @@ export function MainPosCartPanel({
       </div>
       {itemCount > 0 && (
         <div className="shrink-0 space-y-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:p-4">
-          {preview ? (
+          {hasUnavailable ? (
+            <p role="alert" className="text-sm text-red-700">
+              Xóa món đã ngừng bán để tiếp tục.
+            </p>
+          ) : preview ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-lg font-semibold">
               <span>Tổng cộng</span>
               <span className="text-primary tabular-nums">

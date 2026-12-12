@@ -205,18 +205,3 @@ export interface CancelOrderResponse {
 export interface ActiveOrderResponse {
   order: Order | null;
 }
-
-export interface CreatePublicOrderPayload {
-  restaurant_id: string;
-  order_type: 'dine_in' | 'takeaway' | 'delivery';
-  table_id?: string;
-  source?: OrderSource;
-  customer_name?: string | null;
-  customer_phone?: string | null;
-  notes?: string | null;
-  items: OrderItemInputDto[];
-}
-
-export interface CreatePublicOrderResponse extends Order {
-  message: string;
-}

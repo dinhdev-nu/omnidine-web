@@ -1,7 +1,7 @@
 import { lazy } from "react"
 import { Route } from "react-router-dom"
 
-import { GUEST_RESTAURANTS_ROUTE_PATH } from "./paths"
+import { GUEST_RESTAURANTS_ROUTE_PATH, GUEST_TABLES_ROUTE_PATH } from "./paths"
 
 const GuestRestaurantsPage = lazy(
   () => import("@/pages/guest/restaurants/GuestRestaurantsPage")
@@ -21,6 +21,9 @@ export const guestRoutes = (
       <Route path=":slug" element={<GuestRestaurantDetailsPage />} />
       <Route path=":slug/menu" element={<GuestMenuPage />} />
     </Route>
-    <Route path="/public/tables/:qrCode" element={<GuestTableOrderingPage />} />
+    <Route
+      path={`${GUEST_TABLES_ROUTE_PATH}/:qrCode`}
+      element={<GuestTableOrderingPage />}
+    />
   </>
 )

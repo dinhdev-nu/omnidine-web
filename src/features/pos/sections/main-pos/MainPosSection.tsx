@@ -4,6 +4,10 @@ import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { MainPosCartPanel } from "./components/MainPosCartPanel"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
+import {
+  resolveSelection,
+  canSetQuantity,
+} from "@/features/menu/cart-selection"
 import { MenuCatalog } from "@/features/menu/MenuCatalog"
 import { posPath } from "@/routes/paths"
 import { useOrderCreation } from "./hooks/useOrderCreation"
@@ -11,7 +15,7 @@ import { createInitialMainPosState, mainPosReducer } from "./main-pos.state"
 import type { PosOrderSource, PosOrderType } from "./main-pos.state"
 
 function MainPosSection() {
-  const { data, receivingAction } = usePosContext()
+  const { data, refreshing, receivingAction } = usePosContext()
   const { restaurant, tables, receiving, capabilities } = data
   const restaurantId = restaurant.id
   const [state, dispatch] = useReducer(
@@ -19,11 +23,20 @@ function MainPosSection() {
     undefined,
     createInitialMainPosState
   )
-  const canOrder = receiving.can_order && !receivingAction?.saving
+  const canOrder =
+    receiving.can_order && !refreshing && !receivingAction?.saving
 
-  const handleUpdateQuantity = useCallback((id: string, quantity: number) => {
-    dispatch({ type: "updateQuantity", id, quantity })
-  }, [])
+  const cartItems = useMemo(
+    () => resolveSelection(state.cartItems, data.items, canOrder),
+    [state.cartItems, data.items, canOrder]
+  )
+  const hasUnavailable = cartItems.some((item) => !item.available)
+
+  function handleUpdateQuantity(id: string, quantity: number) {
+    if (canSetQuantity(cartItems, id, quantity)) {
+      dispatch({ type: "updateQuantity", id, quantity })
+    }
+  }
 
   const handleRemoveItem = useCallback((id: string) => {
     dispatch({ type: "removeItem", id })
@@ -61,6 +74,12 @@ function MainPosSection() {
         })),
     [tables]
   )
+  if (
+    state.selectedTable &&
+    !tableOptions.some((table) => table.value === state.selectedTable)
+  )
+    dispatch({ type: "setSelectedTable", tableId: null })
+
   const {
     isCreatingOrder,
     orderNumber: hookOrderNumber,
@@ -73,7 +92,7 @@ function MainPosSection() {
   })
 
   const onCreateOrder = () => {
-    if (!canOrder) return
+    if (!canOrder || hasUnavailable) return
     createOrder({
       selectedOrderType: state.selectedOrderType,
       selectedOrderSource: state.selectedOrderSource,
@@ -81,7 +100,7 @@ function MainPosSection() {
       customerName: state.customerName,
       customerPhone: state.customerPhone,
       orderNotes: state.orderNotes,
-      cartItems: state.cartItems,
+      cartItems,
     })
   }
 
@@ -108,16 +127,14 @@ function MainPosSection() {
           onActiveCategoryChange={(value) =>
             dispatch({ type: "setActiveCategory", value })
           }
-          onAddToCart={({ id, name, base_price }) =>
-            dispatch({
-              type: "addToCart",
-              item: { id, name, price: base_price },
-            })
-          }
+          onAddToCart={(item) => {
+            if (canOrder) dispatch({ type: "addToCart", item })
+          }}
         />
 
         <MainPosCartPanel
-          state={state}
+          state={{ ...state, cartItems }}
+          hasUnavailable={hasUnavailable}
           tableOptions={tableOptions}
           canOrder={canOrder}
           orderNumber={hookOrderNumber}

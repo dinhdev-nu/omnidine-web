@@ -14,16 +14,16 @@ type RestaurantResponse = ApiSuccessResponse<Restaurant>
 // session should read the resulting state, even when the write failed.
 const pendingChanges = new Map<
   Promise<unknown>,
-  { generation: number; menuSlug?: string }
+  { generation: number; slug?: string }
 >()
 
 export async function trackRestaurantChange<T>(
   request: Promise<T>,
-  menuSlug?: string
+  slug?: string
 ) {
   pendingChanges.set(request, {
     generation: useSessionStore.getState().sessionGeneration,
-    menuSlug,
+    slug,
   })
   try {
     return await request
@@ -39,8 +39,7 @@ export async function waitForRestaurantChanges(
   const generation = useSessionStore.getState().sessionGeneration
   const pending = Array.from(pendingChanges).filter(
     ([, scope]) =>
-      scope.generation === generation &&
-      (!scope.menuSlug || scope.menuSlug === slug)
+      scope.generation === generation && (!scope.slug || scope.slug === slug)
   )
   if (pending.length)
     await Promise.allSettled(pending.map(([request]) => request))

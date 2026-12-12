@@ -7,7 +7,9 @@ import Button from "@/components/ui/ordering-button"
 import { TextField, NativeSelect } from "@/components/ui/form-field"
 import { Switch } from "@/components/ui/switch"
 
-import type { PosCartItem, PosOption } from "../main-pos.state"
+import { SelectionPrice } from "@/features/menu/SelectionPrice"
+import type { CartLine } from "@/features/menu/cart-selection"
+import type { PosOption } from "../main-pos.state"
 import type { CartPreview } from "../cart-totals"
 
 export function EmptyOrderCart({ canOrder }: { canOrder: boolean }) {
@@ -151,7 +153,7 @@ export function OrderContextFields({
 }
 
 interface CartItemsListProps {
-  cartItems: PosCartItem[]
+  cartItems: CartLine[]
   onUpdateQuantity: (id: string, quantity: number) => void
   onRemoveItem: (id: string) => void
   onUpdateNote: (id: string, note: string) => void
@@ -172,12 +174,10 @@ export function CartItemsList({
         >
           <div className="flex flex-col gap-2 min-[390px]:flex-row min-[390px]:items-start min-[390px]:justify-between">
             <div className="min-w-0">
-              <h3 className="text-sm font-medium break-words text-foreground">
+              <h3 className="text-sm font-medium wrap-anywhere text-foreground">
                 {item.name}
               </h3>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {formatMoney(item.price)} × {item.quantity}
-              </p>
+              <SelectionPrice item={item} />
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button
@@ -195,6 +195,7 @@ export function CartItemsList({
               <Button
                 variant="outline"
                 size="icon"
+                disabled={!item.canIncrease}
                 aria-label={`Tăng số lượng ${item.name}`}
                 onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
               >
@@ -225,9 +226,11 @@ export function CartItemsList({
               }
               className="text-xs"
             />
-            <span className="shrink-0 text-right font-semibold text-primary tabular-nums sm:text-left">
-              {formatMoney(item.price * item.quantity)}
-            </span>
+            {item.available && (
+              <span className="shrink-0 text-right font-semibold text-primary tabular-nums sm:text-left">
+                {formatMoney(item.price * item.quantity)}
+              </span>
+            )}
           </div>
         </article>
       ))}

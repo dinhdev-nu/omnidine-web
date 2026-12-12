@@ -8,6 +8,8 @@ type Membership = { id: string; version: number }
 test("only the current invitation grants POS access and the workspace follows the signed-in account", async ({
   page,
   request,
+  browser,
+  baseURL,
 }) => {
   const [owner, recipient] = await Promise.all([
     createAccount(request, "Trần Mai"),
@@ -24,7 +26,15 @@ test("only the current invitation grants POS access and the workspace follows th
   const {
     data: { id },
   }: { data: { id: string } } = await created.json()
-  const staff = `${api}/restaurants/${id}/staff`
+  const pos = "/pos/" + slug
+  const restaurant = api + "/restaurants/" + id
+  const staff = restaurant + "/staff"
+  const manager = await browser.newPage({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+  })
+  const ownerButton = (name: string) =>
+    manager.getByRole("button", { name, exact: true })
   const card = page.getByRole("article", { name, exact: true })
   const noAccess = page.getByText("Bạn chưa có nơi làm việc nào.", {
     exact: true,
@@ -39,21 +49,79 @@ test("only the current invitation grants POS access and the workspace follows th
   })
   const account = page.getByRole("button", { name: "Mở menu tài khoản" })
 
-  async function invite(): Promise<Membership> {
-    const response = await request.post(staff, {
-      headers,
-      data: { email: recipient.email },
+  async function invite(reinvite = false): Promise<Membership> {
+    if (reinvite) {
+      await ownerButton("Mời lại").click()
+    } else {
+      await ownerButton("Mời nhân viên").click()
+      const email = manager.locator('[name="email"]')
+      await email.fill(owner.email)
+      await ownerButton("Gửi lời mời").click()
+      await expect(manager.getByRole("dialog")).toContainText(
+        "không thể mời chính mình"
+      )
+      await email.fill(recipient.email)
+      await test.step("keep the invite draft across a failed refresh and a rate limit", async () => {
+        const dialog = manager.getByRole("dialog")
+        const send = ownerButton("Gửi lời mời")
+        await manager.route(
+          staff + "?*",
+          (route) => route.fulfill({ status: 503, json: {} }),
+          { times: 1 }
+        )
+        await manager.evaluate("window.dispatchEvent(new Event('focus'))")
+        await expect(dialog).toContainText("Không thể tải danh sách nhân viên")
+        await expect(send).toBeDisabled()
+        await dialog
+          .getByRole("button", { name: "Thử lại", exact: true })
+          .click()
+        await expect(send).toBeEnabled()
+        await expect(email).toHaveValue(recipient.email)
+        await manager.route(
+          staff,
+          (route) =>
+            route.fulfill({
+              status: 429,
+              headers: {
+                "Retry-After": "2",
+                "Access-Control-Expose-Headers": "Retry-After",
+              },
+              json: {},
+            }),
+          { times: 1 }
+        )
+        await send.click()
+        await expect(dialog).toContainText("Thử lại sau")
+        await expect(send).toBeDisabled()
+        await expect(send).toBeEnabled()
+        await expect(email).toHaveValue(recipient.email)
+      })
+    }
+    const pending = manager.waitForResponse(
+      (r) => r.url() === staff && r.request().method() === "POST"
+    )
+    await ownerButton(reinvite ? "Xác nhận" : "Gửi lời mời").click()
+    const response = await pending
+    expect(response.request().postDataJSON()).toEqual({
+      email: recipient.email,
     })
     expect(response.status()).toBe(201)
+    await expect(ownerButton("Rút lời mời")).toBeEnabled()
     return (await response.json()).data
   }
 
-  async function deactivate(membership: Membership) {
-    const response = await request.patch(`${staff}/${membership.id}/status`, {
-      headers,
-      data: { status: "inactive", expected_version: membership.version },
+  async function confirmStatus(
+    member: Membership,
+    status: "active" | "inactive"
+  ) {
+    const pending = manager.waitForResponse(staff + "/" + member.id + "/status")
+    await ownerButton("Xác nhận").click()
+    const response = await pending
+    expect(response.request().postDataJSON()).toEqual({
+      status,
+      expected_version: member.version,
     })
-    expect(response.status()).toBe(200)
+    return response
   }
 
   async function respond(membership: Membership, action: "accept" | "decline") {
@@ -74,11 +142,28 @@ test("only the current invitation grants POS access and the workspace follows th
     return result
   }
 
+  await manager.goto(pos + "/staff")
+  await login(manager, owner)
   const initial = await invite()
+  await expect(manager.getByText("Lê Quang", { exact: true })).toBeVisible()
+  await test.step("let the owner dismiss a confirmation during a list refresh", async () => {
+    await ownerButton("Rút lời mời").click()
+    const read = await holdNext(manager, staff + "?*")
+    try {
+      await manager.evaluate("window.dispatchEvent(new Event('focus'))")
+      await read.sent
+      await expect(ownerButton("Xác nhận")).toBeDisabled()
+      await manager.keyboard.press("Escape")
+      await expect(manager.getByRole("dialog")).toHaveCount(0)
+    } finally {
+      read.release()
+    }
+    await expect(ownerButton("Rút lời mời")).toBeEnabled()
+  })
   await page.goto(workspace)
   await login(page, recipient)
   await expect(noAccess).toBeVisible()
-  await page.goto(`/pos/${slug}`)
+  await page.goto(pos)
   await expect(page.getByRole("alert")).toBeVisible()
   await switchWorkspace.click()
   await page.getByRole("link", { name: "Lời mời", exact: true }).click()
@@ -87,10 +172,13 @@ test("only the current invitation grants POS access and the workspace follows th
   await expect(noInvitations).toBeVisible()
 
   // The owner withdraws this invitation after the recipient has loaded it.
-  const stale = await invite()
+  await manager.reload()
+  const stale = await invite(true)
   await page.reload()
   await expect(card).toBeVisible()
-  await deactivate(stale)
+  await ownerButton("Rút lời mời").click()
+  expect((await confirmStatus(stale, "inactive")).status()).toBe(200)
+  await expect(ownerButton("Kích hoạt lại")).toHaveCount(0)
   const conflict = await respond(stale, "accept")
   expect(conflict.status()).toBe(409)
   expect((await conflict.json()).details.reason).toBe("STALE_VERSION")
@@ -100,7 +188,9 @@ test("only the current invitation grants POS access and the workspace follows th
 
   const previousViewport = page.viewportSize()
   await page.setViewportSize({ width: 390, height: 844 })
-  const current = await invite()
+  const current = await invite(true)
+  // Keep this confirmation open while the recipient accepts the invitation.
+  await ownerButton("Rút lời mời").click()
   expect(current.id).toBe(initial.id)
   expect(current.version).toBeGreaterThan(stale.version)
   await page.getByRole("link", { name: "Lời mời", exact: true }).click()
@@ -122,11 +212,15 @@ test("only the current invitation grants POS access and the workspace follows th
   const accepted = await response
   expect(accepted.status()).toBe(200)
   const { data: membership }: { data: Membership } = await accepted.json()
+  const lateWithdrawal = await confirmStatus(current, "inactive")
+  expect(lateWithdrawal.status()).toBe(409)
+  await expect(manager.getByRole("alert")).toContainText("đã thay đổi")
+  await expect(ownerButton("Ngừng quyền truy cập")).toBeEnabled()
   await expect(card).toContainText("Nhân viên")
   await expect(management).toHaveCount(0)
   if (previousViewport) await page.setViewportSize(previousViewport)
   await card.getByRole("link", { name: "Mở POS", exact: true }).click()
-  await expect(page).toHaveURL(`/pos/${slug}`)
+  await expect(page).toHaveURL(pos)
   await expect(
     page.getByRole("banner").getByRole("heading", { name, exact: true })
   ).toBeVisible()
@@ -139,6 +233,58 @@ test("only the current invitation grants POS access and the workspace follows th
   await expect(
     page.getByRole("button", { name: /^(Bật|Tắt) nhận đơn/ })
   ).toHaveCount(0)
+  await test.step("staff can only change availability and view tables", async () => {
+    async function create(path: string, data: Record<string, string | number>) {
+      const response = await request.post(restaurant + path, { headers, data })
+      expect(response.status()).toBe(201)
+      const { data: record }: { data: { id: string } } = await response.json()
+      return record.id
+    }
+    const category = await create("/menu/categories", { name: "Đồ uống" })
+    const item = await create("/menu/items", {
+      name: "Trà sen",
+      base_price: 25000,
+      category_id: category,
+    })
+    await create("/tables", { table_number: "A1", capacity: 4 })
+
+    await page.goto(pos + "/menu")
+    const stop = page.getByRole("button", {
+      name: "Tạm ngưng món Trà sen",
+      exact: true,
+    })
+    await expect(stop).toBeVisible()
+    await expect(
+      page.getByRole("button", {
+        name: /^(Thêm món mới|Thêm danh mục|Quản lý danh mục|Chỉnh sửa món|Lưu trữ món)/,
+      })
+    ).toHaveCount(0)
+    const toggled = page.waitForResponse(
+      restaurant + "/menu/items/" + item + "/availability"
+    )
+    await stop.click()
+    const response = await toggled
+    expect(response.status()).toBe(200)
+    expect(response.request().postDataJSON()).toEqual({ is_available: false })
+    await expect(
+      page.getByRole("button", { name: "Kích hoạt món Trà sen", exact: true })
+    ).toBeVisible()
+
+    await page.goto(pos + "/tables")
+    await expect(
+      page.getByRole("article", { name: "Bàn A1", exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("button", {
+        name: /^(Thêm bàn|Sửa bàn|Ngừng dùng bàn|Mã QR bàn)/,
+      })
+    ).toHaveCount(0)
+    await page.goto(pos + "/staff")
+    await expect(page).toHaveURL(pos)
+    await expect(
+      page.getByRole("heading", { name: "Quản lý nhân viên" })
+    ).toHaveCount(0)
+  })
   await switchWorkspace.click()
   await expect(card).toContainText("Nhân viên")
 
@@ -149,12 +295,20 @@ test("only the current invitation grants POS access and the workspace follows th
   await expect(
     page.getByRole("button", { name: "Lưu thay đổi", exact: true })
   ).toHaveCount(0)
-  await deactivate(membership)
+  await ownerButton("Ngừng quyền truy cập").click()
+  const deactivated = await confirmStatus(membership, "inactive")
+  expect(deactivated.status()).toBe(200)
+  const { data: inactive }: { data: Membership } = await deactivated.json()
   await page
     .getByRole("link", { name: "Về danh sách nhà hàng", exact: true })
     .click()
   await expect(noAccess).toBeVisible()
 
+  await ownerButton("Kích hoạt lại").click()
+  expect((await confirmStatus(inactive, "active")).status()).toBe(200)
+  await manager.close()
+  await page.reload()
+  await expect(card).toContainText("Nhân viên")
   await account.click()
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click()
   await login(page, owner)
