@@ -14,12 +14,17 @@ import {
   verifyEmail,
   verifyResetOtp,
 } from "../auth.api"
-import { useAuthAction, useCooldown } from "../hooks/useAuthAction"
+import { useAuthAction } from "../hooks/useAuthAction"
 import { AuthError } from "./AuthError"
 import { EmailField } from "./EmailField"
 
 type OtpFormProps =
-  | { email: string; sent: boolean; onVerified: (email: string) => void }
+  | {
+      email: string
+      sent: boolean
+      resendAfter: number
+      onVerified: (email: string) => void
+    }
   | {
       email: string
       sessionToken: string
@@ -30,25 +35,18 @@ type OtpFormProps =
 export function OtpForm(props: OtpFormProps) {
   const { email } = props
   const recovery = "sessionToken" in props
-  const { pending, error, run, clearError } = useAuthAction()
-  const cooldown = useCooldown(recovery || props.sent ? 60 : 0)
+  const verify = useAuthAction()
+  const resend = useAuthAction(recovery || props.sent ? 60 : props.resendAfter)
+  const pending = verify.pending || resend.pending
   const [otp, setOtp] = useState("")
   const [resent, setResent] = useState(false)
-  const exhausted = error?.reason === "ATTEMPTS_EXCEEDED"
-  const invalid = error?.reason === "INVALID_CHALLENGE" || exhausted
-  const canVerify = !exhausted && otp.length === 6
-
-  function handleFailure(failure: AppError) {
-    if (failure.retryAfter) cooldown.start(failure.retryAfter)
-    if (
-      failure.reason === "INVALID_CHALLENGE" ||
-      failure.reason === "ATTEMPTS_EXCEEDED"
-    )
-      setOtp("")
-  }
+  const exhausted = verify.error?.reason === "ATTEMPTS_EXCEEDED"
+  const invalid = verify.error?.reason === "INVALID_CHALLENGE" || exhausted
+  const canVerify = !exhausted && !verify.seconds && otp.length === 6
 
   function handleResent() {
-    cooldown.start(60)
+    resend.start(60)
+    verify.clearError()
     setOtp("")
     setResent(true)
   }
@@ -61,21 +59,20 @@ export function OtpForm(props: OtpFormProps) {
   }
 
   function handleResend(form: HTMLFormElement | null) {
-    if (!form || pending || cooldown.seconds) return
+    if (!form || pending || resend.seconds) return
     const address = emailAddress(form)
     if (!address) return
     setResent(false)
     if (recovery) {
-      void run(
+      void resend.run(
         () => forgotPassword(address),
         (result) => {
           props.onResent(result.reset_session_token)
           handleResent()
-        },
-        handleFailure
+        }
       )
     } else {
-      void run(() => resendOtp(address), handleResent, handleFailure)
+      void resend.run(() => resendOtp(address), handleResent)
     }
   }
 
@@ -85,14 +82,19 @@ export function OtpForm(props: OtpFormProps) {
     const address = emailAddress(event.currentTarget)
     if (!address) return
     setResent(false)
+    resend.clearError()
+    function handleFailure({ reason }: AppError) {
+      if (reason === "INVALID_CHALLENGE" || reason === "ATTEMPTS_EXCEEDED")
+        setOtp("")
+    }
     if (recovery) {
-      void run(
+      void verify.run(
         () => verifyResetOtp({ session_token: props.sessionToken, otp }),
         (result) => props.onGrant(result.reset_grant),
         handleFailure
       )
     } else {
-      void run(
+      void verify.run(
         () => verifyEmail({ email: address, otp }),
         () => props.onVerified(address),
         handleFailure
@@ -110,9 +112,11 @@ export function OtpForm(props: OtpFormProps) {
           <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
             {email ? (
               <>
-                {recovery || !props.sent
+                {recovery
                   ? "Nếu tài khoản đủ điều kiện, bạn sẽ nhận được mã gồm 6 số tại "
-                  : "Nhập mã gồm 6 số trong email gửi tới "}
+                  : props.sent
+                    ? "Nhập mã gồm 6 số trong email gửi tới "
+                    : "Nếu đã đăng ký, hãy nhập mã hoặc yêu cầu gửi lại mã cho "}
                 <strong className="font-medium text-foreground">{email}</strong>
                 .{" "}
               </>
@@ -137,7 +141,7 @@ export function OtpForm(props: OtpFormProps) {
             value={otp}
             onChange={(value) => {
               setOtp(value)
-              if (invalid && !exhausted && value) clearError()
+              if (invalid && !exhausted && value) verify.clearError()
             }}
             aria-invalid={invalid}
             aria-describedby={invalid ? "otp-error" : undefined}
@@ -156,7 +160,7 @@ export function OtpForm(props: OtpFormProps) {
           </InputOTP>
         </div>
         <div id="otp-error">
-          <AuthError error={error} />
+          <AuthError error={resend.error ?? verify.error} />
         </div>
         {resent && (
           <p role="status">
@@ -164,22 +168,22 @@ export function OtpForm(props: OtpFormProps) {
           </p>
         )}
         <Button type="submit" disabled={!canVerify} className="w-full">
-          {pending
-            ? "Đang xử lý…"
-            : recovery
-              ? "Xác nhận mã"
-              : "Xác minh email"}
+          {verify.seconds && !exhausted
+            ? `Thử lại sau ${verify.seconds}s`
+            : pending
+              ? "Đang xử lý…"
+              : recovery
+                ? "Xác nhận mã"
+                : "Xác minh email"}
         </Button>
         <Button
           type="button"
           onClick={(event) => handleResend(event.currentTarget.form)}
-          disabled={!!cooldown.seconds}
+          disabled={!!resend.seconds}
           variant="ghost"
           className="w-full"
         >
-          {cooldown.seconds
-            ? `Gửi lại mã sau ${cooldown.seconds}s`
-            : "Gửi lại mã"}
+          {resend.seconds ? `Gửi lại mã sau ${resend.seconds}s` : "Gửi lại mã"}
         </Button>
       </fieldset>
     </form>

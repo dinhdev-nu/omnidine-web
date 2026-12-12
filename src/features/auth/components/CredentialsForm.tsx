@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label"
 import { AUTH_ROUTE_PATHS } from "@/routes/paths"
 import { useSessionStore } from "@/stores/session-store"
 import { register } from "../auth.api"
-import { useAuthAction, useCooldown } from "../hooks/useAuthAction"
+import { useAuthAction } from "../hooks/useAuthAction"
 import { login } from "../session"
 import { passwordError } from "../validation"
 import { AuthError } from "./AuthError"
@@ -17,7 +17,7 @@ import { PasswordField } from "./PasswordField"
 interface CredentialsFormProps {
   registering: boolean
   email: string
-  onVerify: (email: string, sent: boolean) => void
+  onVerify: (email: string, sent: boolean, resendAfter?: number) => void
 }
 
 export function CredentialsForm({
@@ -26,16 +26,21 @@ export function CredentialsForm({
   onVerify,
 }: CredentialsFormProps) {
   const { state } = useLocation()
-  const { pending: submitting, error, run, clearError } = useAuthAction()
+  const {
+    pending: submitting,
+    error,
+    run,
+    clearError,
+    seconds,
+  } = useAuthAction()
   const signingIn = useSessionStore((state) => state.status === "signing-in")
   const pending = submitting || signingIn
-  const cooldown = useCooldown()
   const [failedEmail, setFailedEmail] = useState("")
   const [invalid, setInvalid] = useState<{ field: string; message: string }>()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || cooldown.seconds) return
+    if (pending || seconds) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const address = String(fields.get("email")).trim().toLowerCase()
@@ -76,12 +81,12 @@ export function CredentialsForm({
         if (registeredEmail) onVerify(registeredEmail, true)
       },
       (failure) => {
-        if (failure.retryAfter) cooldown.start(failure.retryAfter)
         if (
           failure.reason === "ACCOUNT_STATUS" ||
           failure.errorCode === "AUTH_004" ||
           (registering &&
             (failure.status === 409 ||
+              failure.status === 429 ||
               !failure.status ||
               failure.status >= 500))
         )
@@ -182,9 +187,9 @@ export function CredentialsForm({
           </div>
         )}
         {!invalid && <AuthError error={error} />}
-        <Button type="submit" disabled={!!cooldown.seconds} className="w-full">
-          {cooldown.seconds
-            ? `Thử lại sau ${cooldown.seconds}s`
+        <Button type="submit" disabled={!!seconds} className="w-full">
+          {seconds
+            ? `Thử lại sau ${seconds}s`
             : pending
               ? "Đang xử lý…"
               : registering
@@ -196,7 +201,9 @@ export function CredentialsForm({
             type="button"
             variant="outline"
             className="w-full"
-            onClick={() => onVerify(failedEmail, false)}
+            onClick={() =>
+              onVerify(failedEmail, false, registering ? seconds : 0)
+            }
           >
             Xác minh email
           </Button>

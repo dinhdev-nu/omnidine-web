@@ -8,9 +8,35 @@ import {
   isCurrentSession,
   useSessionStore,
 } from "@/stores/session-store"
-import type { SessionResult } from "@/features/auth/auth.types"
 import { toAppError } from "./error"
-import type { ApiSuccessResponse, AppError } from "./types"
+import type { ApiSuccessResponse, AppError, SessionResult } from "./types"
+
+// Serialize only the HTTP attempt. An expired change-password request must
+// release the lock before its 401 handler can refresh and retry.
+const send = axios.getAdapter(axios.defaults.adapter)
+let cookieQueue = Promise.resolve()
+
+async function sendCookieRequest(config: InternalAxiosRequestConfig) {
+  const { sessionGeneration } = useSessionStore.getState()
+  const dispatch = () => {
+    assertCurrent(sessionGeneration)
+    return send(config)
+  }
+
+  // Web Locks coordinate tabs on the same origin. On HTTP without Web Locks,
+  // keep the same ordering within this tab, including after a failed request.
+  if (navigator.locks) {
+    return navigator.locks.request("omnidine-session-cookie", dispatch)
+  }
+  const response = cookieQueue.then(dispatch)
+  cookieQueue = response.then(
+    () => undefined,
+    () => undefined
+  )
+  return response
+}
+
+export const sessionCookie = { adapter: sendCookieRequest }
 
 const options = {
   baseURL: import.meta.env.VITE_API_URL || "",
@@ -24,7 +50,7 @@ const options = {
 
 export const apiClient = axios.create(options)
 // Refresh uses only the HttpOnly cookie and must never enter its own retry handler.
-const refreshClient = axios.create(options)
+const refreshClient = axios.create({ ...options, ...sessionCookie })
 
 export function unwrapResponseData<T>({
   data,
@@ -84,7 +110,10 @@ async function rotateToken(generation: number) {
       ) {
         clearSession(generation)
       } else {
-        useSessionStore.setState({ status: "unavailable" })
+        useSessionStore.setState({
+          status: "unavailable",
+          retryAfter: failure.retryAfter,
+        })
       }
       throw failure
     }
@@ -101,11 +130,6 @@ export function refreshSession(generation: number): Promise<void> {
   })
   refresh = { generation, pending }
   return pending
-}
-
-// A late Set-Cookie from refresh must finish before another cookie mutation.
-export async function waitForRefresh() {
-  await refresh?.pending.catch(() => undefined)
 }
 
 interface SessionRequest extends InternalAxiosRequestConfig {

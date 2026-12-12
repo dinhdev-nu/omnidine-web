@@ -1,7 +1,7 @@
 import { Bell, Search } from "lucide-react"
 import { useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { AccountMenu } from "@/components/navigation/AccountMenu"
+import { SessionMenu } from "@/features/auth/SessionMenu"
 import { useSessionStore } from "@/stores/session-store"
 
 import LocationSelector from "./LocationSelector"
@@ -68,7 +68,7 @@ export default function FeedHeader({ onLocationChange }: FeedHeaderProps) {
               <Bell aria-hidden="true" className="size-5" />
             </button>
 
-            {isAuthenticated && <AccountMenu showName />}
+            {isAuthenticated && <SessionMenu showName />}
           </div>
         </div>
       </div>

@@ -1,6 +1,5 @@
 import { create } from "zustand"
-import type { UserProfile } from "@/features/account/account.types"
-import type { SessionResult } from "@/features/auth/auth.types"
+import type { SessionResult, UserProfile } from "@/services/core/types"
 
 interface SessionState {
   status:
@@ -10,6 +9,7 @@ interface SessionState {
     | "authenticated"
     | "unavailable"
     | "logout-failed"
+  retryAfter?: number
   sessionGeneration: number
   accessToken: string | null
   user: UserProfile | null

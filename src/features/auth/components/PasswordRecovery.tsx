@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { AUTH_ROUTE_PATHS as paths } from "@/routes/paths"
 import type { AppError } from "@/services/core/types"
 import { forgotPassword } from "../auth.api"
-import { useAuthAction, useCooldown } from "../hooks/useAuthAction"
+import { useAuthAction } from "../hooks/useAuthAction"
 import { resetPassword } from "../session"
 import { passwordError } from "../validation"
 import { AuthError } from "./AuthError"
@@ -73,21 +73,17 @@ function RequestResetForm({
 }: {
   onSent: (email: string, token: string) => void
 }) {
-  const { pending, error, run } = useAuthAction()
-  const cooldown = useCooldown()
+  const { pending, error, run, seconds } = useAuthAction()
   const { state } = useLocation()
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || cooldown.seconds) return
+    if (pending || seconds) return
     const email = String(new FormData(event.currentTarget).get("email"))
       .trim()
       .toLowerCase()
     void run(
       () => forgotPassword(email),
-      (result) => onSent(email, result.reset_session_token),
-      (failure) => {
-        if (failure.retryAfter) cooldown.start(failure.retryAfter)
-      }
+      (result) => onSent(email, result.reset_session_token)
     )
   }
 
@@ -102,9 +98,9 @@ function RequestResetForm({
         </div>
         <EmailField defaultValue="" />
         <AuthError error={error} />
-        <Button type="submit" className="w-full" disabled={!!cooldown.seconds}>
-          {cooldown.seconds
-            ? `Thử lại sau ${cooldown.seconds}s`
+        <Button type="submit" className="w-full" disabled={!!seconds}>
+          {seconds
+            ? `Thử lại sau ${seconds}s`
             : pending
               ? "Đang gửi…"
               : "Gửi mã khôi phục"}
@@ -128,7 +124,7 @@ function ResetForm({
 }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { pending, run } = useAuthAction()
+  const { pending, error, run, seconds } = useAuthAction()
   const [invalid, setInvalid] = useState<{
     password?: string
     confirm?: string
@@ -136,7 +132,7 @@ function ResetForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || seconds) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const password = String(fields.get("new_password"))
@@ -160,7 +156,10 @@ function ResetForm({
         toast.success("Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.")
         navigate(paths.login, { replace: true, state })
       },
-      onFailure
+      (failure) => {
+        // Only throttling explicitly rejects the request before the grant is consumed.
+        if (failure.status !== 429) onFailure(failure)
+      }
     )
   }
 
@@ -187,8 +186,13 @@ function ResetForm({
           autoComplete="new-password"
           error={invalid.confirm}
         />
-        <Button type="submit" className="w-full">
-          {pending ? "Đang xử lý…" : "Đặt lại mật khẩu"}
+        <AuthError error={error} />
+        <Button type="submit" className="w-full" disabled={!!seconds}>
+          {seconds
+            ? `Thử lại sau ${seconds}s`
+            : pending
+              ? "Đang xử lý…"
+              : "Đặt lại mật khẩu"}
         </Button>
       </fieldset>
     </form>

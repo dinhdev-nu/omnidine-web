@@ -2,7 +2,7 @@ import { useState, type RefObject } from "react"
 import { Bell, Calendar, Menu, Moon, Search, Sun } from "lucide-react"
 import { toast } from "sonner"
 
-import { AccountMenu } from "@/components/navigation/AccountMenu"
+import { SessionMenu } from "@/features/auth/SessionMenu"
 import { cn } from "@/lib/utils"
 
 const sectionTitles: Record<string, string> = {
@@ -37,7 +37,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-border bg-background/80 px-4 py-2 [padding-top:max(0.5rem,env(safe-area-inset-top))] [padding-right:max(1rem,env(safe-area-inset-right))] [padding-left:max(1rem,env(safe-area-inset-left))] backdrop-blur-sm sm:flex-nowrap sm:px-6 sm:[padding-right:max(1.5rem,env(safe-area-inset-right))] sm:[padding-left:max(1.5rem,env(safe-area-inset-left))]">
-      <div className="flex min-w-0 w-full flex-1 items-center gap-2 sm:w-auto sm:gap-4 lg:gap-6">
+      <div className="flex w-full min-w-0 flex-1 items-center gap-2 sm:w-auto sm:gap-4 lg:gap-6">
         <button
           ref={mobileMenuTriggerRef}
           type="button"
@@ -53,7 +53,7 @@ export function Header({
 
         <h1
           aria-live="polite"
-          className="min-w-0 break-words text-lg font-semibold leading-tight text-foreground sm:text-xl"
+          className="min-w-0 text-lg leading-tight font-semibold break-words text-foreground sm:text-xl"
         >
           {sectionTitles[activeSection]}
         </h1>
@@ -113,7 +113,7 @@ export function Header({
           <Bell className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <AccountMenu />
+        <SessionMenu />
       </div>
     </header>
   )

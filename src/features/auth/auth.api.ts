@@ -1,14 +1,20 @@
-import { apiClient, unwrapResponseData } from "@/services/core/client"
-import type { ApiSuccessResponse } from "@/services/core/types"
-import type { LoginInput, RegisterInput, SessionResult } from "./auth.types"
+import {
+  apiClient,
+  sessionCookie,
+  unwrapResponseData,
+} from "@/services/core/client"
+import type { ApiSuccessResponse, SessionResult } from "@/services/core/types"
+import type { LoginInput, RegisterInput } from "./auth.types"
 
 async function post<T = { message: string }>(
   path: string,
-  body: object
+  body: object,
+  config?: typeof sessionCookie
 ): Promise<T> {
   const response = await apiClient.post<ApiSuccessResponse<T>>(
     `/auths/${path}`,
-    body
+    body,
+    config
   )
   return unwrapResponseData(response)
 }
@@ -26,18 +32,18 @@ export function resendOtp(email: string) {
 }
 
 export function login(input: LoginInput) {
-  return post<SessionResult>("login", input)
+  return post<SessionResult>("login", input, sessionCookie)
 }
 
 export function logout() {
-  return post("logout", {})
+  return post("logout", {}, sessionCookie)
 }
 
 export function changePassword(input: {
   current_password: string
   new_password: string
 }) {
-  return post("change-password", input)
+  return post("change-password", input, sessionCookie)
 }
 
 export function forgotPassword(email: string) {
@@ -58,5 +64,5 @@ export function resetPassword(input: {
   reset_grant: string
   new_password: string
 }) {
-  return post("reset-password", input)
+  return post("reset-password", input, sessionCookie)
 }

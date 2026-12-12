@@ -16,3 +16,23 @@ export interface AppError {
   retryAfter?: number
   correlationId?: string
 }
+
+export interface UserProfile {
+  id: string
+  email: string
+  full_name: string
+  phone: string | null
+  system_role: "admin" | "user"
+  status: "pending" | "active" | "inactive"
+  email_verified_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SessionResult {
+  access_token: string
+  token_type: "Bearer"
+  expires_in: number
+  session_expires_at: string
+  user: UserProfile
+}

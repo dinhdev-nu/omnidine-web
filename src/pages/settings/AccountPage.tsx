@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { ProfileForm } from "@/features/account/ProfileForm"
 import { getMe } from "@/features/account/account.api"
+import { useCooldown } from "@/hooks/useCooldown"
+import { toAppError } from "@/services/core/error"
 import { useSessionStore } from "@/stores/session-store"
 
 export default function AccountPage() {
@@ -11,6 +13,12 @@ export default function AccountPage() {
   const setUser = useSessionStore((state) => state.setUser)
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
   const pending = useRef<ReturnType<typeof getMe> | null>(null)
+
+  const { seconds, onRateLimit } = useCooldown()
+  const handleFailure = useEffectEvent((error: unknown) => {
+    onRateLimit(toAppError(error))
+    setStatus("error")
+  })
 
   useEffect(() => {
     if (status !== "loading") return
@@ -24,10 +32,10 @@ export default function AccountPage() {
         setUser(profile, generation)
         setStatus("ready")
       },
-      () => {
+      (error: unknown) => {
         if (!active) return
         pending.current = null
-        setStatus("error")
+        handleFailure(error)
       }
     )
     return () => {
@@ -50,9 +58,10 @@ export default function AccountPage() {
         <Button
           type="button"
           variant="outline"
+          disabled={!!seconds}
           onClick={() => setStatus("loading")}
         >
-          Thử lại
+          {seconds ? `Thử lại sau ${seconds}s` : "Thử lại"}
         </Button>
       </div>
     )

@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TextField } from "@/components/ui/form-field"
 import { Spinner } from "@/components/ui/spinner"
+import { useCooldown } from "@/hooks/useCooldown"
 import { getInitials } from "@/lib/avatar"
 import { toAppError } from "@/services/core/error"
+import type { UserProfile } from "@/services/core/types"
 import { isCurrentSession, useSessionStore } from "@/stores/session-store"
 import { updateMe, type ProfilePatch } from "./account.api"
-import type { UserProfile } from "./account.types"
 
 export function ProfileForm({ user }: { user: UserProfile }) {
   const [draft, setDraft] = useState<ProfilePatch>({})
   const [isSaving, setIsSaving] = useState(false)
+  const { seconds, onRateLimit } = useCooldown()
   const [saveError, setSaveError] = useState("")
 
   const fullName = draft.full_name ?? user.full_name
@@ -41,7 +43,8 @@ export function ProfileForm({ user }: { user: UserProfile }) {
     changes.phone = normalizedPhone
   }
   const hasEdits = fullName !== user.full_name || phone !== (user.phone ?? "")
-  const canSave = !nameError && !phoneError && Object.keys(changes).length > 0
+  const canSave =
+    !seconds && !nameError && !phoneError && Object.keys(changes).length > 0
 
   function resetDraft() {
     setDraft({})
@@ -62,10 +65,11 @@ export function ProfileForm({ user }: { user: UserProfile }) {
       toast.success("Đã cập nhật hồ sơ.")
     } catch (error) {
       if (!isCurrentSession(sessionGeneration)) return
-      const { status, retryAfter } = toAppError(error)
+      const failure = toAppError(error)
+      onRateLimit(failure)
       setSaveError(
-        status === 429 && retryAfter
-          ? `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${retryAfter} giây.`
+        failure.status === 429
+          ? "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."
           : "Chưa lưu được hồ sơ. Vui lòng kiểm tra thông tin và thử lại."
       )
     } finally {
@@ -161,7 +165,11 @@ export function ProfileForm({ user }: { user: UserProfile }) {
               className="sm:px-5"
             >
               {isSaving && <Spinner />}
-              {isSaving ? "Đang lưu…" : "Lưu thay đổi"}
+              {seconds
+                ? `Thử lại sau ${seconds}s`
+                : isSaving
+                  ? "Đang lưu…"
+                  : "Lưu thay đổi"}
             </Button>
           </div>
         </form>

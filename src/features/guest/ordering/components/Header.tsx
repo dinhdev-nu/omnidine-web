@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { AccountMenu } from "@/components/navigation/AccountMenu"
+import { SessionMenu } from "@/features/auth/SessionMenu"
 import { HeaderClock } from "./HeaderClock"
 import { HeaderDismissLayer } from "./HeaderDismissLayer"
 import { NotificationsMenu } from "./HeaderMenus"
@@ -68,7 +68,7 @@ const Header = ({
             onToggle={() => setShowNotifications((isShown) => !isShown)}
           />
 
-          <AccountMenu showName />
+          <SessionMenu showName />
         </div>
       </div>
       <HeaderDismissLayer

@@ -1,4 +1,4 @@
-import { refreshSession, waitForRefresh } from "@/services/core/client"
+import { refreshSession } from "@/services/core/client"
 import { toAppError } from "@/services/core/error"
 import {
   acceptSession,
@@ -25,8 +25,6 @@ export async function login(input: LoginInput) {
   if (status !== "anonymous") return
   useSessionStore.setState({ status: "signing-in" })
   try {
-    await waitForRefresh()
-    if (!isCurrentSession(sessionGeneration)) return
     const session = await auth.login(input)
     acceptSession(session, sessionGeneration)
   } catch (error) {
@@ -46,14 +44,15 @@ export async function logout() {
     user: null,
   })
   try {
-    await waitForRefresh()
-    if (!isCurrentSession(generation)) return
     await auth.logout()
     if (isCurrentSession(generation))
       useSessionStore.setState({ status: "anonymous" })
-  } catch {
+  } catch (error) {
     if (isCurrentSession(generation))
-      useSessionStore.setState({ status: "logout-failed" })
+      useSessionStore.setState({
+        status: "logout-failed",
+        retryAfter: toAppError(error).retryAfter,
+      })
   }
 }
 
@@ -74,7 +73,8 @@ export async function changePassword(
 export async function resetPassword(
   input: Parameters<typeof auth.resetPassword>[0]
 ) {
-  const { sessionGeneration } = useSessionStore.getState()
+  // Recovery runs signed out. A login may already be waiting for this response.
+  if (useSessionStore.getState().status !== "anonymous")
+    throw new Error("Phiên đăng nhập đã thay đổi.")
   await auth.resetPassword(input)
-  clearSession(sessionGeneration)
 }

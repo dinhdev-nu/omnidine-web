@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react"
+import { useCooldown } from "@/hooks/useCooldown"
 import { toAppError } from "@/services/core/error"
 import type { AppError } from "@/services/core/types"
 
-export function useAuthAction() {
+export function useAuthAction(initialSeconds = 0) {
+  const { seconds, start, onRateLimit } = useCooldown(initialSeconds)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppError>()
   const active = useRef(false)
@@ -19,7 +21,7 @@ export function useAuthAction() {
     onSuccess: (result: T) => void,
     onError?: (error: AppError) => void
   ) {
-    if (active.current) return
+    if (active.current || seconds) return
     active.current = true
     setPending(true)
     setError(undefined)
@@ -29,6 +31,7 @@ export function useAuthAction() {
     } catch (cause) {
       if (!active.current) return
       const failure = toAppError(cause)
+      onRateLimit(failure)
       setError(failure)
       onError?.(failure)
     } finally {
@@ -39,28 +42,12 @@ export function useAuthAction() {
     }
   }
 
-  return { pending, error, run, clearError: () => setError(undefined) }
-}
-
-export function useCooldown(initialSeconds = 0) {
-  const [seconds, setSeconds] = useState(initialSeconds)
-  const [deadline, setDeadline] = useState(() =>
-    initialSeconds ? Date.now() + initialSeconds * 1000 : 0
-  )
-
-  useEffect(() => {
-    if (deadline <= 0) return
-    const timer = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-      setSeconds(remaining)
-      if (!remaining) window.clearInterval(timer)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [deadline])
-
-  function start(duration: number) {
-    setSeconds(duration)
-    setDeadline(Date.now() + duration * 1000)
+  return {
+    pending,
+    error,
+    seconds,
+    start,
+    run,
+    clearError: () => setError(undefined),
   }
-  return { seconds, start }
 }

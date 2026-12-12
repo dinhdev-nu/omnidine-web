@@ -12,15 +12,19 @@ type AuthMode = keyof typeof paths
 export default function AuthPage({ mode }: { mode: AuthMode }) {
   const { state } = useLocation()
   const navigate = useNavigate()
-  const [verification, setVerification] = useState({ email: "", sent: false })
+  const [verification, setVerification] = useState({
+    email: "",
+    sent: false,
+    resendAfter: 0,
+  })
 
-  function startVerification(email: string, sent: boolean) {
-    setVerification({ email, sent })
+  function startVerification(email: string, sent: boolean, resendAfter = 0) {
+    setVerification({ email, sent, resendAfter })
     navigate(paths["verify-email"], { state })
   }
 
   function finishVerification(email: string) {
-    setVerification({ email, sent: false })
+    setVerification({ email, sent: false, resendAfter: 0 })
     toast.success("Đã xác minh email. Hãy đăng nhập để tiếp tục.")
     navigate(paths.login, { replace: true, state })
   }

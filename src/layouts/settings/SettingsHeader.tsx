@@ -1,7 +1,7 @@
 import { Moon, Sun } from "lucide-react"
 import { Link } from "react-router-dom"
 
-import { AccountMenu } from "@/components/navigation/AccountMenu"
+import { SessionMenu } from "@/features/auth/SessionMenu"
 import { useTheme } from "@/components/theme-context"
 import { Button } from "@/components/ui/button"
 
@@ -35,7 +35,7 @@ export function SettingsHeader() {
         >
           {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </Button>
-        <AccountMenu />
+        <SessionMenu />
       </div>
     </header>
   )

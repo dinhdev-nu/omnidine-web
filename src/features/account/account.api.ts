@@ -1,6 +1,5 @@
 import { apiClient, unwrapResponseData } from "@/services/core/client"
-import type { ApiSuccessResponse } from "@/services/core/types"
-import type { UserProfile } from "./account.types"
+import type { ApiSuccessResponse, UserProfile } from "@/services/core/types"
 
 type ProfileResponse = ApiSuccessResponse<UserProfile>
 export type ProfilePatch = Partial<Pick<UserProfile, "full_name" | "phone">>

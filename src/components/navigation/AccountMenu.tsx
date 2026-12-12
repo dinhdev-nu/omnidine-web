@@ -1,7 +1,6 @@
 import {
   CircleHelp,
   CirclePlus,
-  Compass,
   LogIn,
   LogOut,
   Shield,
@@ -11,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { Link, useMatch, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
@@ -23,18 +22,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { UserProfile } from "@/features/account/account.types"
-import { logout } from "@/features/auth/session"
 import { getInitials } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
 import {
   ACCOUNT_SECTION_PATHS,
   AUTH_ROUTE_PATHS,
-  GUEST_RESTAURANTS_ROUTE_PATH,
   RESTAURANT_ONBOARDING_ROUTE_PATH,
   WORKSPACE_PATH,
 } from "@/routes/paths"
-import { useSessionStore } from "@/stores/session-store"
+import type { UserProfile } from "@/services/core/types"
 
 const MENU_ITEM_CLASS =
   "min-h-11 cursor-pointer gap-2 rounded-md px-2 py-2 font-medium"
@@ -57,19 +53,24 @@ function AccountMenuLink({ children, icon: Icon, to }: AccountMenuLinkProps) {
   )
 }
 
-function AccountActions({ user }: { user: UserProfile }) {
-  const navigate = useNavigate()
-  const publicPage = useMatch("/public/*")
+interface AccountMenuProps {
+  user: Pick<UserProfile, "full_name" | "email"> | null
+  showName?: boolean
+  onLogout: () => void
+}
 
-  async function handleLogout() {
-    // Private pages should not become the next account’s return destination.
-    const pending = logout()
-    if (!publicPage) navigate(AUTH_ROUTE_PATHS.login, { replace: true })
-    await pending
-    if (publicPage && useSessionStore.getState().status === "logout-failed")
-      navigate(AUTH_ROUTE_PATHS.login, { replace: true })
-  }
-
+function AccountActions({ user, onLogout }: AccountMenuProps) {
+  if (!user)
+    return (
+      <DropdownMenuGroup>
+        <AccountMenuLink icon={LogIn} to={AUTH_ROUTE_PATHS.login}>
+          Đăng nhập
+        </AccountMenuLink>
+        <AccountMenuLink icon={UserPlus} to={AUTH_ROUTE_PATHS.register}>
+          Đăng ký
+        </AccountMenuLink>
+      </DropdownMenuGroup>
+    )
   return (
     <>
       <DropdownMenuLabel className="flex items-center gap-3 rounded-md px-2 py-2 text-foreground">
@@ -94,9 +95,6 @@ function AccountActions({ user }: { user: UserProfile }) {
         <DropdownMenuLabel className={MENU_LABEL_CLASS}>
           Nhà hàng
         </DropdownMenuLabel>
-        <AccountMenuLink icon={Compass} to={GUEST_RESTAURANTS_ROUTE_PATH}>
-          Khám phá nhà hàng
-        </AccountMenuLink>
         <AccountMenuLink icon={Store} to={WORKSPACE_PATH}>
           Nhà hàng của bạn
         </AccountMenuLink>
@@ -130,7 +128,7 @@ function AccountActions({ user }: { user: UserProfile }) {
       <DropdownMenuItem
         className={MENU_ITEM_CLASS}
         variant="destructive"
-        onSelect={() => void handleLogout()}
+        onSelect={onLogout}
       >
         <LogOut />
         Đăng xuất
@@ -139,11 +137,11 @@ function AccountActions({ user }: { user: UserProfile }) {
   )
 }
 
-export function AccountMenu({ showName = false }: { showName?: boolean }) {
-  const user = useSessionStore((state) =>
-    state.status === "authenticated" ? state.user : null
-  )
-
+export function AccountMenu({
+  user,
+  showName = false,
+  onLogout,
+}: AccountMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -178,21 +176,7 @@ export function AccountMenu({ showName = false }: { showName?: boolean }) {
         sideOffset={8}
         className="z-[1200] w-64 max-w-[calc(100vw-1rem)] rounded-lg border-border bg-popover p-1.5 shadow-md"
       >
-        {user ? (
-          <AccountActions user={user} />
-        ) : (
-          <DropdownMenuGroup>
-            <AccountMenuLink icon={Compass} to={GUEST_RESTAURANTS_ROUTE_PATH}>
-              Tìm nhà hàng
-            </AccountMenuLink>
-            <AccountMenuLink icon={LogIn} to={AUTH_ROUTE_PATHS.login}>
-              Đăng nhập
-            </AccountMenuLink>
-            <AccountMenuLink icon={UserPlus} to={AUTH_ROUTE_PATHS.register}>
-              Đăng ký
-            </AccountMenuLink>
-          </DropdownMenuGroup>
-        )}
+        <AccountActions user={user} onLogout={onLogout} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

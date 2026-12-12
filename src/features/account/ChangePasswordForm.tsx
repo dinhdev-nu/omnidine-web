@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { changePassword } from "@/features/auth/session"
 import { PasswordField } from "@/features/auth/components/PasswordField"
 import { passwordError } from "@/features/auth/validation"
+import { useCooldown } from "@/hooks/useCooldown"
 import { toAppError } from "@/services/core/error"
 import { useSessionStore } from "@/stores/session-store"
 
@@ -17,6 +18,7 @@ type PasswordFieldName =
 
 export default function ChangePasswordForm() {
   const email = useSessionStore((state) => state.user?.email)
+  const { seconds, onRateLimit } = useCooldown()
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<{
     field?: PasswordFieldName
@@ -25,7 +27,7 @@ export default function ChangePasswordForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSaving) return
+    if (isSaving || seconds) return
 
     const form = event.currentTarget
     const data = new FormData(form)
@@ -55,7 +57,9 @@ export default function ChangePasswordForm() {
       })
       toast.success("Đã đổi mật khẩu. Vui lòng đăng nhập lại.")
     } catch (cause) {
-      const { errorCode, reason, retryAfter, status } = toAppError(cause)
+      const failure = toAppError(cause)
+      const { errorCode, reason, status } = failure
+      onRateLimit(failure)
       if (errorCode === "AUTH_006") {
         fieldError("current_password", "Mật khẩu hiện tại không đúng.")
       } else if (reason === "CREDENTIALS_CHANGED") {
@@ -63,8 +67,8 @@ export default function ChangePasswordForm() {
       } else {
         setError({
           message:
-            status === 429 && retryAfter
-              ? `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${retryAfter} giây.`
+            status === 429
+              ? "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."
               : "Chưa thể đổi mật khẩu. Vui lòng thử lại.",
         })
       }
@@ -133,11 +137,15 @@ export default function ChangePasswordForm() {
           )}
           <Button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || !!seconds}
             className="w-full sm:w-auto sm:px-5"
           >
             {isSaving && <Spinner />}
-            {isSaving ? "Đang đổi mật khẩu…" : "Đổi mật khẩu"}
+            {seconds
+              ? `Thử lại sau ${seconds}s`
+              : isSaving
+                ? "Đang đổi mật khẩu…"
+                : "Đổi mật khẩu"}
           </Button>
         </form>
       </CardContent>
