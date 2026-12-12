@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { getInitials } from "@/lib/avatar"
-import type { PublicRestaurantDetail } from "@/types/domain/restaurant"
+import type { PublicRestaurantDetail } from "./guest.types"
 
 export function RestaurantLogo({
   restaurant,

@@ -13,7 +13,7 @@ import {
   RestaurantLogo,
 } from "@/features/guest/RestaurantBrand"
 import { useResource } from "@/hooks/useResource"
-import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
+import { publicMenuPath } from "@/routes/paths"
 
 const days = [
   "Chủ nhật",
@@ -57,9 +57,7 @@ export default function GuestRestaurantDetailsPage() {
     <div className="min-h-dvh bg-background px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-foreground sm:px-6">
       <header className="mx-auto mb-4 flex max-w-7xl flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-2 shadow-sm sm:p-3">
         <Button asChild>
-          <Link
-            to={`${GUEST_RESTAURANTS_ROUTE_PATH}/${encodeURIComponent(restaurant.slug)}/menu`}
-          >
+          <Link to={publicMenuPath(restaurant.slug)}>
             <Utensils aria-hidden="true" /> Xem thực đơn
           </Link>
         </Button>

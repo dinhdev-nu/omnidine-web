@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 import { cn } from "@/lib/utils"
-import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
+import { publicMenuPath } from "@/routes/paths"
 import type { Restaurant } from "../restaurant.types"
 
 export function ShareMenu({
@@ -23,7 +23,7 @@ export function ShareMenu({
   restaurant: Restaurant
   pos?: boolean
 }) {
-  const url = `${window.location.origin}${GUEST_RESTAURANTS_ROUTE_PATH}/${restaurant.slug}/menu`
+  const url = window.location.origin + publicMenuPath(restaurant.slug)
 
   async function copyLink() {
     try {

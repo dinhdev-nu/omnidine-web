@@ -23,6 +23,11 @@ export const dashboardPath = (id: string) =>
 export const posPath = (slug: string) =>
   `${POS_BASE_PATH}/${encodeURIComponent(slug)}`
 
+export const publicRestaurantPath = (slug: string) =>
+  GUEST_RESTAURANTS_ROUTE_PATH + "/" + encodeURIComponent(slug)
+export const publicMenuPath = (slug: string) =>
+  publicRestaurantPath(slug) + "/menu"
+
 export const GUEST_TABLES_ROUTE_PATH = "/public/tables"
 export const tableQrPath = (qrCode: string) =>
   `${GUEST_TABLES_ROUTE_PATH}/${encodeURIComponent(qrCode)}`

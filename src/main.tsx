@@ -6,9 +6,10 @@ import App from "./App"
 import { ThemeProvider } from "@/components/theme-provider"
 import { restoreSession } from "@/features/auth/session"
 
-// Older clients stored account and restaurant data outside the current session.
+// Clear only retired keys. Keep the current theme and pending operations.
 try {
   for (const key of [
+    "hasSeenAttentionModal",
     "pos_store",
     "omnidine_access_token",
     "omnidine_profile",
