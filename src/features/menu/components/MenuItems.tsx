@@ -47,7 +47,7 @@ function Name({ item }: { item: MenuItem }) {
   )
 }
 
-function Availability({ item }: { item: MenuItem }) {
+function Availability({ item, hidden }: { item: MenuItem; hidden: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-xs font-medium whitespace-nowrap">
       {item.deleted_at ? (
@@ -59,13 +59,19 @@ function Availability({ item }: { item: MenuItem }) {
         <>
           <span
             className={
-              item.is_available
-                ? "size-2 rounded-full bg-success"
-                : "size-2 rounded-full bg-warning"
+              hidden
+                ? "size-2 rounded-full bg-muted-foreground"
+                : item.is_available
+                  ? "size-2 rounded-full bg-success"
+                  : "size-2 rounded-full bg-warning"
             }
             aria-hidden="true"
           />
-          {item.is_available ? "Đang bán" : "Tạm ngưng"}
+          {!item.is_available
+            ? "Tạm ngưng"
+            : hidden
+              ? "Ẩn theo danh mục"
+              : "Đã bật"}
         </>
       )}
     </span>
@@ -119,9 +125,12 @@ function Actions({
 export function MenuItems({ grid, ...props }: Props) {
   const { items, categories, query, canManage } = props.menu
   const archived = query.status === "archived"
-  const names = new Map(
-    categories.map((c) => [c.id, c.is_active ? c.name : c.name + " (đang ẩn)"])
-  )
+  const byId = new Map(categories.map((c) => [c.id, c]))
+  function categoryName(id: string) {
+    const category = byId.get(id)
+    if (!category) return "Danh mục đã xóa"
+    return category.is_active ? category.name : category.name + " (đang ẩn)"
+  }
   if (!items.length)
     return (
       <div className="rounded-lg border bg-card p-6 text-center">
@@ -144,14 +153,15 @@ export function MenuItems({ grid, ...props }: Props) {
             className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-sm"
           >
             <Name item={item} />
-            <p className="wrap-anywhere">
-              {names.get(item.category_id) ?? "Danh mục đã xóa"}
-            </p>
+            <p className="wrap-anywhere">{categoryName(item.category_id)}</p>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-primary tabular-nums">
                 {formatMoney(item.base_price)}
               </span>
-              <Availability item={item} />
+              <Availability
+                item={item}
+                hidden={byId.get(item.category_id)?.is_active === false}
+              />
             </div>
             {!archived && (
               <div className="border-t pt-2">
@@ -195,13 +205,16 @@ export function MenuItems({ grid, ...props }: Props) {
                 <Name item={item} />
               </td>
               <td className="max-w-44 min-w-24 wrap-anywhere">
-                {names.get(item.category_id) ?? "Danh mục đã xóa"}
+                {categoryName(item.category_id)}
               </td>
               <td className="font-semibold whitespace-nowrap text-primary tabular-nums">
                 {formatMoney(item.base_price)}
               </td>
               <td>
-                <Availability item={item} />
+                <Availability
+                  item={item}
+                  hidden={byId.get(item.category_id)?.is_active === false}
+                />
               </td>
               <td className="whitespace-nowrap max-xl:hidden">
                 {new Date(item.updated_at).toLocaleDateString("vi-VN")}

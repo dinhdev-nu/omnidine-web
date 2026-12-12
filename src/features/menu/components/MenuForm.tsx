@@ -7,6 +7,10 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { formatMoney } from "@/lib/format"
+import { menuFieldLabels, useMenuDraft } from "../hooks/useMenuDraft"
+import { MenuFeedback } from "./MenuFeedback"
 import { NativeSelect, TextField } from "@/components/ui/form-field"
 import Button from "@/components/ui/ordering-button"
 import { Pencil, Plus } from "lucide-react"
@@ -34,23 +38,28 @@ export function MenuForm({ editor, menu, close }: Props) {
   const noun = item ? "món ăn" : "danh mục"
   const [errors, setErrors] = useState<Errors>({})
   const trigger = useRef<Element | null>(null)
-  const [category, setCategory] = useState(
-    editor.kind === "item"
-      ? (editor.original?.category_id ??
-          (menu.query.category !== "all" ? menu.query.category : ""))
-      : ""
+  const { categories, items, save, saving, blocked } = menu
+  const currentItem = item
+    ? items.find((i) => i.id === original?.id)
+    : undefined
+  const currentCategory = !item
+    ? categories.find((c) => c.id === original?.id)
+    : undefined
+  const latest = currentItem ?? currentCategory
+  const missing = !!original && !latest && !menu.loading && !menu.error
+  const { bind, field, conflicts, resolve, description } = useMenuDraft(
+    latest ?? original,
+    menu.query.category === "all" ? "" : menu.query.category
   )
-  const { categories, save, saving, blocked, message } = menu
+  const category = bind("category")
+  const cannotSave = blocked || missing || conflicts.length > 0
   const Icon = original ? Pencil : Plus
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (blocked) return
+    if (cannotSave) return
     const form = event.currentTarget
-    const data = new FormData(form)
-    const field = (key: string) => String(data.get(key) ?? "").trim()
-    const name = field("name")
-    const description = field("description") || null
+    const name = field("name").trim()
     const order = field("sortOrder")
     const sort_order = order ? Number(order) : undefined
     const category_id = field("category")
@@ -85,7 +94,7 @@ export function MenuForm({ editor, menu, close }: Props) {
       editor.kind === "item"
         ? await save({
             kind: "item",
-            original: editor.original,
+            original: currentItem,
             input: {
               ...shared,
               category_id,
@@ -95,7 +104,7 @@ export function MenuForm({ editor, menu, close }: Props) {
           })
         : await save({
             kind: "category",
-            original: editor.original,
+            original: currentCategory,
             input: shared,
           })
     if (ok) close()
@@ -164,50 +173,70 @@ export function MenuForm({ editor, menu, close }: Props) {
                 const field = event.target
                 if (
                   (field instanceof HTMLInputElement ||
+                    field instanceof HTMLTextAreaElement ||
                     field instanceof HTMLSelectElement) &&
                   field.name in errors
                 )
                   setErrors({ ...errors, [field.name]: undefined })
               }}
-              className="grid min-w-0 gap-4"
+              className="grid min-w-0 gap-4 [&_[role=alert]]:text-red-700"
             >
               <TextField
                 id={prefix + "-name"}
-                name="name"
+                {...bind("name")}
                 label={item ? "Tên món ăn" : "Tên danh mục"}
                 required
                 autoComplete="off"
-                defaultValue={original?.name}
                 error={errors.name}
                 placeholder={"Nhập tên " + noun}
               />
-              <TextField
-                id={prefix + "-description"}
-                name="description"
-                label="Mô tả"
-                autoComplete="off"
-                defaultValue={original?.description ?? ""}
-                error={errors.description}
-                placeholder={"Mô tả " + noun}
-              />
+              <div className="space-y-2">
+                <label
+                  htmlFor={prefix + "-description"}
+                  className="text-sm font-medium"
+                >
+                  Mô tả
+                </label>
+                <Textarea
+                  id={prefix + "-description"}
+                  {...bind("description")}
+                  rows={2}
+                  className="max-h-36 border-border bg-background text-sm"
+                  aria-invalid={!!errors.description}
+                  aria-describedby={
+                    errors.description
+                      ? prefix + "-description-error"
+                      : undefined
+                  }
+                  placeholder={"Mô tả " + noun}
+                />
+                {errors.description && (
+                  <p
+                    id={prefix + "-description-error"}
+                    role="alert"
+                    className="text-sm"
+                  >
+                    {errors.description}
+                  </p>
+                )}
+              </div>
               {editor.kind === "item" && (
                 <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                   <TextField
                     id="menu-item-price"
-                    name="price"
+                    {...bind("price")}
                     label="Giá (VNĐ)"
                     type="number"
                     inputMode="numeric"
                     required
                     min={1}
                     step={1}
-                    defaultValue={editor.original?.base_price}
                     error={errors.price}
                     placeholder="0"
                   />
                   <NativeSelect
                     id="menu-item-category"
-                    name="category"
+                    {...category}
                     label="Danh mục"
                     required
                     wrapperClassName="min-w-0"
@@ -217,9 +246,10 @@ export function MenuForm({ editor, menu, close }: Props) {
                     }))}
                     placeholder="Chọn danh mục"
                     value={
-                      categories.some((c) => c.id === category) ? category : ""
+                      categories.some((c) => c.id === category.value)
+                        ? category.value
+                        : ""
                     }
-                    onChange={(event) => setCategory(event.target.value)}
                     error={errors.category}
                   />
                 </div>
@@ -232,41 +262,58 @@ export function MenuForm({ editor, menu, close }: Props) {
                 <TextField
                   id={prefix + "-sort-order"}
                   type="number"
-                  name="sortOrder"
+                  {...bind("sortOrder")}
                   label="Thứ tự hiển thị"
                   inputMode="numeric"
                   min={0}
                   max={99999}
                   step={1}
-                  defaultValue={original?.sort_order}
                   placeholder="Ví dụ 0"
                   error={errors.sortOrder}
                 />
                 {editor.kind === "item" && (
                   <NativeSelect
                     id="menu-item-status"
-                    name="status"
+                    {...bind("status")}
                     label="Trạng thái"
-                    defaultValue={
-                      editor.original?.is_available === false
-                        ? "unavailable"
-                        : "available"
-                    }
                   >
-                    <option value="available">Đang bán</option>
+                    <option value="available">Đã bật</option>
                     <option value="unavailable">Tạm ngưng</option>
                   </NativeSelect>
                 )}
               </div>
-              {message && (
-                <p role="alert" className="text-sm font-medium">
-                  {message}
-                </p>
-              )}
-              {menu.error && (
+              <MenuFeedback menu={menu} />
+              {missing ? (
                 <p role="alert">
-                  Chưa thể tải lại dữ liệu. Hãy đóng hộp thoại để thử lại.
+                  Không tìm thấy {noun} trong danh sách mới. Đóng hộp thoại và
+                  kiểm tra lại thực đơn.
                 </p>
+              ) : (
+                conflicts.length > 0 && (
+                  <div className="space-y-2 rounded-lg border p-3 text-sm">
+                    <p role="alert">
+                      {conflicts.map((key) => menuFieldLabels[key]).join(", ")}{" "}
+                      đã thay đổi ở nơi khác.
+                      {conflicts.includes("price") &&
+                        currentItem &&
+                        " Giá đã lưu " +
+                          formatMoney(currentItem.base_price) +
+                          "."}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => resolve(false)}>
+                        Dùng dữ liệu đã lưu
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => resolve(true)}
+                      >
+                        Giữ bản nháp
+                      </Button>
+                    </div>
+                  </div>
+                )
               )}
             </fieldset>
           </div>
@@ -278,7 +325,7 @@ export function MenuForm({ editor, menu, close }: Props) {
             </DialogClose>
             <Button
               type="submit"
-              disabled={blocked}
+              disabled={cannotSave}
               iconName={saving ? undefined : original ? "Save" : "Plus"}
             >
               {saving

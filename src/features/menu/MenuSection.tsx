@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner"
 import ConfirmationDialog from "@/components/ui/confirmation-dialog"
 import { useDesktop } from "@/hooks/useDesktop"
 import { CategoryManager } from "./components/CategoryManager"
+import { MenuFeedback } from "./components/MenuFeedback"
 import { MenuForm, type Editor } from "./components/MenuForm"
 import { MenuItems } from "./components/MenuItems"
 import { useMenu, type MenuController, type MenuProps } from "./hooks/useMenu"
@@ -63,7 +64,7 @@ function Filters({ menu }: { menu: MenuController }) {
         }}
       >
         <option value="all">Tất cả</option>
-        <option value="available">Đang bán</option>
+        <option value="available">Đã bật</option>
         <option value="unavailable">Tạm ngưng</option>
         {canManage && <option value="archived">Đã lưu trữ</option>}
       </NativeSelect>
@@ -118,10 +119,16 @@ export default function MenuSection(props: MenuProps) {
     error,
     retryIn,
     loading,
-    message,
     clearMessage,
   } = menu
-  const available = items.filter((item) => item.is_available).length
+  const enabled = items.filter((item) => item.is_available).length
+  const staleArchive =
+    !!archive &&
+    !loading &&
+    !error &&
+    !items.some(
+      (item) => item.id === archive.id && item.updated_at === archive.updated_at
+    )
   function edit(next?: Editor) {
     clearMessage()
     setEditor(next)
@@ -132,7 +139,10 @@ export default function MenuSection(props: MenuProps) {
   }
   return (
     <div className="mx-auto max-w-7xl p-3 sm:p-6">
-      <fieldset className="min-w-0 space-y-3 sm:space-y-4" disabled={saving}>
+      <fieldset
+        className="min-w-0 space-y-3 sm:space-y-4"
+        disabled={saving || !!retryIn}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold text-foreground min-[360px]:text-xl sm:text-2xl">
             {canManage ? "Quản lý thực đơn" : "Tình trạng món"}
@@ -194,24 +204,7 @@ export default function MenuSection(props: MenuProps) {
         )}
         <Filters menu={menu} />
         {error ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-4"
-          >
-            <p>
-              {error.status === 403
-                ? "Bạn không còn quyền xem thực đơn."
-                : "Không thể tải thực đơn. Hãy thử lại."}
-            </p>
-            <Button
-              variant="outline"
-              iconName="RefreshCw"
-              disabled={loading || !!retryIn}
-              onClick={menu.retry}
-            >
-              {retryIn ? "Thử lại sau " + retryIn + "s" : "Thử lại"}
-            </Button>
-          </div>
+          <MenuFeedback menu={menu} />
         ) : !pagination || (!categories.length && loading) ? (
           <div role="status" className="flex items-center gap-2 p-4">
             <Spinner />
@@ -228,8 +221,8 @@ export default function MenuSection(props: MenuProps) {
               </span>
               {query.status !== "archived" && items.length > 0 && (
                 <span>
-                  Trang này · {available} đang bán · {items.length - available}{" "}
-                  tạm ngưng
+                  Trang này · {enabled} đã bật · {items.length - enabled} tạm
+                  ngưng
                 </span>
               )}
             </div>
@@ -271,11 +264,7 @@ export default function MenuSection(props: MenuProps) {
             )}
           </>
         )}
-        {message && !editor && !archive && (
-          <p role="alert" className="text-sm">
-            {message}
-          </p>
-        )}
+        {!error && !editor && !archive && <MenuFeedback menu={menu} />}
       </fieldset>
       {canManage && editor && (
         <MenuForm editor={editor} menu={menu} close={() => edit()} />
@@ -294,15 +283,21 @@ export default function MenuSection(props: MenuProps) {
             "” khỏi thực đơn. Đơn đã nhận vẫn giữ nguyên thông tin món."
           }
           isLoading={saving}
+          confirmDisabled={blocked || staleArchive}
           onClose={() => confirmArchive()}
           onConfirm={async () => {
-            if (!blocked && (await save({ kind: "archive", item: archive })))
+            if (
+              !blocked &&
+              !staleArchive &&
+              (await save({ kind: "archive", item: archive }))
+            )
               confirmArchive()
           }}
         >
-          {message && (
-            <p role="alert" className="mt-2 font-medium">
-              {message}
+          <MenuFeedback menu={menu} />
+          {staleArchive && (
+            <p role="alert" className="text-sm text-red-700">
+              Món đã thay đổi. Hãy kiểm tra lại trước khi lưu trữ.
             </p>
           )}
         </ConfirmationDialog>

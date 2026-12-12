@@ -93,7 +93,9 @@ export function useMenu({
       },
       [restaurantId, slug]
     ),
-    true
+    true,
+    "session",
+    { rateKey: `categories/${restaurantId}` }
   )
   const items = useResource(
     useCallback(
@@ -119,7 +121,9 @@ export function useMenu({
       },
       [restaurantId, slug, q, category, status, canManage, page, limit]
     ),
-    true
+    true,
+    "session",
+    { rateKey: `items/${restaurantId}` }
   )
 
   function filter(changes: Partial<MenuQuery>) {
@@ -142,7 +146,8 @@ export function useMenu({
   }, [error?.status, onMenuChanged])
 
   const loading = categories.loading || items.loading
-  const blocked = saving || loading || !!error || seconds > 0
+  const retryIn = Math.max(categories.retryIn, items.retryIn)
+  const blocked = saving || loading || !!error || seconds > 0 || retryIn > 0
 
   async function write(
     target: "item" | "category",
@@ -282,7 +287,7 @@ export function useMenu({
     items: items.data?.data ?? [],
     categories: categories.data ?? [],
     pagination: items.data?.pagination,
-    retryIn: Math.max(categories.retryIn, items.retryIn),
+    retryIn,
     retry() {
       if (categories.error || items.error?.status === 404)
         void categories.refresh()

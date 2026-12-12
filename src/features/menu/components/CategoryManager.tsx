@@ -10,20 +10,30 @@ import Button from "@/components/ui/ordering-button"
 import ConfirmationDialog from "@/components/ui/confirmation-dialog"
 import type { MenuController } from "../hooks/useMenu"
 import type { MenuCategory } from "../menu.types"
+import { MenuFeedback } from "./MenuFeedback"
 import { MenuForm } from "./MenuForm"
 
 type Action = { kind: "edit" | "remove" | "visibility"; category: MenuCategory }
 
 export function CategoryManager({ menu }: { menu: MenuController }) {
-  const { categories, saving, blocked, save, message, clearMessage } = menu
+  const { categories, saving, blocked, save, clearMessage } = menu
   const [action, setAction] = useState<Action>()
   const [open, setOpen] = useState(false)
   function select(next?: Action) {
     clearMessage()
     setAction(next)
   }
+  const stale =
+    !!action &&
+    !menu.loading &&
+    !menu.error &&
+    !categories.some(
+      (c) =>
+        c.id === action.category.id &&
+        c.updated_at === action.category.updated_at
+    )
   async function confirm() {
-    if (!action || action.kind === "edit" || blocked) return
+    if (!action || action.kind === "edit" || blocked || stale) return
     if (await save({ kind: action.kind, category: action.category })) select()
   }
   const remove = action?.kind === "remove"
@@ -60,14 +70,9 @@ export function CategoryManager({ menu }: { menu: MenuController }) {
           </DialogDescription>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
-          {menu.error ? (
-            <p role="alert">
-              Chưa thể tải lại danh mục. Hãy đóng hộp thoại để thử lại.
-            </p>
-          ) : (
-            categories.length === 0 && (
-              <p>{menu.loading ? "Đang tải danh mục…" : "Chưa có danh mục."}</p>
-            )
+          {!action && <MenuFeedback menu={menu} />}
+          {!menu.error && categories.length === 0 && (
+            <p>{menu.loading ? "Đang tải danh mục…" : "Chưa có danh mục."}</p>
           )}
           <fieldset disabled={blocked} className="min-w-0">
             <ul className="divide-y">
@@ -131,7 +136,6 @@ export function CategoryManager({ menu }: { menu: MenuController }) {
               ))}
             </ul>
           </fieldset>
-          {!action && message && <p role="alert">{message}</p>}
         </div>
         {action?.kind === "edit" ? (
           <MenuForm
@@ -145,6 +149,7 @@ export function CategoryManager({ menu }: { menu: MenuController }) {
               isOpen
               className="pos"
               isLoading={saving}
+              confirmDisabled={blocked || stale}
               title={remove ? "Xóa danh mục" : "Ẩn danh mục"}
               message={
                 remove
@@ -161,9 +166,10 @@ export function CategoryManager({ menu }: { menu: MenuController }) {
               icon={remove ? "Trash2" : "EyeOff"}
               confirmText={remove ? "Xóa" : "Vẫn ẩn"}
             >
-              {message && (
-                <p role="alert" className="mt-2 font-medium">
-                  {message}
+              <MenuFeedback menu={menu} />
+              {stale && (
+                <p role="alert" className="text-sm text-red-700">
+                  Danh mục đã thay đổi. Hãy kiểm tra lại trước khi tiếp tục.
                 </p>
               )}
             </ConfirmationDialog>
