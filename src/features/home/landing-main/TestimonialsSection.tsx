@@ -22,7 +22,7 @@ export function TestimonialsSection() {
   }
   return (
     <div className="relative overflow-clip">
-      <section className="relative container mx-auto flex flex-col items-center gap-10 px-6 py-14 md:py-[72px]">
+      <section className="relative mx-auto flex w-full max-w-[1400px] flex-col items-center gap-10 px-6 py-14 md:py-[72px]">
         <div className="flex w-full flex-col gap-14">
           <div className="flex justify-between">
             <div className="flex flex-col items-start gap-3 self-start self-stretch">
@@ -33,9 +33,9 @@ export function TestimonialsSection() {
             <div className="hidden gap-4 sm:flex">
               <button
                 type="button"
-                aria-label="Previous testimonial"
+                aria-label="Xem nhận xét trước"
                 onClick={scrollLeft}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[--border] bg-[--surface-secondary] text-sm font-normal text-[--text-primary] ring-[--control] outline-hidden outline-0 hover:bg-[--surface-tertiary] focus-visible:ring-2 dark:border-[--dark-border] dark:bg-[--dark-surface-secondary] dark:text-[--dark-text-primary] dark:hover:bg-[--dark-surface-tertiary]"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-sm font-normal text-foreground hover:bg-muted"
               >
                 <svg
                   className="size-6"
@@ -55,9 +55,9 @@ export function TestimonialsSection() {
               </button>
               <button
                 type="button"
-                aria-label="Next testimonial"
+                aria-label="Xem nhận xét tiếp theo"
                 onClick={scrollRight}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[--border] bg-[--surface-secondary] text-sm font-normal text-[--text-primary] ring-[--control] outline-hidden outline-0 hover:bg-[--surface-tertiary] focus-visible:ring-2 dark:border-[--dark-border] dark:bg-[--dark-surface-secondary] dark:text-[--dark-text-primary] dark:hover:bg-[--dark-surface-tertiary]"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-sm font-normal text-foreground hover:bg-muted"
               >
                 <svg
                   className="size-6"
@@ -80,7 +80,7 @@ export function TestimonialsSection() {
           <div className="relative">
             <div
               ref={scrollRef}
-              className="relative no-scrollbar flex h-full w-full snap-x snap-mandatory gap-10 overflow-x-auto scroll-smooth motion-reduce:scroll-auto md:gap-0"
+              className="scrollbar-hide relative flex h-full w-full snap-x snap-mandatory gap-10 overflow-x-auto scroll-smooth motion-reduce:scroll-auto md:gap-0"
               style={{ scrollSnapType: "x mandatory" }}
             >
               {TESTIMONIALS.map((testimonial) => (
@@ -88,44 +88,29 @@ export function TestimonialsSection() {
                   key={testimonial.name}
                   className="max-w-full min-w-0 shrink-0 grow-0 basis-[min(740px,100%)] snap-center self-stretch md:pr-10"
                 >
-                  <article className="embla__slide !last:visible flex h-full w-full min-w-0 transform touch-pan-y touch-pinch-zoom flex-col rounded-xl border border-[--border] select-none [backface-visibility:hidden] dark:border-[--dark-border]">
-                    <div className="flex flex-1 items-start border-b border-[--border] px-5 py-[18px] md:px-8 md:py-7 dark:border-[--dark-border]">
-                      <blockquote className="text-xl leading-[135%] font-extralight text-pretty whitespace-pre-wrap text-[--text-primary] sm:text-2xl md:text-4xl dark:text-[--dark-text-primary]">
+                  <article className="embla__slide !last:visible flex h-full w-full min-w-0 transform touch-pan-y touch-pinch-zoom flex-col rounded-xl border border-border select-none [backface-visibility:hidden]">
+                    <div className="flex flex-1 items-start border-b border-border px-5 py-[18px] md:px-8 md:py-7">
+                      <blockquote className="text-xl leading-[135%] font-extralight text-pretty whitespace-pre-wrap text-foreground sm:text-2xl md:text-4xl">
                         {testimonial.text}
                       </blockquote>
                     </div>
                     <div className="flex items-center gap-4 pl-5">
-                      <div className="flex flex-1 items-center gap-5 border-r border-[--border] py-4 dark:border-[--dark-border]">
-                        {testimonial.avatarStyle ? (
-                          <img
-                            alt={testimonial.name}
-                            className="hidden size-16 rounded-full md:block"
-                            data-nimg={1}
-                            decoding="async"
-                            height={64}
-                            loading="lazy"
-                            src={testimonial.avatarSrc}
-                            style={testimonial.avatarStyle}
-                            width={64}
-                          />
-                        ) : (
-                          <img
-                            alt={testimonial.name}
-                            className="hidden size-16 rounded-full md:block"
-                            data-nimg={1}
-                            decoding="async"
-                            height={64}
-                            loading="lazy"
-                            src={testimonial.avatarSrc}
-                            style={{ color: "transparent" }}
-                            width={64}
-                          />
-                        )}
+                      <div className="flex flex-1 items-center gap-5 border-r border-border py-4">
+                        <img
+                          alt={testimonial.name}
+                          className="hidden size-16 rounded-full md:block"
+                          decoding="async"
+                          height={64}
+                          loading="lazy"
+                          src={testimonial.avatarSrc}
+                          style={{ color: "transparent" }}
+                          width={64}
+                        />
                         <div className="flex flex-1 flex-col">
                           <h5 className="text-base font-medium md:text-lg">
                             {testimonial.name}
                           </h5>
-                          <p className="text-sm text-pretty text-[--text-tertiary] md:text-base dark:text-[--dark-text-tertiary]">
+                          <p className="text-sm text-pretty text-muted-foreground md:text-base">
                             {testimonial.role}
                           </p>
                         </div>
@@ -134,7 +119,6 @@ export function TestimonialsSection() {
                         <img
                           alt={testimonial.companyAlt}
                           className="w-12 md:w-16"
-                          data-nimg={1}
                           decoding="async"
                           height={48}
                           loading="lazy"
@@ -148,7 +132,6 @@ export function TestimonialsSection() {
                 </div>
               ))}
             </div>
-            <div className="sf-hidden mt-4 flex w-full justify-center gap-2 md:hidden"></div>
           </div>
         </div>
       </section>

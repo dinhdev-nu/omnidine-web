@@ -11,6 +11,7 @@ import {
 import { type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
+import { getInitials } from "@/lib/avatar"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -21,27 +22,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { AUTH_ROUTE_PATHS } from "@/features/auth/constants"
-import { ACCOUNT_SECTION_PATHS } from "@/features/settings/account"
-import { RESTAURANT_ONBOARDING_ROUTE_PATH } from "@/routes/restaurant-onboarding-route-config"
-import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/guest-restaurants-routes"
+import {
+  ACCOUNT_SECTION_PATHS,
+  AUTH_ROUTE_PATHS,
+  GUEST_RESTAURANTS_ROUTE_PATH,
+  RESTAURANT_ONBOARDING_ROUTE_PATH,
+  WORKSPACE_PATH,
+} from "@/routes/paths"
 import { logout } from "@/services/auth"
 import { useAuthStore } from "@/stores/auth-store"
 import { useUserStore } from "@/stores/user-store"
 
-const OWNER_RESTAURANTS_PATH = "/settings/manage/restaurants"
 const MENU_ITEM_CLASS = "min-h-11 cursor-pointer gap-2 rounded-md px-2 py-2 font-medium"
 const MENU_LABEL_CLASS = "px-2 py-1 text-xs font-medium text-muted-foreground"
-
-function getInitials(fullName: string | undefined | null): string {
-  if (!fullName?.trim()) return "?"
-
-  const parts = fullName.trim().split(/\s+/)
-
-  return parts.length >= 2
-    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-    : parts[0].slice(0, 2).toUpperCase()
-}
 
 interface AccountMenuLinkProps {
   children: ReactNode
@@ -133,7 +126,7 @@ export function AccountMenu() {
           <AccountMenuLink icon={Compass} to={GUEST_RESTAURANTS_ROUTE_PATH}>
             Khám phá nhà hàng
           </AccountMenuLink>
-          <AccountMenuLink icon={Store} to={OWNER_RESTAURANTS_PATH}>
+          <AccountMenuLink icon={Store} to={WORKSPACE_PATH}>
             Nhà hàng của bạn
           </AccountMenuLink>
           <AccountMenuLink icon={CirclePlus} to={RESTAURANT_ONBOARDING_ROUTE_PATH}>

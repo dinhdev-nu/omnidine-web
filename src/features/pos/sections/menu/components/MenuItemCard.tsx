@@ -1,16 +1,12 @@
 import React from "react"
 
 import Icon from "@/components/AppIcon"
+import { formatMoney } from "@/lib/format"
 import Image from "@/components/AppImage"
 import type { MenuItem } from "@/types/domain/menu"
 
-import Button from "../../../ui/Button"
-import { Spinner } from "../../../ui/Spinner"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 
 type ItemAction =
   | "toggle-availability"
@@ -29,8 +25,6 @@ interface MenuItemCardProps {
   onMoveItem: (id: string, direction: "up" | "down") => void
   isItemActionPending: (itemId: string, action: ItemAction) => boolean
 }
-
-const formatPrice = (price: number): string => currencyFormatter.format(price)
 
 const MenuItemCard: React.FC<MenuItemCardProps> = ({
   item,
@@ -173,7 +167,7 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({
       <div className="mt-3 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold text-primary">
-            {formatPrice(item.base_price)}
+            {formatMoney(item.base_price)}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {item.is_featured && (

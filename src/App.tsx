@@ -1,48 +1,45 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react"
 import {
   BrowserRouter,
-  Navigate,
   Route,
   Routes,
   useLocation,
   useNavigate,
 } from "react-router-dom"
-import { AUTH_ROUTE_PATHS } from "@/features/auth/constants"
-import { RestaurantOnboardingRoute } from "@/routes/restaurant-onboarding-routes"
-import { GuestOrderingRoute } from "@/routes/guest-ordering-routes"
-import { POS_BASE_PATH } from "@/routes/pos-route-config"
-import { PosRoute } from "@/routes/pos-routes"
-import { GuestRestaurantsRoute } from "@/routes/guest-restaurants-routes"
-import { DashboardRoute } from "@/routes/dashboard-routes"
+import { RouteErrorBoundary } from "@/components/navigation/RouteLoadError"
 import { Toaster } from "@/components/ui/sonner"
 import { Spinner } from "@/components/ui/spinner"
-import RejectToPreviousPage from "@/components/navigation/RejectToPreviousPage"
-import { HomeRoutes } from "@/routes/home-routes"
-import { SETTINGS_DEFAULT_PATH } from "@/routes/settings-route-config"
-import { SettingRoutes } from "@/routes/settings-routes"
-import { AuthRoutes } from "@/routes/auth-routes"
+import { authRoutes } from "@/routes/auth-routes"
+import { guestRoutes } from "@/routes/guest-routes"
+import {
+  AUTH_ROUTE_PATHS,
+  POS_BASE_PATH,
+  SETTINGS_BASE_PATH,
+} from "@/routes/paths"
+import { restaurantRoutes } from "@/routes/restaurant-routes"
+import { settingsRoutes } from "@/routes/settings-routes"
 import { AUTH_SESSION_EXPIRED_EVENT } from "@/services/core/client"
 import { useAuthStore } from "@/stores/auth-store"
 import { useUserStore } from "@/stores/user-store"
 
+const HomePage = lazy(async () => {
+  const { HomePage } = await import("@/pages/home/HomePage")
+  return { default: HomePage }
+})
 const NotFoundPage = lazy(() => import("@/pages/not-found/NotFoundPage"))
-const OAuthCallbackPage = lazy(
-  () => import("@/pages/oauth-callback/OauthCallback")
-)
-const GuestRestaurantDetailsPage = lazy(
-  () => import("@/pages/guest/restaurants/GuestRestaurantDetailsPage")
-)
+
 const AUTHENTICATED_ROUTE_PREFIXES = [
   "/dashboard",
-  "/settings",
+  SETTINGS_BASE_PATH,
   "/profile",
   "/restaurants",
   POS_BASE_PATH,
 ] as const
 
 function requiresAuthenticatedSession(pathname: string): boolean {
+  const path = pathname.toLowerCase()
   return AUTHENTICATED_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
   )
 }
 
@@ -73,7 +70,7 @@ function SessionUnavailableFallback({ onRetry }: { onRetry: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Thử lại
         </button>
@@ -154,7 +151,7 @@ function AuthSessionBootstrap({ children }: { children: ReactNode }) {
     )
   }
 
-  return children
+  return <RouteErrorBoundary pathname={pathname}>{children}</RouteErrorBoundary>
 }
 
 export function App() {
@@ -164,29 +161,11 @@ export function App() {
       <AuthSessionBootstrap>
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
-            {HomeRoutes()}
-            {AuthRoutes()}
-            {SettingRoutes()}
-            <Route
-              path="/profile/*"
-              element={<Navigate to={SETTINGS_DEFAULT_PATH} replace />}
-            />
-            {DashboardRoute()}
-            <Route path="/not-found" element={<NotFoundPage />} />
-            <Route path={POS_BASE_PATH} element={<RejectToPreviousPage />} />
-            {PosRoute()}
-            <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
-            {RestaurantOnboardingRoute()}
-            <Route
-              path="/restaurants"
-              element={<Navigate to="/settings/manage/restaurants" replace />}
-            />
-            <Route
-              path="/public/restaurants/:slug"
-              element={<GuestRestaurantDetailsPage />}
-            />
-            {GuestRestaurantsRoute()}
-            {GuestOrderingRoute()}
+            <Route path="/" element={<HomePage />} />
+            {authRoutes}
+            {settingsRoutes}
+            {restaurantRoutes}
+            {guestRoutes}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

@@ -1,17 +1,17 @@
-import React from "react"
+import { useRef, type ReactNode, type RefObject } from "react"
 
 import Icon from "@/components/AppIcon"
-import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
+
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 
 export interface ConfirmationDialogProps {
   isOpen: boolean
@@ -24,33 +24,30 @@ export interface ConfirmationDialogProps {
   variant?: "default" | "danger" | "warning" | "success"
   icon?: string
   isLoading?: boolean
-  children?: React.ReactNode
+  children?: ReactNode
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 const variantStyles = {
   success: {
-    iconWrapper: "bg-success/10",
-    iconColor: "text-success",
-    confirmButton: "default" as const,
+    iconWrapper: "bg-success text-slate-950",
+    confirmButton: "success" as const,
   },
   danger: {
-    iconWrapper: "bg-destructive/10",
-    iconColor: "text-destructive",
-    confirmButton: "destructive" as const,
+    iconWrapper: "bg-destructive/10 text-destructive",
+    confirmButton: "error" as const,
   },
   warning: {
-    iconWrapper: "bg-warning/15",
-    iconColor: "text-warning-foreground",
-    confirmButton: "default" as const,
+    iconWrapper: "bg-warning text-slate-950",
+    confirmButton: "warning" as const,
   },
   default: {
-    iconWrapper: "bg-primary/10",
-    iconColor: "text-primary",
+    iconWrapper: "bg-primary text-primary-foreground",
     confirmButton: "default" as const,
   },
 }
 
-const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
+const ConfirmationDialog = ({
   isOpen,
   onClose,
   onConfirm,
@@ -62,83 +59,108 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   icon = "AlertCircle",
   isLoading = false,
   children,
-}) => {
-  const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  returnFocusRef,
+}: ConfirmationDialogProps) => {
   const styles = variantStyles[variant]
+  const fallbackReturnFocusRef = useRef<HTMLElement | null>(null)
+  const handleClose = () => {
+    if (!isLoading) onClose()
+  }
 
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open && !isLoading) onClose()
+        if (!open) handleClose()
       }}
     >
       <DialogContent
         showCloseButton={false}
-        overlayClassName="z-[1300] bg-black/50"
-        className="z-[1300] max-w-md gap-0 overflow-hidden p-0 shadow-xl sm:max-w-md"
-        onOpenAutoFocus={() => {
-          returnFocusRef.current = document.activeElement as HTMLElement | null
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          returnFocusRef.current?.focus()
-        }}
+        overlayClassName="z-[1300] bg-black/50 backdrop-blur-sm"
+        className="z-[1301] w-[calc(100%-2rem)] max-w-md gap-0 overflow-hidden p-0 sm:max-w-md"
         onEscapeKeyDown={(event) => {
           if (isLoading) event.preventDefault()
         }}
         onPointerDownOutside={(event) => {
           if (isLoading) event.preventDefault()
         }}
+        onOpenAutoFocus={() => {
+          const active = document.activeElement
+          fallbackReturnFocusRef.current =
+            active instanceof HTMLElement ? active : null
+        }}
+        onCloseAutoFocus={(event) => {
+          const trigger =
+            returnFocusRef?.current ?? fallbackReturnFocusRef.current
+          if (trigger?.isConnected) {
+            event.preventDefault()
+            trigger.focus()
+          }
+        }}
       >
-        <div className="p-6">
-          <div className="flex items-start gap-4">
+        <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border p-4 sm:p-6">
+          <div className="flex min-w-0 items-center gap-3">
             <div
+              aria-hidden="true"
               className={cn(
-                "flex size-11 flex-shrink-0 items-center justify-center rounded-lg",
+                "flex size-10 shrink-0 items-center justify-center rounded-lg",
                 styles.iconWrapper
               )}
             >
-              <Icon aria-hidden="true" name={icon} size={22} className={styles.iconColor} />
+              <Icon name={icon} size={20} aria-hidden="true" />
             </div>
-
-            <DialogHeader className="min-w-0 flex-1 pt-0.5 text-left">
-              <DialogTitle className="leading-snug font-semibold">
-                {title}
-              </DialogTitle>
-              <DialogDescription className="leading-relaxed">
-                {message}
-              </DialogDescription>
-              {children}
-            </DialogHeader>
+            <DialogTitle className="min-w-0 text-xl text-pretty text-foreground">
+              {title}
+            </DialogTitle>
           </div>
+
+          <DialogClose asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Đóng hộp thoại"
+              disabled={isLoading}
+              className="hover-scale shrink-0"
+            >
+              <Icon name="X" size={20} aria-hidden="true" />
+            </Button>
+          </DialogClose>
         </div>
 
-        <DialogFooter className="m-0 rounded-none px-6 py-4">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={isLoading}
-            className="min-h-11"
-          >
-            {cancelText}
-          </Button>
+        <div className="max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <DialogDescription className="leading-relaxed break-words">
+            {message}
+          </DialogDescription>
+          {children}
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 border-t border-border bg-card p-4 sm:flex-row sm:justify-end sm:p-6">
+          <DialogClose asChild>
+            <Button
+              variant="outline"
+              disabled={isLoading}
+              className="w-full sm:w-auto"
+            >
+              {cancelText}
+            </Button>
+          </DialogClose>
           <Button
             variant={styles.confirmButton}
             onClick={onConfirm}
             disabled={isLoading}
-            className="min-h-11"
+            aria-busy={isLoading}
+            className="w-full sm:w-auto"
           >
             {isLoading ? (
               <span className="inline-flex items-center gap-2">
-                <Spinner className="size-4 motion-reduce:animate-none" />
-                Đang xử lý...
+                <Spinner className="size-4" />
+                Đang xử lý…
               </span>
             ) : (
               confirmText
             )}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

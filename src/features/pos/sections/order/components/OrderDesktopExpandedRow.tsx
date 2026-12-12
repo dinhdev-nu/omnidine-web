@@ -1,4 +1,4 @@
-import Icon from "../../../ui/AppIcon"
+import Icon from "@/components/AppIcon"
 import { formatDateTime } from "./order-format"
 import { OrderDesktopDetailMain } from "./OrderDesktopDetailMain"
 import { OrderDesktopDetailSidebar } from "./OrderDesktopDetailSidebar"

@@ -1,5 +1,5 @@
 import Icon from "@/components/AppIcon"
-import Select from "../../../../ui/Select"
+import { NativeSelect } from "@/components/ui/form-field"
 import type { StaffFormSectionProps } from "../staff-form-modal.types"
 import { STATUS_OPTIONS } from "./staff-form-section.constants"
 import { SectionSaveButton } from "./SectionSaveButton"
@@ -39,7 +39,7 @@ export function StaffStatusSection({
         />
       </div>
 
-      <Select
+      <NativeSelect
         name="status"
         label="Trạng thái"
         placeholder="Chọn trạng thái"

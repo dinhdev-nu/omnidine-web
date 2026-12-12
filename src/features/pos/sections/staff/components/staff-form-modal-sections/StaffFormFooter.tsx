@@ -1,5 +1,5 @@
 import { DialogClose, DialogFooter } from "@/components/ui/dialog"
-import Button from "../../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 
 export interface StaffFormFooterProps {
   isEditMode: boolean

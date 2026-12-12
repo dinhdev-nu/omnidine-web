@@ -13,10 +13,9 @@ import { SettingsSection } from "@/features/dashboard/sections/SettingsSection"
 import { TeamSection } from "@/features/dashboard/sections/TeamSection"
 import { DashboardLayout } from "../../layouts/dashboard/DashboardLayout"
 import { useFetch } from "@/hooks/useFetch"
+import { WORKSPACE_PATH } from "@/routes/paths"
 import { getRestaurantDetail } from "@/services/restaurants"
 import { toAppError } from "@/services/core/error"
-import { useAuthStore } from "@/stores/auth-store"
-import { useUserStore } from "@/stores/user-store"
 import { Button } from "@/components/ui/button"
 
 type DashboardRestaurantState = {
@@ -60,8 +59,6 @@ export default function Dashboard() {
   )
   const stateRestaurant =
     (location.state as DashboardRestaurantState | undefined)?.restaurant ?? null
-  const accessToken = useAuthStore((state) => state.accessToken)
-  const fetchProfile = useUserStore((state) => state.fetchProfile)
   const [activeSection, setActiveSection] = useState<SectionId>("settings")
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -85,11 +82,6 @@ export default function Dashboard() {
     return () => desktopMedia.removeEventListener("change", closeMobileSidebar)
   }, [])
 
-  useEffect(() => {
-    if (!accessToken) return
-
-    void fetchProfile()
-  }, [accessToken, fetchProfile])
 
   const {
     data: restaurantDetail,
@@ -110,7 +102,7 @@ export default function Dashboard() {
       appError.status === 403 || appError.errorCode === "ForbiddenException"
 
     if (isForbidden) {
-      navigate("/settings/manage/restaurants", { replace: true })
+      navigate(WORKSPACE_PATH, { replace: true })
     }
   }, [navigate, restaurantError])
 

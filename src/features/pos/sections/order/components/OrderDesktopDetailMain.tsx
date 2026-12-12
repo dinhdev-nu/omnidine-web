@@ -1,14 +1,5 @@
-import { useRef } from "react"
-
-import Button from "../../../ui/Button"
-import Icon from "../../../ui/AppIcon"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../../../ui/DropdownMenu"
+import Icon from "@/components/AppIcon"
+import { OrderItemActions } from "./OrderItemActions"
 import { TableOrderItemStatusBadge } from "./order-display"
 import { formatCurrency, formatDateTime } from "./order-format"
 import {
@@ -29,8 +20,6 @@ function OrderTableDetailItemRow({
   onCancelOrderItemClick,
 }: OrderTableDetailItemRowProps) {
   const isCancelled = item.status === "cancelled"
-  const itemId = item.id || ""
-  const actionsTriggerRef = useRef<HTMLButtonElement>(null)
 
   return (
     <div
@@ -67,55 +56,12 @@ function OrderTableDetailItemRow({
             {formatCurrency(item.total_price)}
           </span>
           {isActionable && !isCancelled && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  ref={actionsTriggerRef}
-                  variant="ghost"
-                  size="icon"
-                  className="ml-1 text-muted-foreground hover:text-foreground"
-                  aria-label={`Mở thao tác cho ${item.item_name}`}
-                >
-                  <Icon name="MoreVertical" size={14} aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36">
-                <DropdownMenuItem
-                  onClick={() =>
-                    onUpdateOrderItemStatus?.(order, itemId, "preparing")
-                  }
-                >
-                  Báo đang làm
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    onUpdateOrderItemStatus?.(order, itemId, "ready")
-                  }
-                >
-                  Báo làm xong
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    onUpdateOrderItemStatus?.(order, itemId, "served")
-                  }
-                >
-                  Đã lên món
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() =>
-                    onCancelOrderItemClick?.(
-                      order,
-                      itemId,
-                      actionsTriggerRef.current
-                    )
-                  }
-                >
-                  Hủy món
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <OrderItemActions
+              order={order}
+              item={item}
+              onUpdateOrderItemStatus={onUpdateOrderItemStatus}
+              onCancelOrderItemClick={onCancelOrderItemClick}
+            />
           )}
         </div>
       </div>

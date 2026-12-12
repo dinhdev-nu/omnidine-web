@@ -17,8 +17,8 @@ import type {
   StaffStatus,
   StaffSummary,
 } from "@/types/domain/staff"
-import Button from "../../../ui/Button"
-import { Spinner } from "../../../ui/Spinner"
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 
 interface StaffDetailsModalProps {
   isOpen: boolean

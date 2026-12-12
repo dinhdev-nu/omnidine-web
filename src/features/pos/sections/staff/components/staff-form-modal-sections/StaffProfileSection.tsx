@@ -1,6 +1,5 @@
 import Icon from "@/components/AppIcon"
-import Input from "../../../../ui/Input"
-import Select from "../../../../ui/Select"
+import { TextField, NativeSelect } from "@/components/ui/form-field"
 import type { StaffFormSectionProps } from "../staff-form-modal.types"
 import { ROLE_OPTIONS } from "./staff-form-section.constants"
 import { SectionSaveButton } from "./SectionSaveButton"
@@ -41,7 +40,7 @@ export function StaffProfileSection({
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Input
+        <TextField
           name="employee_code"
           label="Mã nhân viên"
           type="text"
@@ -53,7 +52,7 @@ export function StaffProfileSection({
           required
           disabled={isEditMode || isLoading}
         />
-        <Input
+        <TextField
           name="full_name"
           label="Họ và tên"
           type="text"
@@ -65,7 +64,7 @@ export function StaffProfileSection({
           required
           disabled={isLoading}
         />
-        <Select
+        <NativeSelect
           name="position"
           label="Vai trò"
           placeholder="Chọn vai trò"
@@ -76,7 +75,7 @@ export function StaffProfileSection({
           required
           disabled={isLoading}
         />
-        <Input
+        <TextField
           name="hire_date"
           label="Ngày bắt đầu"
           type="date"
@@ -87,7 +86,7 @@ export function StaffProfileSection({
           required={!isEditMode}
           disabled={isLoading}
         />
-        <Input
+        <TextField
           name="phone"
           label="Số điện thoại"
           type="tel"
@@ -99,7 +98,7 @@ export function StaffProfileSection({
           error={errors.phone}
           disabled={isLoading}
         />
-        <Input
+        <TextField
           name="email"
           label="Email"
           type="email"

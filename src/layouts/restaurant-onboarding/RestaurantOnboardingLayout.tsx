@@ -8,7 +8,7 @@ import { PrivacyDialog } from '@/features/restaurant-onboarding/PrivacyDialog';
 import { REQUIRED_FIELDS, isFieldFilled } from '@/features/restaurant-onboarding/constants';
 import { SettingsHeader } from '@/layouts/settings/SettingsHeader';
 
-const CANCEL_FALLBACK_PATH = '/settings/manage/restaurants';
+import { WORKSPACE_PATH } from '@/routes/paths';
 
 type RestaurantOnboardingLocationState = {
     from?: string;
@@ -58,7 +58,6 @@ export function RestaurantOnboardingLayout() {
     const { handleSubmit } = useCreateRestaurant();
     const navigate = useNavigate();
     const location = useLocation();
-    const [isDark, setIsDark] = useState(false);
     const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 
     useEffect(() => {
@@ -74,15 +73,6 @@ export function RestaurantOnboardingLayout() {
         };
     }, []);
 
-    useEffect(() => {
-        const html = document.documentElement;
-
-        if (isDark) html.classList.add('dark');
-        else html.classList.remove('dark');
-
-        return () => html.classList.remove('dark');
-    }, [isDark]);
-
     const handleCancel = () => {
         const from = (location.state as RestaurantOnboardingLocationState | null)?.from;
 
@@ -97,7 +87,7 @@ export function RestaurantOnboardingLayout() {
             return;
         }
 
-        navigate(CANCEL_FALLBACK_PATH, { replace: true });
+        navigate(WORKSPACE_PATH, { replace: true });
     };
 
     return (
@@ -108,7 +98,7 @@ export function RestaurantOnboardingLayout() {
             >
                 Bỏ qua đến biểu mẫu đăng ký
             </a>
-            <SettingsHeader isDark={isDark} onToggle={() => setIsDark((value) => !value)} />
+            <SettingsHeader />
 
             <main className="min-h-0 flex-1 w-full overflow-y-auto scrollbar-hide custom-scrollbar">
                 <div className="flex min-h-full">

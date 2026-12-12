@@ -1,11 +1,6 @@
 import * as React from "react"
 
-import {
-  ThemeProviderContext,
-  type Theme,
-} from "@/components/theme-context"
-
-type ResolvedTheme = "dark" | "light"
+import { ThemeProviderContext, type Theme } from "@/components/theme-context"
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -14,35 +9,15 @@ type ThemeProviderProps = {
   disableTransitionOnChange?: boolean
 }
 
-const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
-const THEME_VALUES: Theme[] = ["dark", "light", "system"]
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)")
+
+function subscribeToScheme(notify: () => void) {
+  darkScheme.addEventListener("change", notify)
+  return () => darkScheme.removeEventListener("change", notify)
+}
 
 function isTheme(value: string | null): value is Theme {
-  if (value === null) {
-    return false
-  }
-
-  return THEME_VALUES.includes(value as Theme)
-}
-
-function getSystemTheme(): ResolvedTheme {
-  if (window.matchMedia(COLOR_SCHEME_QUERY).matches) {
-    return "dark"
-  }
-
-  return "light"
-}
-
-function getNextTheme(theme: Theme): ResolvedTheme {
-  if (theme === "dark") {
-    return "light"
-  }
-
-  if (theme === "light") {
-    return "dark"
-  }
-
-  return getSystemTheme() === "dark" ? "light" : "dark"
+  return value === "dark" || value === "light" || value === "system"
 }
 
 function disableTransitionsTemporarily() {
@@ -88,65 +63,46 @@ export function ThemeProvider({
   defaultTheme = "system",
   storageKey = "theme",
   disableTransitionOnChange = true,
-  ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
+    try {
+      const stored = localStorage.getItem(storageKey)
+      return isTheme(stored) ? stored : defaultTheme
+    } catch {
+      return defaultTheme
     }
-
-    return defaultTheme
   })
+  const systemDark = React.useSyncExternalStore(
+    subscribeToScheme,
+    () => darkScheme.matches
+  )
+  const resolvedTheme =
+    theme === "system" ? (systemDark ? "dark" : "light") : theme
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
-      localStorage.setItem(storageKey, nextTheme)
       setThemeState(nextTheme)
+      try {
+        localStorage.setItem(storageKey, nextTheme)
+      } catch {
+        // The theme still works in this tab if storage is unavailable.
+      }
     },
     [storageKey]
   )
   const toggleThemeFromKeyboard = React.useEffectEvent(() => {
-    setTheme(getNextTheme(theme))
+    setTheme(resolvedTheme === "dark" ? "light" : "dark")
   })
 
-  const applyTheme = React.useCallback(
-    (nextTheme: Theme) => {
-      const root = document.documentElement
-      const resolvedTheme =
-        nextTheme === "system" ? getSystemTheme() : nextTheme
-      const restoreTransitions = disableTransitionOnChange
-        ? disableTransitionsTemporarily()
-        : null
-
-      root.classList.remove("light", "dark")
-      root.classList.add(resolvedTheme)
-
-      if (restoreTransitions) {
-        restoreTransitions()
-      }
-    },
-    [disableTransitionOnChange]
-  )
-
-  React.useEffect(() => {
-    applyTheme(theme)
-
-    if (theme !== "system") {
-      return undefined
-    }
-
-    const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
-    const handleChange = () => {
-      applyTheme("system")
-    }
-
-    mediaQuery.addEventListener("change", handleChange)
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange)
-    }
-  }, [theme, applyTheme])
+  React.useLayoutEffect(() => {
+    const root = document.documentElement
+    const restoreTransitions = disableTransitionOnChange
+      ? disableTransitionsTemporarily()
+      : null
+    root.classList.remove("light", "dark")
+    root.classList.add(resolvedTheme)
+    restoreTransitions?.()
+  }, [resolvedTheme, disableTransitionOnChange])
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -204,13 +160,14 @@ export function ThemeProvider({
   const value = React.useMemo(
     () => ({
       theme,
+      resolvedTheme,
       setTheme,
     }),
-    [theme, setTheme]
+    [theme, resolvedTheme, setTheme]
   )
 
   return (
-    <ThemeProviderContext.Provider {...props} value={value}>
+    <ThemeProviderContext.Provider value={value}>
       {children}
     </ThemeProviderContext.Provider>
   )

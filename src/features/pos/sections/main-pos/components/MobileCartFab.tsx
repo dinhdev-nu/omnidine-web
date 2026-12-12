@@ -2,7 +2,7 @@ import type { RefObject } from "react"
 
 import Icon from "@/components/AppIcon"
 
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { PosCartItem } from "../main-pos.state"
 
 export function MobileCartFab({

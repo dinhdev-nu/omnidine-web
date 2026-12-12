@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { MenuItemModalHeaderProps } from "./menu-item-modal.types"
 
 export function MenuItemModalHeader({

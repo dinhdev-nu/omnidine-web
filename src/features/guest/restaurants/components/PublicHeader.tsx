@@ -28,10 +28,6 @@ function getDisplayName(user: FeedUser | null): string {
   return user?.full_name ?? user?.user_name ?? "User"
 }
 
-function getAvatarUrl(user: FeedUser | null): string {
-  return resolveUserAvatar(user)
-}
-
 function getInitials(user: FeedUser | null): string {
   const displayName = getDisplayName(user).trim()
   if (!displayName) return "U"
@@ -111,7 +107,7 @@ export default function FeedHeader({
                   >
                     <Avatar>
                       <AvatarImage
-                        src={getAvatarUrl(user)}
+                        src={resolveUserAvatar(user)}
                         alt={getDisplayName(user)}
                       />
                       <AvatarFallback>{getInitials(user)}</AvatarFallback>

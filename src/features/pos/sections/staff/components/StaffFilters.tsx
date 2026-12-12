@@ -1,7 +1,7 @@
 import type { StaffPosition, StaffStatus } from "@/types/domain/staff"
 
-import Button from "../../../ui/Button"
-import Select from "../../../ui/Select"
+import Button from "@/components/ui/ordering-button"
+import { NativeSelect } from "@/components/ui/form-field"
 
 interface StaffFiltersProps {
   filterRole: StaffPosition | ""
@@ -43,7 +43,7 @@ const StaffFilters = ({
   >
     <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Select
+        <NativeSelect
           name="staff_role_filter"
           label="Vai trò"
           options={roleOptions}
@@ -54,7 +54,7 @@ const StaffFilters = ({
           wrapperClassName="min-w-0 sm:w-48"
         />
 
-        <Select
+        <NativeSelect
           name="staff_status_filter"
           label="Trạng thái"
           options={statusOptions}

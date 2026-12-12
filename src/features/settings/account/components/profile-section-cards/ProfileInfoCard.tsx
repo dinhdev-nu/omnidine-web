@@ -42,7 +42,8 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { getInitials, ROLE_LABEL } from "../../constants"
+import { getInitials } from "@/lib/avatar"
+import { ROLE_LABEL } from "../../constants"
 import type { ProfileSectionViewProps } from "./profile-section-card.types"
 
 export function ProfileInfoCard({ controller }: ProfileSectionViewProps) {

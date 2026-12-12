@@ -1,14 +1,6 @@
-import { useRef } from "react"
-
 import Icon from "@/components/AppIcon"
-import Button from "../../../ui/Button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../../../ui/DropdownMenu"
+import Button from "@/components/ui/ordering-button"
+import { OrderItemActions } from "./OrderItemActions"
 import { TableOrderItemStatusBadge } from "./order-display"
 import { formatCurrency, formatDateTime } from "./order-format"
 import {
@@ -101,8 +93,6 @@ export function MobileOrderItems({
   onUpdateOrderItemStatus,
   onCancelOrderItemClick,
 }: MobileDetailSectionProps) {
-  const actionsTriggerRefs = useRef(new Map<string, HTMLButtonElement>())
-
   return (
     <div className="space-y-2 border-t border-border pt-3 text-xs">
       <div className="mb-2 font-medium text-foreground">
@@ -111,7 +101,6 @@ export function MobileOrderItems({
       <div className="space-y-1.5">
         {items.map((item, index) => {
           const isCancelled = item.status === "cancelled"
-          const triggerKey = item.id ?? String(index)
           return (
             <div
               key={item.id ?? index}
@@ -133,73 +122,12 @@ export function MobileOrderItems({
                     {formatCurrency(item.total_price)}
                   </span>
                   {isActionable && !isCancelled && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          ref={(element) => {
-                            if (element) {
-                              actionsTriggerRefs.current.set(triggerKey, element)
-                            } else {
-                              actionsTriggerRefs.current.delete(triggerKey)
-                            }
-                          }}
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Mở thao tác cho ${item.item_name}`}
-                          className="ml-1 text-muted-foreground hover:text-foreground"
-                        >
-                          <Icon name="MoreVertical" size={14} aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-36">
-                        <DropdownMenuItem
-                          onClick={() =>
-                            onUpdateOrderItemStatus?.(
-                              order,
-                              item.id || "",
-                              "preparing"
-                            )
-                          }
-                        >
-                          Báo đang làm
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() =>
-                            onUpdateOrderItemStatus?.(
-                              order,
-                              item.id || "",
-                              "ready"
-                            )
-                          }
-                        >
-                          Báo làm xong
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() =>
-                            onUpdateOrderItemStatus?.(
-                              order,
-                              item.id || "",
-                              "served"
-                            )
-                          }
-                        >
-                          Đã lên món
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() =>
-                            onCancelOrderItemClick?.(
-                              order,
-                              item.id || "",
-                              actionsTriggerRefs.current.get(triggerKey)
-                            )
-                          }
-                        >
-                          Hủy món
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <OrderItemActions
+                      order={order}
+                      item={item}
+                      onUpdateOrderItemStatus={onUpdateOrderItemStatus}
+                      onCancelOrderItemClick={onCancelOrderItemClick}
+                    />
                   )}
                 </div>
               </div>

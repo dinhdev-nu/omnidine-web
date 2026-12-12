@@ -1,4 +1,4 @@
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { MenuSectionViewProps } from "./menu-section-content.types"
 
 export function MenuPagination({ controller }: MenuSectionViewProps) {

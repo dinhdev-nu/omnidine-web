@@ -1,6 +1,6 @@
 import Icon from "@/components/AppIcon"
 
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 
 interface Category {
   id: string

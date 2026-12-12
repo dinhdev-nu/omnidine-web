@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/dialog"
 import type { MenuCategoryWithCount } from "@/types/domain/menu"
 
-import Button from "../../../ui/Button"
-import { Spinner } from "../../../ui/Spinner"
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 
 type CategoryAction = "toggle-active" | "reorder-up" | "reorder-down" | "delete"
 

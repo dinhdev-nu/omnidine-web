@@ -11,7 +11,7 @@ import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
 
 import PosHeader, { type HeaderProps } from "./PosHeader"
 import PosSidebar, { type SidebarProps } from "./PosSidebar"
-import "./pos.css"
+import "@/styles/ordering.css"
 
 type LayoutHeaderProps = Pick<
   HeaderProps,

@@ -1,6 +1,6 @@
 import React from "react"
 import { cn } from "@/lib/utils"
-import Button, { type ButtonProps } from "../../../ui/Button"
+import Button, { type ButtonProps } from "@/components/ui/ordering-button"
 import type { TableListItem, TableStatus } from "@/types/domain/table"
 
 interface QuickAction {

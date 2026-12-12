@@ -3,7 +3,7 @@ import type React from "react"
 function CheckIcon() {
   return (
     <svg
-      className="text-[--text-tertiary] dark:text-[--dark-text-tertiary]"
+      className="text-muted-foreground"
       fill="none"
       height={15}
       viewBox="0 0 15 15"
@@ -22,8 +22,8 @@ function CheckIcon() {
 
 export function CheckListItem({ children }: { children: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-4 font-normal text-[--text-secondary] dark:text-[--dark-text-secondary]">
-      <span className="flex size-6 items-center justify-center rounded-full bg-[--surface-tertiary] dark:bg-[--dark-surface-tertiary]">
+    <li className="flex items-center gap-4 font-normal text-secondary-foreground">
+      <span className="flex size-6 items-center justify-center rounded-full bg-muted">
         <CheckIcon />
       </span>
       {children}

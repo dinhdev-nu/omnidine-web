@@ -1,7 +1,6 @@
 import React from 'react';
 import Icon from '@/components/AppIcon';
-
-const currencyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+import { formatMoney } from '@/lib/format';
 
 interface OrderItem {
   itemId: string;
@@ -32,9 +31,6 @@ interface OrderSummaryProps {
   source?: 'pos' | 'online' | 'qr' | 'app' | 'phone';
   notes?: string | null;
 }
-
-const formatCurrency = (amount: number): string =>
-  currencyFormatter.format(amount);
 
 const OrderSummary: React.FC<OrderSummaryProps> = ({
   orderItems,
@@ -87,8 +83,8 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
             )}
           </div>
           <div className="shrink-0 text-right">
-            <p className="font-medium text-foreground tabular-nums">{formatCurrency(item.total)}</p>
-            <p className="text-xs text-muted-foreground">{formatCurrency(item.price)}/món</p>
+            <p className="font-medium text-foreground tabular-nums">{formatMoney(item.total)}</p>
+            <p className="text-xs text-muted-foreground">{formatMoney(item.price)}/món</p>
           </div>
         </div>
       ))}
@@ -98,14 +94,14 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
     <div className="space-y-3 border-t border-border pt-4">
       <div className="flex min-w-0 justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Tạm tính:</span>
-        <span className="text-foreground">{formatCurrency(subtotal)}</span>
+        <span className="text-foreground">{formatMoney(subtotal)}</span>
       </div>
       <div className="space-y-1">
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <span className="text-muted-foreground">
             Giảm giá {discountType === 'percent' ? `(${(discountValue * 100).toFixed(0)}%)` : ''}:
           </span>
-          <span className={discount > 0 ? 'text-success' : 'text-foreground'}>-{formatCurrency(discount)}</span>
+          <span className={discount > 0 ? 'text-success' : 'text-foreground'}>-{formatMoney(discount)}</span>
         </div>
         {discountRef && (
           <div className="flex min-w-0 justify-between gap-3 text-xs text-muted-foreground">
@@ -115,15 +111,15 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
       </div>
       <div className="flex min-w-0 justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Thuế VAT ({(taxRate * 100).toFixed(0)}%):</span>
-        <span className="text-foreground">{formatCurrency(tax)}</span>
+        <span className="text-foreground">{formatMoney(tax)}</span>
       </div>
       <div className="flex min-w-0 justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Phí dịch vụ ({(serviceChargeRate * 100).toFixed(0)}%):</span>
-        <span className="text-foreground">{formatCurrency(serviceChargeAmount)}</span>
+        <span className="text-foreground">{formatMoney(serviceChargeAmount)}</span>
       </div>
       <div className="flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-lg font-semibold">
         <span className="text-foreground">Tổng cộng:</span>
-        <span className="text-primary">{formatCurrency(total)}</span>
+        <span className="text-primary">{formatMoney(total)}</span>
       </div>
     </div>
 

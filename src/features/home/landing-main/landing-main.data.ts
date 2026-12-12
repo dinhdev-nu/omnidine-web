@@ -1,5 +1,3 @@
-import type React from "react"
-
 export type Testimonial = {
   text: string
   name: string
@@ -8,7 +6,6 @@ export type Testimonial = {
   companyAlt: string
   companySrc: string
   companyWidth: number
-  avatarStyle?: React.CSSProperties
 }
 
 export type CompanyLogo = {

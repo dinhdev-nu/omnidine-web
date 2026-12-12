@@ -3,9 +3,9 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { Link, useParams } from "react-router-dom"
 
 import Icon from "@/components/AppIcon"
-import Button from "@/features/pos/ui/Button"
+import Button from "@/components/ui/ordering-button"
 import { cn } from "@/lib/utils"
-import { POS_BASE_PATH } from "@/routes/pos-route-config"
+import { POS_BASE_PATH } from "@/routes/paths"
 
 type UserRole = "staff" | "admin" | "owner"
 

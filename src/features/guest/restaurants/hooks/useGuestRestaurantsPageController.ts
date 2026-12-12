@@ -7,6 +7,7 @@ import type {
   FeedPost,
 } from "@/features/guest/restaurants"
 import { MOCK_PROVINCES } from "@/features/restaurant-onboarding/constants"
+import { RESTAURANT_ONBOARDING_ROUTE_PATH } from "@/routes/paths"
 import { logout as logoutApi } from "@/services/auth"
 import { toAppError } from "@/services/core/error"
 import { searchPublicRestaurants } from "@/services/restaurants"
@@ -519,7 +520,7 @@ export function useGuestRestaurantsPageController() {
   }, [])
 
   const openCreatePage = useCallback(() => {
-    navigate("/restaurants/new")
+    navigate(RESTAURANT_ONBOARDING_ROUTE_PATH)
   }, [navigate])
 
   const openRestaurantsPage = useCallback(() => {

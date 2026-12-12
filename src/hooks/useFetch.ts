@@ -1,8 +1,4 @@
-import { useEffect, useState } from "react"
-
-interface UseFetchOptions {
-  enabled?: boolean
-}
+import { useEffect, useMemo, useState } from "react"
 
 interface UseFetchResult<TData> {
   data: TData | null
@@ -13,47 +9,40 @@ interface UseFetchResult<TData> {
 export function useFetch<TArgs extends unknown[], TData>(
   fetcher: (...args: TArgs) => Promise<TData>,
   args: TArgs,
-  options: UseFetchOptions = {}
+  { enabled = true }: { enabled?: boolean } = {}
 ): UseFetchResult<TData> {
-  const { enabled = true } = options
-
-  const [data, setData] = useState<TData | null>(null)
-  const [isLoading, setIsLoading] = useState<boolean>(enabled)
-  const [error, setError] = useState<unknown | null>(null)
+  // Callers memoize args. An old result must disappear during render, before
+  // the effect for the new restaurant, QR code or filter starts.
+  const request = useMemo(
+    () => (enabled ? { fetcher, args } : null),
+    [enabled, fetcher, args]
+  )
+  const [result, setResult] = useState<{
+    request: NonNullable<typeof request>
+    data: TData | null
+    error: unknown
+  }>()
 
   useEffect(() => {
-    if (!enabled) {
-      setIsLoading(false)
-      return
-    }
-
-    let isActive = true
-
-    async function runFetch() {
+    if (!request) return
+    let active = true
+    async function load(current: NonNullable<typeof request>) {
       try {
-        setIsLoading(true)
-        setError(null)
-
-        const response = await fetcher(...args)
-        if (!isActive) return
-
-        setData(response)
+        const data = await current.fetcher(...current.args)
+        if (active) setResult({ request: current, data, error: null })
       } catch (error) {
-        if (!isActive) return
-        setError(error)
-      } finally {
-        if (isActive) {
-          setIsLoading(false)
-        }
+        if (active) setResult({ request: current, data: null, error })
       }
     }
-
-    runFetch()
-
+    void load(request)
     return () => {
-      isActive = false
+      active = false
     }
-  }, [enabled, fetcher, args])
+  }, [request])
 
-  return { data, isLoading, error }
+  if (!request || request !== result?.request) {
+    return { data: null, isLoading: enabled, error: null }
+  }
+
+  return { data: result.data, isLoading: false, error: result.error }
 }

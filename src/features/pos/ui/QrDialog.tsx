@@ -11,7 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import Button from './Button';
+import Button from '@/components/ui/ordering-button';
 
 interface QrDialogProps {
     open: boolean;

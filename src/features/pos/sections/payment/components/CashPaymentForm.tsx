@@ -1,14 +1,10 @@
 import React, { useState } from "react"
 
 import Icon from "@/components/AppIcon"
+import { formatMoney } from "@/lib/format"
 
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
 
 interface CashPaymentFormProps {
   totalAmount?: number
@@ -22,8 +18,6 @@ interface CashPaymentFormProps {
 }
 
 const EMPTY_QUICK_AMOUNTS: number[] = []
-
-const formatCurrency = (amount: number): string => currencyFormatter.format(amount)
 
 const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
   totalAmount = 0,
@@ -39,12 +33,12 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const digits = event.target.value.replace(/\D/g, "")
-    setDisplayValue(digits ? formatCurrency(Number(digits)) : "")
+    setDisplayValue(digits ? formatMoney(Number(digits)) : "")
     onAmountChange(digits)
   }
 
   const handleQuickAmount = (amount: number) => {
-    setDisplayValue(formatCurrency(amount))
+    setDisplayValue(formatMoney(amount))
     onAmountChange(amount.toString())
   }
 
@@ -57,12 +51,12 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
           Thanh toán tiền mặt
         </h2>
         <p className="text-2xl font-bold text-primary tabular-nums">
-          {formatCurrency(totalAmount)}
+          {formatMoney(totalAmount)}
         </p>
       </div>
 
       <div className="space-y-4">
-        <Input
+        <TextField
           label="Số tiền khách đưa"
           name="cash-tendered"
           type="text"
@@ -84,7 +78,7 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
               onClick={() => handleQuickAmount(amount)}
               className="w-full hover-scale tabular-nums"
             >
-              {formatCurrency(amount)}
+              {formatMoney(amount)}
             </Button>
           ))}
         </div>
@@ -103,7 +97,7 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
               <span className="font-medium text-success">Tiền thối:</span>
             </div>
             <span className="shrink-0 text-xl font-bold text-success tabular-nums">
-              {formatCurrency(change)}
+              {formatMoney(change)}
             </span>
           </div>
         </div>
@@ -113,7 +107,7 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">Tổng tiền:</dt>
           <dd className="shrink-0 font-medium text-foreground tabular-nums">
-            {formatCurrency(totalAmount)}
+            {formatMoney(totalAmount)}
           </dd>
         </div>
         <div className="flex min-w-0 justify-between gap-3 text-sm">
@@ -125,7 +119,7 @@ const CashPaymentForm: React.FC<CashPaymentFormProps> = ({
         <div className="flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-sm">
           <dt className="text-muted-foreground">Tiền thối:</dt>
           <dd className="shrink-0 font-medium text-success tabular-nums">
-            {formatCurrency(change)}
+            {formatMoney(change)}
           </dd>
         </div>
       </dl>

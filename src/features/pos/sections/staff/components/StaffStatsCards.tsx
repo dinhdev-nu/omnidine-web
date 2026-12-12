@@ -1,4 +1,4 @@
-import Icon from "../../../ui/AppIcon"
+import Icon from "@/components/AppIcon"
 
 interface StaffStats {
   total: number

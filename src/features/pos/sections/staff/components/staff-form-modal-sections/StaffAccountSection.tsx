@@ -1,5 +1,5 @@
 import Icon from "@/components/AppIcon"
-import Input from "../../../../ui/Input"
+import { TextField } from "@/components/ui/form-field"
 import type { StaffFormSectionProps } from "../staff-form-modal.types"
 import { SectionSaveButton } from "./SectionSaveButton"
 
@@ -38,7 +38,7 @@ export function StaffAccountSection({
         />
       </div>
 
-      <Input
+      <TextField
         name="linked_user_id"
         label="User ID liên kết"
         type="text"

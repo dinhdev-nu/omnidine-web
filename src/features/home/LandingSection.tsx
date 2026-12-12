@@ -1,3 +1,5 @@
+import { AUTH_ROUTE_PATHS } from "@/routes/paths"
+import { landingLink } from "./landing-link"
 import type { ReactNode } from "react"
 
 type SectionHeadingProps = {
@@ -44,7 +46,7 @@ const PRICING_PLANS: PricingPlan[] = [
       "Báo cáo thống kê cơ bản.",
       "Hỗ trợ kỹ thuật giờ hành chính.",
     ],
-    ctaHref: "/auth/register",
+    ctaHref: AUTH_ROUTE_PATHS.register,
   },
   {
     variant: "popular",
@@ -59,7 +61,7 @@ const PRICING_PLANS: PricingPlan[] = [
       "Báo cáo phân tích chuyên sâu.",
       "Hỗ trợ kỹ thuật ưu tiên 24/7.",
     ],
-    ctaHref: "/auth/register",
+    ctaHref: AUTH_ROUTE_PATHS.register,
   },
   {
     variant: "standard",
@@ -73,7 +75,7 @@ const PRICING_PLANS: PricingPlan[] = [
       "Phân tích dữ liệu bằng AI.",
       "Cam kết hỗ trợ giải quyết sự cố 24/7.",
     ],
-    ctaHref: "/auth/register",
+    ctaHref: AUTH_ROUTE_PATHS.register,
   },
 ]
 
@@ -113,13 +115,13 @@ function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <div className="flex flex-col items-center gap-3 self-center">
-      <h3 className="flex min-h-7 items-center justify-center gap-2 rounded-full bg-[--surface-secondary] px-3.5 pb-px text-sm font-medium text-[--text-tertiary] md:text-base dark:bg-[--dark-surface-secondary] dark:text-[--dark-text-tertiary]">
+      <h3 className="flex min-h-7 items-center justify-center gap-2 rounded-full bg-secondary px-3.5 pb-px text-sm font-medium text-muted-foreground md:text-base">
         {badge}
       </h3>
       <div className="flex max-w-[800px] flex-col items-center justify-center gap-1 self-center [&>*]:text-center [&>*]:text-3xl [&>*]:font-medium [&>*]:text-pretty md:[&>*]:text-4xl">
         <h4 title={titleHint}>{title}</h4>
       </div>
-      <p className="max-w-screen-md text-center text-lg font-light text-pretty text-[--text-tertiary] md:text-xl dark:text-[--dark-text-tertiary]">
+      <p className="max-w-3xl text-center text-lg font-light text-pretty text-muted-foreground md:text-xl">
         {description}
       </p>
     </div>
@@ -152,7 +154,7 @@ function PlanFeatureList({ features }: { features: string[] }) {
       {features.map((feature) => (
         <li
           key={feature}
-          className="flex items-start gap-3 text-sm text-[--text-secondary] lg:text-base dark:text-[--dark-text-secondary]"
+          className="flex items-start gap-3 text-sm text-secondary-foreground lg:text-base"
         >
           <FeatureCheckIcon />
           <span>{feature}</span>
@@ -164,7 +166,7 @@ function PlanFeatureList({ features }: { features: string[] }) {
 
 function PricingCard({ children }: { children: ReactNode }) {
   return (
-    <article className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-[--border] dark:border-[--dark-border]">
+    <article className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-border">
       {children}
     </article>
   )
@@ -191,7 +193,7 @@ function PricingCardHeader({
         <h5 className="text-center text-lg font-medium lg:text-xl">
           {planName}
         </h5>
-        <p className="text-center text-sm text-[--text-tertiary] lg:text-base dark:text-[--dark-text-tertiary]">
+        <p className="text-center text-sm text-muted-foreground lg:text-base">
           {billing}
         </p>
       </div>
@@ -218,7 +220,11 @@ function PricingCardFooter({ children }: { children: ReactNode }) {
 function DefaultPlanCta({ href }: { href: string }) {
   return (
     <a
-      className="z-10 inline-flex h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full border border-[--border] bg-[--surface-secondary] px-5 text-sm font-normal text-[--text-primary] ring-[--control] outline-hidden outline-0 hover:bg-[--surface-tertiary] focus-visible:ring-2 md:text-base dark:border-[--dark-border] dark:bg-[--dark-surface-secondary] dark:text-[--dark-text-primary] dark:hover:bg-[--dark-surface-tertiary]"
+      className={landingLink({
+        variant: "secondary",
+        size: "large",
+        className: "z-10 w-full",
+      })}
       href={href}
     >
       Bắt đầu ngay
@@ -229,7 +235,7 @@ function DefaultPlanCta({ href }: { href: string }) {
 function AccentPlanCta({ href }: { href: string }) {
   return (
     <a
-      className="z-10 inline-flex h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full border-[--accent-600] bg-[--accent-500] px-5 text-sm font-normal text-[--text-on-accent-primary] ring-[--control] outline-hidden outline-0 hover:bg-[--accent-600] focus-visible:ring-2 md:text-base"
+      className={landingLink({ size: "large", className: "z-10 w-full" })}
       href={href}
     >
       Đăng ký dùng thử
@@ -240,7 +246,7 @@ function AccentPlanCta({ href }: { href: string }) {
 function PopularPlanGlow() {
   return (
     <svg
-      className="pointer-events-none absolute top-0 left-0 h-full w-full origin-bottom scale-[2.0] text-[--accent-500]"
+      className="pointer-events-none absolute top-0 left-0 h-full w-full origin-bottom scale-[2.0] text-violet-700 dark:text-violet-400"
       fill="none"
       viewBox="0 0 312 175"
       xmlns="http://www.w3.org/2000/svg"
@@ -304,7 +310,7 @@ function PopularPricingCard({ plan }: { plan: PopularPricingPlan }) {
         planName={plan.name}
         billing={plan.billing}
       >
-        <span className="absolute top-4 left-1/2 -translate-x-1/2 bg-[--surface-primary] text-center text-xs font-medium text-[--accent-500] lg:text-sm dark:bg-[--dark-surface-primary]">
+        <span className="absolute top-4 left-1/2 -translate-x-1/2 bg-background text-center text-xs font-medium text-violet-700 lg:text-sm dark:text-violet-400">
           {plan.badge}
         </span>
       </PricingCardHeader>
@@ -325,7 +331,7 @@ function FaqItem({ question, answer }: FaqEntry) {
       <p className="leading-relaxed font-medium tracking-tighter sm:text-lg">
         {question}
       </p>
-      <p className="text-sm leading-relaxed tracking-tight text-[--text-tertiary] sm:text-base dark:text-[--dark-text-tertiary]">
+      <p className="text-sm leading-relaxed tracking-tight text-muted-foreground sm:text-base">
         {answer}
       </p>
     </li>
@@ -336,7 +342,7 @@ export default function LandingSection() {
   return (
     <>
       <section
-        className="relative container mx-auto flex scroll-mt-20 flex-col items-center gap-10 px-6 py-14 md:py-[72px] xl:max-w-screen-xl"
+        className="relative mx-auto flex w-full max-w-[1400px] scroll-mt-20 flex-col items-center gap-10 px-6 py-14 md:py-[72px] xl:max-w-7xl"
         id="pricing"
       >
         <SectionHeading
@@ -358,7 +364,7 @@ export default function LandingSection() {
 
       <section
         id="support"
-        className="relative container mx-auto flex scroll-mt-20 flex-col items-center gap-10 px-6 py-14 md:py-[72px]"
+        className="relative mx-auto flex w-full max-w-[1400px] scroll-mt-20 flex-col items-center gap-10 px-6 py-14 md:py-[72px]"
       >
         <SectionHeading
           badge="Câu hỏi thường gặp"

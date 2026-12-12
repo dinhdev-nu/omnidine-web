@@ -1,4 +1,4 @@
-import Button from "../../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { StaffSubmitSection } from "../staff-form-modal.types"
 
 export interface SectionSaveButtonProps {

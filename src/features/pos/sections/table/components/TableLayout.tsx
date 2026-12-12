@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core"
 import Icon from "@/components/AppIcon"
 import type { PosTablePosition, TableListItem } from "@/types/domain/table"
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import DraggableTable from "./DraggableTable"
 import TableCard from "./TableCard"
 

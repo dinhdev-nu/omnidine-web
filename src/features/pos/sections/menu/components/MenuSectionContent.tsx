@@ -5,7 +5,7 @@ import { MenuLoadingState } from "./MenuLoadingState"
 import { MenuPageHeader } from "./MenuPageHeader"
 import { MenuPagination } from "./MenuPagination"
 import { MenuResultsSummary } from "./MenuResultsSummary"
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { MenuSectionViewProps } from "./menu-section-content.types"
 
 export function MenuSectionContent({ controller }: MenuSectionViewProps) {

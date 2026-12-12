@@ -1,0 +1,76 @@
+/* Keep the landing palette local to the home route. */
+.landing {
+  --header-height: 64px;
+  --background: #fafafa;
+  --foreground: #09090b;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #52525b;
+  --muted: #e4e4e7;
+  --muted-foreground: #64646e;
+  --border: #d4d4d8;
+  --primary: #7c3aed;
+  --primary-foreground: #fafafa;
+  --primary-hover: #6d28d9;
+  --ring: #7c3aed;
+  --radius: 0.5rem;
+  --tracking-tight: -0.03em;
+  background-color: var(--background);
+  color: var(--foreground);
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark .landing {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --secondary: #18181b;
+  --secondary-foreground: #d4d4d8;
+  --muted: #27272a;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --ring: #a78bfa;
+}
+
+@layer components {
+  .landing :where(.text-xs, .text-sm, .text-base) {
+    letter-spacing: -0.03em;
+  }
+
+  .landing :where(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+    letter-spacing: -0.04em;
+  }
+
+  .landing button:enabled {
+    cursor: pointer;
+  }
+
+  .landing :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing .callout-line {
+    transform: translateX(-100%);
+    animation: landing-line 3s linear infinite;
+  }
+
+  .landing .callout-line:first-child {
+    animation-delay: 0.5s;
+  }
+
+  .landing .callout-line:nth-child(2) {
+    animation-delay: 1.2s;
+  }
+
+  .landing .callout-line:nth-child(3) {
+    animation-delay: 2.1s;
+  }
+
+  @keyframes landing-line {
+    to {
+      transform: translateX(100%);
+    }
+  }
+}

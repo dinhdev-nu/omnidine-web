@@ -6,7 +6,6 @@ import {
     toStaffEndpointError,
     updateRestaurantStaffStatus,
 } from '@/services/staff';
-import { usePOSStore } from '@/stores/pos-store';
 import type { StaffPosition, StaffStatus, StaffDetail, StaffSummary } from '@/types/domain/staff';
 
 function mapDetailToSummary(detail: StaffDetail): StaffSummary {
@@ -26,7 +25,6 @@ function mapDetailToSummary(detail: StaffDetail): StaffSummary {
 }
 
 export function useStaffManagement(restaurantId: string) {
-    const setStaffs = usePOSStore((state) => state.setStaffs);
     const [isLoadingData, setIsLoadingData] = React.useState(true);
     const [filterRole, setFilterRole] = React.useState<StaffPosition | ''>('');
     const [filterStatus, setFilterStatus] = React.useState<StaffStatus | ''>('');
@@ -58,7 +56,6 @@ export function useStaffManagement(restaurantId: string) {
             });
 
             setStaffData(result.data);
-            setStaffs(result.data);
             setTotal(result.pagination.total);
             setListError(null);
         } catch (error) {
@@ -67,14 +64,13 @@ export function useStaffManagement(restaurantId: string) {
                 toast.error(normalized.message);
             } else {
                 setStaffData([]);
-                setStaffs([]);
                 setTotal(0);
                 setListError(normalized.message);
             }
         } finally {
             if (!silent) setIsLoadingData(false);
         }
-    }, [restaurantId, page, limit, filterRole, filterStatus, setStaffs]);
+    }, [restaurantId, page, limit, filterRole, filterStatus]);
 
     React.useEffect(() => {
         void fetchStaffData();

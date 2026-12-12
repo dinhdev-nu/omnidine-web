@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { useAuthStore } from "@/stores/auth-store"
-import { SETTINGS_DEFAULT_PATH } from "@/routes/settings-route-config"
+import { ACCOUNT_SECTION_PATHS, AUTH_ROUTE_PATHS } from "@/routes/paths"
 
 /**
  * Trang callback sau khi Google OAuth hoàn tất.
@@ -37,14 +37,14 @@ export default function OAuthCallbackPage() {
     }
 
     setAccessToken(token)
-    navigate(SETTINGS_DEFAULT_PATH, { replace: true })
+    navigate(ACCOUNT_SECTION_PATHS.profile, { replace: true })
   }, [errorMessage, navigate, setAccessToken, token])
 
   if (errorMessage) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4">
         <p className="text-red-500">{errorMessage}</p>
-        <a href="/auth/login" className="text-sm underline">Quay lại trang đăng nhập</a>
+        <a href={AUTH_ROUTE_PATHS.login} className="text-sm underline">Quay lại trang đăng nhập</a>
       </div>
     )
   }

@@ -1,8 +1,7 @@
 import React from 'react';
 import Icon from '@/components/AppIcon';
-import Button from '../../../ui/Button';
-
-const currencyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+import { formatMoney } from '@/lib/format';
+import Button from '@/components/ui/ordering-button';
 
 interface ReceiptItem {
   itemId?: string;
@@ -55,9 +54,6 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   banking: 'Chuyển khoản',
   qr: 'QR Code', QR_CODE: 'QR Code',
 };
-
-const formatCurrency = (amount: number): string =>
-  currencyFormatter.format(amount ?? 0);
 
 const formatDate = (dateString?: string | Date): string => {
   if (!dateString) return '';
@@ -136,7 +132,7 @@ const PaymentSuccess: React.FC<PaymentSuccessProps> = ({
               {items.map((item, index) => (
                 <div key={item.itemId ?? index} className="flex min-w-0 justify-between gap-3 text-xs">
                   <span className="min-w-0 break-words">{item.quantity}x {item.name}</span>
-                  <span className="shrink-0 tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
+                  <span className="shrink-0 tabular-nums">{formatMoney(item.price * item.quantity)}</span>
                 </div>
               ))}
             </div>
@@ -147,25 +143,25 @@ const PaymentSuccess: React.FC<PaymentSuccessProps> = ({
         <div className="px-4 py-3 border-b border-dashed border-border text-xs">
           <div className="flex min-w-0 justify-between gap-3">
             <span className="text-muted-foreground">Tạm tính</span>
-            <span>{formatCurrency(orderData.subtotal ?? 0)}</span>
+            <span>{formatMoney(orderData.subtotal ?? 0)}</span>
           </div>
           <div className="flex min-w-0 justify-between gap-3">
             <span className="text-muted-foreground">Phí dịch vụ</span>
-            <span>{formatCurrency(serviceCharge)}</span>
+            <span>{formatMoney(serviceCharge)}</span>
           </div>
           <div className="flex min-w-0 justify-between gap-3">
             <span className="text-muted-foreground">Giảm giá</span>
-            <span>-{formatCurrency(discountAmount)}</span>
+            <span>-{formatMoney(discountAmount)}</span>
           </div>
           {taxAmount > 0 && (
             <div className="flex min-w-0 justify-between gap-3">
               <span className="text-muted-foreground">Thuế (10%)</span>
-              <span>{formatCurrency(taxAmount)}</span>
+              <span>{formatMoney(taxAmount)}</span>
             </div>
           )}
           <div className="mt-2 flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-base font-bold">
             <span>TỔNG CỘNG</span>
-            <span>{formatCurrency(totalAmount)}</span>
+            <span>{formatMoney(totalAmount)}</span>
           </div>
         </div>
 
@@ -177,12 +173,12 @@ const PaymentSuccess: React.FC<PaymentSuccessProps> = ({
           </div>
           <div className="flex min-w-0 justify-between gap-3">
             <span className="text-muted-foreground">Tiền nhận</span>
-            <span>{formatCurrency(paidAmount)}</span>
+            <span>{formatMoney(paidAmount)}</span>
           </div>
           {hasChange && (
             <div className="flex min-w-0 justify-between gap-3 font-bold">
               <span>Tiền thối</span>
-              <span className="text-success">{formatCurrency(paymentData.changeAmount!)}</span>
+              <span className="text-success">{formatMoney(paymentData.changeAmount ?? 0)}</span>
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { type ElementType } from "react";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/format";
 import {
     Search,
     Filter,
@@ -74,11 +75,6 @@ const filterLabels: Record<string, string> = {
     cancelled: "Đã hủy",
 };
 
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-});
-
 const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
     return date.toLocaleDateString("vi-VN", {
@@ -86,10 +82,6 @@ const formatDate = (dateString: string): string => {
         month: "2-digit",
         year: "numeric",
     });
-};
-
-const formatCurrency = (amount: number): string => {
-    return currencyFormatter.format(amount);
 };
 
 export function DealsSection() {
@@ -231,7 +223,7 @@ export function DealsSection() {
                                         </td>
                                         <td className="py-4 px-4">
                                             <span className="text-xs font-semibold text-foreground">
-                                                {formatCurrency(order.total)}
+                                                {formatMoney(order.total)}
                                             </span>
                                         </td>
                                         <td className="py-4 px-4">

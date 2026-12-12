@@ -8,12 +8,12 @@ import {
 } from "framer-motion"
 import { X } from "lucide-react"
 import { Navigate, useLocation, useNavigate } from "react-router-dom"
+import { AUTH_ROUTE_PATHS } from "@/routes/paths"
 import { SignUpSteps } from "./SignUpSteps"
 import { SignInForm } from "./SignInForm"
 import { useSignUp } from "../hooks/useSignUp"
 import { useSignIn, type SignInStep } from "../hooks/useSignIn"
 import {
-  AUTH_ROUTE_PATHS,
   SIGNIN_STEP_TO_PATH,
   SIGNUP_STEP_TO_PATH,
   isSignUpMode,

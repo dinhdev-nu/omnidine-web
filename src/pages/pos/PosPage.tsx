@@ -1,11 +1,11 @@
 import React, { Suspense, lazy, useEffect, useReducer, useState } from "react"
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom"
 import PosLayout from "@/layouts/pos/PosLayout"
-import { POS_BASE_PATH } from "@/routes/pos-route-config"
+import { POS_BASE_PATH } from "@/routes/paths"
 import { PosProvider } from "@/features/pos/contexts/PosContext"
 import { usePosContext } from "@/features/pos/contexts/usePosContext"
-import { Spinner } from "@/features/pos/ui/Spinner"
-import RejectToPreviousPage from "@/components/navigation/RejectToPreviousPage"
+import { Spinner } from "@/components/ui/spinner"
+import { RouteLoadError } from "@/components/navigation/RouteLoadError"
 import { fetchPosInit } from "@/services/pos"
 import { toAppError } from "@/services/core/error"
 import type { AppError } from "@/services/core/types"
@@ -152,7 +152,7 @@ const PosPageContent: React.FC<{ slug: string }> = ({ slug }) => {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="text-center">
-          <p className="text-lg font-semibold">Loading POS data...</p>
+          <p className="text-lg font-semibold">Đang tải POS…</p>
         </div>
       </div>
     )
@@ -160,7 +160,7 @@ const PosPageContent: React.FC<{ slug: string }> = ({ slug }) => {
 
   // Error state
   if (error) {
-    return <RejectToPreviousPage />
+    return <RouteLoadError />
   }
 
   if (!ROUTE_TO_SECTION[normalizedSubPath]) {
@@ -252,7 +252,7 @@ const PosPage: React.FC = () => {
   }, [currentSlug])
 
   if (!currentSlug) {
-    return <RejectToPreviousPage />
+    return <RouteLoadError />
   }
 
   return (

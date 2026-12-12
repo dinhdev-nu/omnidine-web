@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import Button from "../../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 
 interface StaffFormHeaderProps {
   title: string

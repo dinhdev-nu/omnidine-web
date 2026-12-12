@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type Ref } from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import Icon from "@/components/AppIcon"
-import Button from "@/features/pos/ui/Button"
+import Button from "@/components/ui/ordering-button"
 import QrDialog from "@/features/pos/ui/QrDialog"
 import type { PosRestaurant } from "@/types/domain/pos-init"
 
