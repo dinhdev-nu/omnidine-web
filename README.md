@@ -164,4 +164,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run lint` | Chạy ESLint để phân tích, tìm lỗi code và đảm bảo code style |
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
-| `pnpm test:e2e` | Kiểm thử đăng nhập và tài khoản trên desktop và mobile với API test |
+| `pnpm test:e2e` | Kiểm thử tài khoản, tạo và cấu hình nhà hàng, lời mời và đổi nơi làm việc với API test trên các cỡ màn hình |

@@ -1,0 +1,248 @@
+import { randomUUID } from "node:crypto"
+import { expect, test } from "@playwright/test"
+import { api, apiLogin, createAccount, login } from "./helpers"
+
+const workspace = "/settings/manage/restaurants"
+
+test("recover a lost creation, configure independently and archive the correct restaurant", async ({
+  request,
+  page,
+  browser,
+  isMobile,
+}) => {
+  const owner = await createAccount(request, "Nguyễn An")
+  const headers = await apiLogin(request, owner)
+  const field = (name: string) => page.locator(`[name="${name}"]`)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const link = (name: string) => page.getByRole("link", { name, exact: true })
+  const slug = "bep-" + randomUUID().slice(0, 8)
+  const profile = {
+    name: "Bếp Quê",
+    slug,
+    address: "12 Nguyễn Huệ",
+    city: "Huế",
+  }
+
+  await page.goto(workspace)
+  await login(page, owner)
+  await link("Tạo nhà hàng").click()
+  await expect(page).toHaveURL("/restaurants/new")
+  await button("Tạo nhà hàng").click()
+  await expect(field("name")).toBeFocused()
+
+  let creates = 0
+  let id = ""
+  // Lose the response only after a genuine commit. A newer restaurant pushes
+  // the first one onto page two of the owner lookup.
+  await page.route(api + "/restaurants", async (route) => {
+    creates++
+    expect(route.request().postDataJSON()).toEqual({
+      ...profile,
+      phone: null,
+      description: null,
+    })
+    const saved = await route.fetch()
+    expect(saved.status()).toBe(201)
+    id = (await saved.json()).data.id
+    const other = await request.post(api + "/restaurants", {
+      headers,
+      data: { ...profile, slug: slug + "-hai", name: "Bếp Hai" },
+    })
+    expect(other.status()).toBe(201)
+    await route.abort()
+  })
+  let failedRead = false
+  const pages: number[] = []
+  await page.route(/\/restaurants\?/, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get("archived") !== "all") return route.continue()
+    if (!failedRead) {
+      failedRead = true
+      return route.abort()
+    }
+    pages.push(Number(url.searchParams.get("page")))
+    url.searchParams.set("limit", "1")
+    await route.continue({ url: url.toString() })
+  })
+  for (const [key, value] of Object.entries(profile))
+    await field(key).fill(value)
+  await button("Tạo nhà hàng").click()
+  await expect(button("Kiểm tra lại")).toBeVisible()
+  await page.reload()
+  await expect(page).toHaveURL("/dashboard/" + id)
+  await expect(field("name")).toHaveValue(profile.name)
+  expect(pages).toEqual([1, 2])
+  expect(creates).toBe(1)
+
+  const resource = api + "/restaurants/" + id
+  await button("Bật nhận đơn").click()
+  await expect(page.getByRole("alert")).toContainText("Cần ít nhất một món")
+  await expect(button("Bật nhận đơn")).toBeEnabled()
+  await field("tax_rate").fill("8,5")
+  await field("service_charge_rate").fill("2")
+  await field("hours-1").selectOption("open")
+  await field("open_time-1").fill("17:00")
+  await field("close_time-1").fill("08:00")
+  await expect(button("Lưu thay đổi")).toBeDisabled()
+  await field("open_time-1").fill("07:00")
+
+  async function save() {
+    const saved = page.waitForResponse(
+      (r) => r.url() === resource && r.request().method() === "PATCH"
+    )
+    await button("Lưu thay đổi").click()
+    const result = await saved
+    expect(result.status()).toBe(200)
+    await expect(button("Lưu thay đổi")).toBeDisabled()
+    return result.request().postDataJSON()
+  }
+
+  expect(await save()).toEqual({
+    tax_rate: 0.085,
+    service_charge_rate: 0.02,
+    operating_hours: [
+      { day: 1, is_closed: false, open_time: "07:00", close_time: "08:00" },
+    ],
+  })
+  await page.reload()
+  await expect(field("tax_rate")).toHaveValue("8,5")
+  await field("tax_rate").fill("0")
+  await button("Xóa giờ hoạt động").click()
+  expect(await save()).toEqual({ tax_rate: 0, operating_hours: null })
+
+  // Confirm an uncertain profile write through GET before clearing the draft.
+  await field("description").fill("Món Huế")
+  await page.route(
+    resource,
+    async (route) => {
+      expect(route.request().method()).toBe("PATCH")
+      const saved = await route.fetch()
+      expect(saved.status()).toBe(200)
+      await route.abort()
+    },
+    { times: 1 }
+  )
+  const reread = page.waitForResponse(
+    (r) => r.url() === resource && r.request().method() === "GET"
+  )
+  await button("Lưu thay đổi").click()
+  expect((await reread).status()).toBe(200)
+  await expect(field("description")).toBeEnabled()
+  await expect(field("description")).toHaveValue("Món Huế")
+  await expect(page.getByRole("alert")).toHaveCount(0)
+
+  const category = await request.post(resource + "/menu/categories", {
+    headers,
+    data: { name: "Món chính" },
+  })
+  expect(category.status()).toBe(201)
+  const item = await request.post(resource + "/menu/items", {
+    headers,
+    data: {
+      category_id: (await category.json()).data.id,
+      name: "Bún bò",
+      base_price: 45000,
+    },
+  })
+  expect(item.status()).toBe(201)
+  await button("Bật nhận đơn").click()
+  await expect(button("Tắt nhận đơn")).toBeEnabled()
+  await expect(button("Công khai thực đơn")).toBeVisible()
+  await page.route(
+    resource + "/publish",
+    async (route) => {
+      const saved = await route.fetch()
+      expect(saved.status()).toBe(200)
+      await route.abort()
+    },
+    { times: 1 }
+  )
+  await button("Công khai thực đơn").click()
+  await expect(button("Ẩn thực đơn")).toBeEnabled()
+  await expect(button("Tắt nhận đơn")).toBeEnabled()
+  await link("Mở POS").click()
+  const add = button("Thêm Bún bò vào giỏ hàng")
+  await add.click()
+  const cartItem = isMobile
+    ? button("Mở giỏ hàng, 1 món")
+    : button("Tăng số lượng Bún bò")
+  await expect(cartItem).toBeVisible()
+  await page.route(
+    api + "/restaurants/" + slug + "/pos/init",
+    (route) => route.abort(),
+    { times: 1 }
+  )
+  await page.context().setOffline(true)
+  await page.context().setOffline(false)
+  const interrupted = page.getByRole("alertdialog")
+  await expect(interrupted).toContainText("Chưa thể cập nhật dữ liệu POS")
+  await interrupted.getByRole("button", { name: "Thử lại" }).click()
+  await expect(interrupted).toHaveCount(0)
+  await expect(cartItem).toBeVisible()
+  await link("Cài đặt nhà hàng").click()
+  await button("Tắt nhận đơn").click()
+  await expect(button("Bật nhận đơn")).toBeEnabled()
+  await expect(button("Ẩn thực đơn")).toBeEnabled()
+
+  await page.route(/\/users\/me\/restaurants\?/, async (route) => {
+    const url = new URL(route.request().url())
+    url.searchParams.set("limit", "1")
+    await route.continue({ url: url.toString() })
+  })
+  await field("name").fill("Bản nháp riêng")
+  await link("Về danh sách nhà hàng").click()
+  const first = page.getByRole("article", { name: profile.name, exact: true })
+  await expect(first).toHaveCount(0)
+  await link("Trang sau").click()
+  const share = first.getByRole("button", { name: /Chia sẻ/ })
+  await share.click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  const url = await page.getByLabel("Liên kết xem thực đơn").inputValue()
+  expect(new URL(url).pathname).toBe("/public/restaurants/" + slug + "/menu")
+  await page.keyboard.press("Escape")
+  await expect(share).toBeFocused()
+  const guest = await browser.newPage({ viewport: page.viewportSize() })
+  const requests: string[] = []
+  guest.on("request", (req) => {
+    if (req.url().startsWith(api)) requests.push(req.url())
+  })
+  await guest.goto(url)
+  await expect(guest.getByText("Ngừng nhận đơn", { exact: true })).toBeVisible()
+  await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
+  await guest.getByRole("searchbox").fill("cháo")
+  await expect(guest.getByText("Không có món nào")).toBeVisible()
+  await guest.getByRole("searchbox").fill("bun bo")
+  await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
+  await expect(
+    guest.getByRole("button", { name: /Thêm .* vào giỏ|Mở giỏ hàng/ })
+  ).toHaveCount(0)
+  expect(requests.filter((url) => url.includes("/menu"))).toEqual([
+    api + "/public/restaurants/" + slug + "/menu",
+  ])
+  expect(requests.some((url) => url.includes("/tables"))).toBe(false)
+  await guest.close()
+  await link("Trang trước").click()
+  await page
+    .getByRole("article", { name: "Bếp Hai" })
+    .getByRole("link", { name: "Quản lý", exact: true })
+    .click()
+  await expect(field("name")).toHaveValue("Bếp Hai")
+  await expect(field("service_charge_rate")).toHaveValue("0")
+  await link("Về danh sách nhà hàng").click()
+  await link("Trang sau").click()
+  await first.getByRole("link", { name: "Quản lý", exact: true }).click()
+  await expect(field("name")).toHaveValue(profile.name)
+  await button("Lưu trữ nhà hàng").click()
+  await button("Xác nhận lưu trữ").click()
+  await expect(
+    page.getByRole("heading", { name: "Nhà hàng đã lưu trữ" })
+  ).toBeVisible()
+  await link("Về danh sách nhà hàng").click()
+  await expect(page).toHaveURL(workspace + "?view=archived")
+  await expect(first.getByRole("link", { name: "Mở POS" })).toHaveCount(0)
+  await first.getByRole("link", { name: "Xem chi tiết" }).click()
+  await expect(field("name")).toBeDisabled()
+  await expect(button("Lưu thay đổi")).toHaveCount(0)
+  await expect(link("Mở POS")).toHaveCount(0)
+})

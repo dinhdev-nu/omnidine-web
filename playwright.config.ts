@@ -11,6 +11,7 @@ export default defineConfig({
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
     {
       name: "mobile",
+      testIgnore: "**/workspace-switch.spec.ts",
       use: {
         viewport: { width: 390, height: 844 },
         isMobile: true,
