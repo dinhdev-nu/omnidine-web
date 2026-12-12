@@ -18,7 +18,7 @@ import {
   MOCK_DISTRICTS,
   MOCK_PROVINCES,
   type SelectOption,
-} from "@/features/restaurant-onboarding/constants"
+} from "../search-options"
 
 import type { FeedLocationSelection } from "../types"
 

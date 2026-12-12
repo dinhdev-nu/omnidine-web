@@ -7,6 +7,21 @@ export interface ApiSuccessResponse<T> {
   timestamp: string
 }
 
+export interface PageQuery {
+  page?: number
+  limit?: number
+}
+
+export interface Page<T> {
+  data: T[]
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    total_pages: number
+  }
+}
+
 export interface AppError {
   status?: number
   errorCode?: string

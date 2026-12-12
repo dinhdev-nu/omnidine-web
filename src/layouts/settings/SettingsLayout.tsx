@@ -10,7 +10,7 @@ export default function SettingsLayout() {
   const sectionGroup = workspace ? "Quản lý" : "Tài khoản"
   const sectionTitle = workspace ? "Nhà hàng" : security ? "Bảo mật" : "Hồ sơ"
   const sectionDescription = workspace
-    ? "Quản lý danh sách nhà hàng và trạng thái vận hành."
+    ? "Chọn nơi làm việc, quản lý nhà hàng của bạn và phản hồi lời mời."
     : security
       ? "Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên tất cả thiết bị."
       : "Cập nhật tên hiển thị và số điện thoại liên hệ của bạn."

@@ -18,7 +18,7 @@ import {
   PRICE_RANGES,
   cuisineTypes,
   type SelectOption,
-} from "@/features/restaurant-onboarding/constants"
+} from "../search-options"
 import type { SearchFilters } from "./public-header-search-types"
 
 const FALLBACK_RESTAURANT_IMAGE = "/assets/home/restaurant-placeholder.png"

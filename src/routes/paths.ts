@@ -17,3 +17,8 @@ export const WORKSPACE_PATH = `${SETTINGS_BASE_PATH}/manage/restaurants`
 export const RESTAURANT_ONBOARDING_ROUTE_PATH = "/restaurants/new"
 export const POS_BASE_PATH = "/pos"
 export const GUEST_RESTAURANTS_ROUTE_PATH = "/public/restaurants"
+
+export const dashboardPath = (id: string) =>
+  `/dashboard/${encodeURIComponent(id)}`
+export const posPath = (slug: string) =>
+  `${POS_BASE_PATH}/${encodeURIComponent(slug)}`

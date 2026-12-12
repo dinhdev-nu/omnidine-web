@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { AppError } from "@/services/core/types"
 
 export function useCooldown(initialSeconds = 0) {
@@ -17,10 +17,10 @@ export function useCooldown(initialSeconds = 0) {
     return () => window.clearInterval(timer)
   }, [deadline])
 
-  function start(duration: number) {
+  const start = useCallback((duration: number) => {
     setSeconds(duration)
     setDeadline(Date.now() + duration * 1000)
-  }
+  }, [])
   function onRateLimit(error: AppError) {
     if (error.status === 429) start(error.retryAfter ?? 60)
   }
