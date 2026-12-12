@@ -12,8 +12,8 @@ export const POS_SECTIONS = [
     path: "tables",
     label: "Bàn ăn",
     icon: "Table",
-    capability: "manage_tables",
-    description: "Quản lý bàn ăn",
+    capability: "operate_orders",
+    description: "Trạng thái bàn",
   },
   {
     path: "payments",
@@ -33,8 +33,8 @@ export const POS_SECTIONS = [
     path: "menu",
     label: "Thực đơn",
     icon: "Utensils",
-    capability: "manage_menu",
-    description: "Quản lý thực đơn",
+    capability: "toggle_availability",
+    description: "Món và tình trạng bán",
   },
   {
     path: "staff",

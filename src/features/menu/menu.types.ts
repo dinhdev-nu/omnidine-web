@@ -23,6 +23,8 @@ export interface MenuItem extends MenuRecord {
 }
 
 export interface ListMenuItemsQuery extends PageQuery {
+  q?: string
+  archived?: "exclude" | "only" | "all"
   category_id?: string
   is_available?: boolean
 }

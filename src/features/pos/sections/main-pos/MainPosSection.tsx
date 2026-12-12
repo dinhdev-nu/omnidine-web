@@ -11,7 +11,7 @@ import { createInitialMainPosState, mainPosReducer } from "./main-pos.state"
 import type { PosOrderSource, PosOrderType } from "./main-pos.state"
 
 function MainPosSection() {
-  const { data, receivingAction } = usePosContext()
+  const { data, refreshing, receivingAction } = usePosContext()
   const { restaurant, tables, receiving, capabilities } = data
   const restaurantId = restaurant.id
   const [state, dispatch] = useReducer(
@@ -19,7 +19,8 @@ function MainPosSection() {
     undefined,
     createInitialMainPosState
   )
-  const canOrder = receiving.can_order && !receivingAction?.saving
+  const canOrder =
+    receiving.can_order && !refreshing && !receivingAction?.saving
 
   const handleUpdateQuantity = useCallback((id: string, quantity: number) => {
     dispatch({ type: "updateQuantity", id, quantity })
@@ -61,6 +62,12 @@ function MainPosSection() {
         })),
     [tables]
   )
+  if (
+    state.selectedTable &&
+    !tableOptions.some((table) => table.value === state.selectedTable)
+  )
+    dispatch({ type: "setSelectedTable", tableId: null })
+
   const {
     isCreatingOrder,
     orderNumber: hookOrderNumber,

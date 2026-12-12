@@ -18,21 +18,15 @@ import { POS_BASE_PATH, WORKSPACE_PATH, posPath } from "@/routes/paths"
 const MainPosSection = lazy(
   () => import("@/features/pos/sections/main-pos/MainPosSection")
 )
-const TableSection = lazy(
-  () => import("@/features/pos/sections/table/TableSection")
-)
+const TableSection = lazy(() => import("@/features/tables/TableSection"))
 const PaymentSection = lazy(
   () => import("@/features/pos/sections/payment/PaymentSection")
 )
 const OrderSection = lazy(
   () => import("@/features/pos/sections/order/OrderSection")
 )
-const MenuSection = lazy(
-  () => import("@/features/pos/sections/menu/MenuSection")
-)
-const StaffSection = lazy(
-  () => import("@/features/pos/sections/staff/StaffSection")
-)
+const MenuSection = lazy(() => import("@/features/menu/MenuSection"))
+const StaffSection = lazy(() => import("@/features/staff/StaffSection"))
 
 function Loading() {
   return (
@@ -54,7 +48,7 @@ function PosWorkspace({ slug }: { slug: string }) {
   const { "*": section = "" } = useParams()
   const payment = useMatch(`${POS_BASE_PATH}/:slug/payments/:orderId`)
   const { data, loading, error, refresh, retryIn, retryable, receivingAction } =
-    usePosInit(slug)
+    usePosInit(slug, !section)
 
   if (!data && loading) return <Loading />
   const actions = (
@@ -104,17 +98,35 @@ function PosWorkspace({ slug }: { slug: string }) {
   const active = sections.find((item) => item.path === path)
   if (!active) return <Navigate to={posPath(slug)} replace />
 
+  const restaurantId = data.restaurant.id
   const screens = {
     "": <MainPosSection />,
-    tables: <TableSection />,
+    tables: (
+      <TableSection
+        restaurantId={restaurantId}
+        slug={slug}
+        canManage={data.capabilities.includes("manage_tables")}
+        onTablesChanged={refresh}
+      />
+    ),
     payments: <PaymentSection orderId={payment?.params.orderId ?? null} />,
     orders: <OrderSection />,
-    menu: <MenuSection onMenuChanged={refresh} />,
-    staff: <StaffSection />,
+    menu: (
+      <MenuSection
+        restaurantId={restaurantId}
+        slug={slug}
+        canManage={data.capabilities.includes("manage_menu")}
+        onMenuChanged={refresh}
+      />
+    ),
+    staff: <StaffSection restaurantId={restaurantId} slug={slug} />,
   }
 
   return (
-    <PosContext key={data.restaurant.id} value={{ data, receivingAction }}>
+    <PosContext
+      key={data.restaurant.id}
+      value={{ data, refreshing: loading, receivingAction }}
+    >
       <PosLayout sections={sections} activeSection={active.path}>
         <Suspense fallback={<Loading />}>{screens[active.path]}</Suspense>
       </PosLayout>

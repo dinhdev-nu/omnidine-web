@@ -10,14 +10,21 @@ import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
 import { fetchPosInit } from "../pos.api"
 
-export function usePosInit(slug: string) {
+export function usePosInit(slug: string, onSalesScreen: boolean) {
   const toast = usePageToast()
   const load = useCallback(
     (signal: AbortSignal) => fetchPosInit(slug, signal),
     [slug]
   )
-  const resource = useResource(load, true)
-  const { data, isCurrent, refresh } = resource
+  const resource = useResource(load, true, "session", onSalesScreen ? 5000 : 0)
+  const { data, isCurrent, refresh, revalidate } = resource
+  const wasSelling = useRef(onSalesScreen)
+
+  useEffect(() => {
+    // The tables view may have observed a new order since the last POS snapshot.
+    if (onSalesScreen && !wasSelling.current) void revalidate()
+    wasSelling.current = onSalesScreen
+  }, [onSalesScreen, revalidate])
   const busy = useRef(false)
   const [saving, setSaving] = useState(false)
   const [recheck, setRecheck] = useState(false)
