@@ -1,5 +1,5 @@
-import Button from "../../../ui/Button"
-import Icon from "../../../ui/AppIcon"
+import Button from "@/components/ui/ordering-button"
+import Icon from "@/components/AppIcon"
 import { formatCurrency } from "./order-format"
 import type { OrderDesktopDetailProps } from "./order-table-desktop.types"
 

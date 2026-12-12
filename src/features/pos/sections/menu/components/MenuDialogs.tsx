@@ -1,4 +1,4 @@
-import ConfirmationDialog from "../../../ui/ConfirmationDialog"
+import ConfirmationDialog from "@/components/ui/confirmation-dialog"
 import CategoryFormModal from "./CategoryFormModal"
 import CategoryManagerModal from "./CategoryManagerModal"
 import MenuItemModal from "./MenuItemModal"

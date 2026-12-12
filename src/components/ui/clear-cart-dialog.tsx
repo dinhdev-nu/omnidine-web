@@ -1,4 +1,4 @@
-import ConfirmationDialog from "../../../ui/ConfirmationDialog"
+import ConfirmationDialog from "@/components/ui/confirmation-dialog"
 
 export function ClearCartDialog({
   isOpen,

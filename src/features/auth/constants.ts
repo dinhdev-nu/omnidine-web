@@ -1,23 +1,7 @@
+import { AUTH_ROUTE_PATHS } from "@/routes/paths"
 import type { SignInStep } from "./hooks/useSignIn"
 
-export type AuthRouteMode =
-  | "register"
-  | "verify-email"
-  | "login"
-  | "2fa"
-  | "forgot-password"
-  | "reset-password-verify"
-  | "reset-password"
-
-export const AUTH_ROUTE_PATHS: Record<AuthRouteMode, string> = {
-  register: "/auth/register",
-  "verify-email": "/auth/verify-email",
-  login: "/auth/login",
-  "2fa": "/auth/2fa",
-  "forgot-password": "/auth/forgot-password",
-  "reset-password-verify": "/auth/reset-password/verify",
-  "reset-password": "/auth/reset-password",
-}
+export type AuthRouteMode = keyof typeof AUTH_ROUTE_PATHS
 
 export const SIGNIN_STEP_TO_PATH: Record<SignInStep, string> = {
   credentials: AUTH_ROUTE_PATHS.login,
@@ -28,11 +12,12 @@ export const SIGNIN_STEP_TO_PATH: Record<SignInStep, string> = {
   "forgot-done": AUTH_ROUTE_PATHS["reset-password"],
 }
 
-export const SIGNUP_STEP_TO_PATH: Record<"info" | "password" | "otp", string> = {
-  info: AUTH_ROUTE_PATHS.register,
-  password: AUTH_ROUTE_PATHS.register,
-  otp: AUTH_ROUTE_PATHS["verify-email"],
-}
+export const SIGNUP_STEP_TO_PATH: Record<"info" | "password" | "otp", string> =
+  {
+    info: AUTH_ROUTE_PATHS.register,
+    password: AUTH_ROUTE_PATHS.register,
+    otp: AUTH_ROUTE_PATHS["verify-email"],
+  }
 
 export function isSignUpMode(mode: AuthRouteMode): boolean {
   return mode === "register" || mode === "verify-email"

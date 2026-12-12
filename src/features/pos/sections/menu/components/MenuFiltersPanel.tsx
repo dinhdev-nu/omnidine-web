@@ -1,4 +1,4 @@
-import Select from "../../../ui/Select"
+import { NativeSelect } from "@/components/ui/form-field"
 import CategoryFilter from "./CategoryFilter"
 import type { MenuSectionViewProps } from "./menu-section-content.types"
 
@@ -25,7 +25,7 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
     >
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Select
+          <NativeSelect
             name="availabilityFilter"
             label="Trạng thái bán"
             placeholder="Lọc trạng thái bán"
@@ -42,7 +42,7 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
             }
           />
 
-          <Select
+          <NativeSelect
             name="featuredFilter"
             label="Mức độ nổi bật"
             placeholder="Lọc nổi bật"
@@ -59,7 +59,7 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
             }
           />
 
-          <Select
+          <NativeSelect
             name="categoryFilter"
             label="Danh mục"
             placeholder="Lọc danh mục"
@@ -74,7 +74,7 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
             onChange={(e) => handleCategoryChange(e.target.value)}
           />
 
-          <Select
+          <NativeSelect
             name="pageSize"
             label="Số món mỗi trang"
             placeholder="Số món mỗi trang"

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Icon from '@/components/AppIcon';
-import Button from '../../../ui/Button';
-
-const currencyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+import { formatMoney } from '@/lib/format';
+import Button from '@/components/ui/ordering-button';
 
 type WalletType = 'momo' | 'zalopay' | 'banking' | 'qr';
 
@@ -55,9 +54,6 @@ const WALLET_INFO: Record<WalletType, WalletInfo> = {
 };
 
 const MAX_RETRIES = 10;
-
-const formatCurrency = (amount: number): string =>
-  currencyFormatter.format(amount);
 
 const DigitalWalletForm: React.FC<DigitalWalletFormProps> = ({
   totalAmount = 0,
@@ -151,7 +147,7 @@ const DigitalWalletForm: React.FC<DigitalWalletFormProps> = ({
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-2.5">
           <p className="mb-0.5 text-xs text-muted-foreground">Số tiền thanh toán</p>
-          <p className="text-xl font-bold text-primary tabular-nums">{formatCurrency(totalAmount)}</p>
+          <p className="text-xl font-bold text-primary tabular-nums">{formatMoney(totalAmount)}</p>
         </div>
       </div>
 
@@ -245,7 +241,7 @@ const DigitalWalletForm: React.FC<DigitalWalletFormProps> = ({
               <Icon name="DollarSign" size={14} aria-hidden="true" className="shrink-0 text-gray-600" />
               <span className="text-xs text-muted-foreground">Số tiền</span>
             </div>
-            <span className="text-xs font-semibold text-foreground">{formatCurrency(totalAmount)}</span>
+            <span className="text-xs font-semibold text-foreground">{formatMoney(totalAmount)}</span>
           </div>
           <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1.5">

@@ -1,9 +1,8 @@
 import React, { useState } from "react"
 import Icon from "@/components/AppIcon"
-import Input from "../../../ui/Input"
-import Button from "../../../ui/Button"
-
-const currencyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+import { formatMoney } from "@/lib/format"
+import { TextField } from "@/components/ui/form-field"
+import Button from "@/components/ui/ordering-button"
 
 interface CardPaymentFormProps {
   totalAmount?: number
@@ -29,11 +28,6 @@ const CARD_TYPES = [
   { name: "Mastercard", icon: "CreditCard", color: "text-red-600" },
   { name: "JCB", icon: "CreditCard", color: "text-green-600" },
 ]
-
-const formatCurrency = (amount: number): string =>
-  currencyFormatter.format(
-    amount
-  )
 
 /** Format card number to groups of 4: "1234 5678 9012 3456" */
 const formatCardNumber = (value: string): string => {
@@ -72,7 +66,7 @@ const CardPaymentForm: React.FC<CardPaymentFormProps> = ({
           Thanh toán thẻ tín dụng/ghi nợ
         </h2>
         <p className="text-2xl font-bold text-primary tabular-nums">
-          {formatCurrency(totalAmount)}
+          {formatMoney(totalAmount)}
         </p>
       </div>
 
@@ -91,7 +85,7 @@ const CardPaymentForm: React.FC<CardPaymentFormProps> = ({
 
       {/* Card Form */}
       <div className="space-y-4">
-        <Input
+        <TextField
           label="Số thẻ"
           name="card-number"
           type="text"
@@ -106,7 +100,7 @@ const CardPaymentForm: React.FC<CardPaymentFormProps> = ({
         />
 
         <div className="grid grid-cols-1 gap-4 min-[390px]:grid-cols-2">
-          <Input
+          <TextField
             label="Ngày hết hạn"
             name="card-expiry"
             type="text"
@@ -119,7 +113,7 @@ const CardPaymentForm: React.FC<CardPaymentFormProps> = ({
             maxLength={5}
             error={errors.expiryDate}
           />
-          <Input
+          <TextField
             label="Mã CVV"
             name="card-cvv"
             type="text"
@@ -136,7 +130,7 @@ const CardPaymentForm: React.FC<CardPaymentFormProps> = ({
           />
         </div>
 
-        <Input
+        <TextField
           label="Tên chủ thẻ"
           name="cardholder-name"
           type="text"

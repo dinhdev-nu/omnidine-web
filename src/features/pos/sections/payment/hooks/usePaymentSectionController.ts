@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
-import { POS_BASE_PATH } from "@/routes/pos-route-config"
+import { POS_BASE_PATH } from "@/routes/paths"
 import { createCashPayment, toPaymentEndpointError } from "@/services/payments"
 
 import type { PaymentMethodId } from "../components/PaymentMethodSelector"

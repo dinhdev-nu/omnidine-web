@@ -1,0 +1,21 @@
+export const AUTH_ROUTE_PATHS = {
+  register: "/auth/register",
+  "verify-email": "/auth/verify-email",
+  login: "/auth/login",
+  "2fa": "/auth/2fa",
+  "forgot-password": "/auth/forgot-password",
+  "reset-password-verify": "/auth/reset-password/verify",
+  "reset-password": "/auth/reset-password",
+}
+
+export const SETTINGS_BASE_PATH = "/settings"
+export const ACCOUNT_SECTION_PATHS = {
+  profile: `${SETTINGS_BASE_PATH}/account/profile`,
+  notifications: `${SETTINGS_BASE_PATH}/account/notifications`,
+  security: `${SETTINGS_BASE_PATH}/account/security`,
+}
+export const WORKSPACE_PATH = `${SETTINGS_BASE_PATH}/manage/restaurants`
+
+export const RESTAURANT_ONBOARDING_ROUTE_PATH = "/restaurants/new"
+export const POS_BASE_PATH = "/pos"
+export const GUEST_RESTAURANTS_ROUTE_PATH = "/public/restaurants"

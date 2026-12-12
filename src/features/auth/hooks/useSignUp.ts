@@ -8,6 +8,7 @@ import {
   verifyEmailOtp,
 } from "@/services/auth"
 import { toAppError } from "@/services/core/error"
+import { AUTH_ROUTE_PATHS } from "@/routes/paths"
 
 type Step = "info" | "password" | "otp"
 
@@ -196,7 +197,7 @@ export function useSignUp(): UseSignUpReturn {
         await verifyEmailOtp(form.email, form.otp)
         toast.success("Tài khoản được xác minh thành công. Vui lòng đăng nhập.")
         reset()
-        navigate("/auth/login")
+        navigate(AUTH_ROUTE_PATHS.login)
       } catch (error) {
         const appError = toAppError(error, "Xác minh OTP thất bại")
         setErrorMessage(appError.message)

@@ -7,8 +7,8 @@ import type {
   TableStatus,
   UpdateTablePayload,
 } from "@/types/domain/table"
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
 import TableQrDialog from "./TableQrDialog"
 
 export type TableControlAction =
@@ -164,7 +164,7 @@ const TableControlPanel: React.FC<TableControlPanelProps> = ({
             <form className="flex flex-col gap-3" onSubmit={handleUpdateTable}>
               <p className="text-xs text-muted-foreground">Thông tin chi tiết</p>
               <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-                <Input
+                <TextField
                   type="text"
                   name="table_number"
                   label="Số bàn"
@@ -181,7 +181,7 @@ const TableControlPanel: React.FC<TableControlPanelProps> = ({
                   disabled={isBusy}
                   required
                 />
-                <Input
+                <TextField
                   type="number"
                   name="capacity"
                   inputMode="numeric"
@@ -200,7 +200,7 @@ const TableControlPanel: React.FC<TableControlPanelProps> = ({
                   required
                 />
               </div>
-              <Input
+              <TextField
                 type="text"
                 name="name"
                 label="Tên bàn"
@@ -216,7 +216,7 @@ const TableControlPanel: React.FC<TableControlPanelProps> = ({
                 maxLength={100}
                 disabled={isBusy}
               />
-              <Input
+              <TextField
                 type="text"
                 name="notes"
                 label="Ghi chú"

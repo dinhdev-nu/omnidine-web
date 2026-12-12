@@ -10,10 +10,9 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import type { TableListItem } from "@/types/domain/table"
-import Button from "../../ui/Button"
-import ConfirmationDialog from "../../ui/ConfirmationDialog"
-import Input from "../../ui/Input"
-import Select from "../../ui/Select"
+import Button from "@/components/ui/ordering-button"
+import ConfirmationDialog from "@/components/ui/confirmation-dialog"
+import { TextField, NativeSelect } from "@/components/ui/form-field"
 import QuickActionBar from "./components/QuickActionBar"
 import TableAddModal from "./components/TableAddModal"
 import TableControlPanel, {
@@ -101,7 +100,7 @@ const FilterControls: React.FC<FilterControlsProps> = ({
         : "sm:grid-cols-2 xl:grid-cols-5"
     )}
   >
-    <Select
+    <NativeSelect
       name={mobile ? "mobile_table_status_filter" : "table_status_filter"}
       value={statusFilter}
       onChange={(event) => onStatusChange(event.target.value)}
@@ -117,7 +116,7 @@ const FilterControls: React.FC<FilterControlsProps> = ({
       ]}
     />
 
-    <Select
+    <NativeSelect
       name={mobile ? "mobile_table_active_filter" : "table_active_filter"}
       value={activeFilter}
       onChange={(event) => onActiveChange(event.target.value)}
@@ -130,7 +129,7 @@ const FilterControls: React.FC<FilterControlsProps> = ({
       ]}
     />
 
-    <Input
+    <TextField
       name={mobile ? "mobile_capacity_min" : "capacity_min"}
       type="text"
       inputMode="numeric"
@@ -143,7 +142,7 @@ const FilterControls: React.FC<FilterControlsProps> = ({
       disabled={isLoading}
     />
 
-    <Input
+    <TextField
       name={mobile ? "mobile_capacity_max" : "capacity_max"}
       type="text"
       inputMode="numeric"

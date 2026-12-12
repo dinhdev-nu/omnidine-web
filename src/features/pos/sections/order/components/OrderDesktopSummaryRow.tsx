@@ -1,5 +1,5 @@
-import Button from "../../../ui/Button"
-import Icon from "../../../ui/AppIcon"
+import Button from "@/components/ui/ordering-button"
+import Icon from "@/components/AppIcon"
 import { TableOrderStatusBadge, TablePaymentStatusBadge } from "./order-display"
 import { formatCurrency, formatDateTime } from "./order-format"
 import {

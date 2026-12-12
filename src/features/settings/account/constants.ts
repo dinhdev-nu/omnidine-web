@@ -83,13 +83,3 @@ export const ROLE_LABEL: Record<string, string> = {
   admin: "Quản trị viên",
   user: "Thành viên",
 }
-
-export function getInitials(fullName: string | undefined | null): string {
-  if (!fullName?.trim()) return "?"
-
-  const parts = fullName.trim().split(/\s+/)
-
-  return parts.length >= 2
-    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-    : parts[0].slice(0, 2).toUpperCase()
-}

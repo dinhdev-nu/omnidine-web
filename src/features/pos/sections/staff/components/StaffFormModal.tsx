@@ -8,7 +8,7 @@ import {
 import { uploadSingleFile } from "@/services/uploads"
 import type { StaffPermissions } from "@/types/domain/staff"
 
-import { Spinner } from "../../../ui/Spinner"
+import { Spinner } from "@/components/ui/spinner"
 import { StaffAccountSection } from "./staff-form-modal-sections/StaffAccountSection"
 import { StaffAvatarSection } from "./staff-form-modal-sections/StaffAvatarSection"
 import { StaffFormFooter } from "./staff-form-modal-sections/StaffFormFooter"

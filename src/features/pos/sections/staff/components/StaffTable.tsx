@@ -5,7 +5,7 @@ import Image from "@/components/AppImage"
 import { cn } from "@/lib/utils"
 import type { StaffPosition, StaffStatus } from "@/types/domain/staff"
 
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { StaffListItem } from "./StaffCard"
 
 interface StaffTableProps {

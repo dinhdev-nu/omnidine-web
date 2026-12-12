@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react"
 
 import Icon from "@/components/AppIcon"
-import ConfirmationDialog from "@/components/ui/confirmation-dialog"
+import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { GuestOrderingLayout } from "@/layouts/guest/GuestOrderingLayout"
-import Button from "@/features/pos/ui/Button"
-import Input from "@/features/pos/ui/Input"
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
 
 import Header from "./Header"
 import MenuCategory from "./MenuCategory"
@@ -56,7 +56,7 @@ function GuestOrderingMenuPanel({ controller }: GuestOrderingViewProps) {
         </h1>
 
         <div className="relative mb-4 [@media(max-height:500px)]:mb-2">
-          <Input
+          <TextField
             type="search"
             name="menu-search"
             aria-label="Tìm món ăn"
@@ -242,16 +242,10 @@ function GuestOrderingClearCartDialog({ controller }: GuestOrderingViewProps) {
     handleConfirmClearCart,
   } = controller
   return (
-    <ConfirmationDialog
+    <ClearCartDialog
       isOpen={showClearCartDialog}
       onClose={handleCloseClearCartDialog}
       onConfirm={handleConfirmClearCart}
-      title="Xóa giỏ hàng"
-      message="Bạn có chắc chắn muốn xóa tất cả món trong giỏ hàng?"
-      confirmText="Xóa tất cả"
-      cancelText="Hủy"
-      variant="danger"
-      icon="Trash2"
     />
   )
 }

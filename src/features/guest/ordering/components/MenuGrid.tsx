@@ -1,21 +1,14 @@
 import AppImage from "@/components/AppImage"
 import Icon from "@/components/AppIcon"
-import Button from "@/features/pos/ui/Button"
+import { formatMoney } from "@/lib/format"
+import Button from "@/components/ui/ordering-button"
 
 import type { OrderingMenuItem } from "../types"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
 
 interface MenuGridProps {
   menuItems: OrderingMenuItem[]
   onAddToCart: (item: OrderingMenuItem) => void
 }
-
-const formatPrice = (price: number): string =>
-  currencyFormatter.format(price)
 
 const getStockStatusColor = (stock: number): string => {
   if (stock === 0) return "bg-error text-error-foreground"
@@ -89,7 +82,7 @@ const MenuGrid = ({ menuItems, onAddToCart }: MenuGridProps) => {
                 {item.description && <p className="line-clamp-1 text-xs text-muted-foreground">{item.description}</p>}
               </div>
               <div className="mt-auto flex items-center justify-between gap-2">
-                <span className="min-w-0 text-sm font-semibold text-primary">{formatPrice(item.price)}</span>
+                <span className="min-w-0 text-sm font-semibold text-primary">{formatMoney(item.price)}</span>
                 <Button
                   variant="default"
                   size="sm"

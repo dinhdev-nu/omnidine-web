@@ -9,8 +9,7 @@ import {
   verifyResetPasswordOtp,
   resetPassword,
 } from "@/services/auth"
-import { AUTH_ROUTE_PATHS } from "@/features/auth/constants"
-import { SETTINGS_DEFAULT_PATH } from "@/routes/settings-route-config"
+import { ACCOUNT_SECTION_PATHS, AUTH_ROUTE_PATHS } from "@/routes/paths"
 import { toAppError } from "@/services/core/error"
 import { useAuthStore } from "@/stores/auth-store"
 
@@ -205,7 +204,7 @@ export function useSignIn(): UseSignInReturn {
       const result = await verify2faOtp(tempToken, twoFaCode)
       setAccessToken(result.access_token)
       setTempToken(null)
-      navigate(SETTINGS_DEFAULT_PATH)
+      navigate(ACCOUNT_SECTION_PATHS.profile)
     } catch (error) {
       toast.error(toAppError(error, "Xác minh 2FA không thành công").message)
     } finally {
@@ -245,7 +244,7 @@ export function useSignIn(): UseSignInReturn {
 
       setTempToken(null)
       setAccessToken(result.access_token)
-      navigate(SETTINGS_DEFAULT_PATH)
+      navigate(ACCOUNT_SECTION_PATHS.profile)
     } catch (error) {
       toast.error(toAppError(error, "Đăng nhập không thành công").message)
     } finally {

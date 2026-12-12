@@ -1,13 +1,11 @@
-function getRandomAvatarPlaceholder(): string {
-  const variants = [
-    "iVBORw0KGg.png",
-    "iVBORw0KGg_2.png",
-    "iVBORw0KGg_3.png",
-    "iVBORw0KGg_4.png",
-    "iVBORw0KGg_5.png",
-  ]
-  const idx = Math.floor(Math.random() * variants.length)
-  return `/assets/home/${variants[idx]}`
+export function getInitials(fullName: string | undefined | null): string {
+  if (!fullName?.trim()) return "?"
+
+  const parts = fullName.trim().split(/\s+/)
+
+  return parts.length >= 2
+    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase()
 }
 
 type AvatarUser = {
@@ -18,7 +16,9 @@ type AvatarUser = {
 
 export function resolveUserAvatar(user: AvatarUser | null): string {
   return (
-    (user?.avatar_url || user?.avatar || user?.profileImage) ??
-    getRandomAvatarPlaceholder()
+    user?.avatar_url ||
+    user?.avatar ||
+    user?.profileImage ||
+    "/assets/home/avatar-placeholder-1.png"
   )
 }

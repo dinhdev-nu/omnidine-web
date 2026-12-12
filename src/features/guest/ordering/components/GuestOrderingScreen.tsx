@@ -1,7 +1,7 @@
-import RejectToPreviousPage from "@/components/navigation/RejectToPreviousPage"
+import { RouteLoadError } from "@/components/navigation/RouteLoadError"
 import { Spinner } from "@/components/ui/spinner"
 
-import "@/layouts/pos/pos.css"
+import "@/styles/ordering.css"
 
 import { GuestOrderingView } from "./GuestOrderingView"
 import {
@@ -25,7 +25,7 @@ const GuestOrderingScreen = (props: GuestOrderingProps) => {
   }
 
   if (controller.tableError || controller.menuError) {
-    return <RejectToPreviousPage />
+    return <RouteLoadError />
   }
 
   return <GuestOrderingView controller={controller} />

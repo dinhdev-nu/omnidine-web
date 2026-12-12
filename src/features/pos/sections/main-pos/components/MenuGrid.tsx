@@ -2,14 +2,10 @@ import { useNavigate, useParams } from "react-router-dom"
 
 import Image from "@/components/AppImage"
 import Icon from "@/components/AppIcon"
-import { POS_BASE_PATH } from "@/routes/pos-route-config"
+import { formatMoney } from "@/lib/format"
+import { POS_BASE_PATH } from "@/routes/paths"
 
-import Button from "../../../ui/Button"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
+import Button from "@/components/ui/ordering-button"
 
 interface MenuItem {
   id: string
@@ -27,8 +23,6 @@ interface MenuGridProps {
   isLoading: boolean
   error: unknown | null
 }
-
-const formatPrice = (price: number): string => currencyFormatter.format(price)
 
 const getStockStatusColor = (stock: number): string => {
   if (stock === 0) return "bg-error text-error-foreground"
@@ -187,7 +181,7 @@ const MenuGrid = ({
               </div>
               <div className="mt-auto flex min-w-0 items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-semibold text-primary tabular-nums">
-                  {formatPrice(item.price)}
+                  {formatMoney(item.price)}
                 </span>
                 <Button
                   variant="default"

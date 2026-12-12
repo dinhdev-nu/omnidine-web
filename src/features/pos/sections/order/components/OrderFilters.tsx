@@ -1,7 +1,6 @@
 import React from 'react';
-import Button from '../../../ui/Button';
-import Input from '../../../ui/Input';
-import Select from '../../../ui/Select';
+import Button from '@/components/ui/ordering-button';
+import { TextField, NativeSelect } from "@/components/ui/form-field"
 import type { OrderStatus, OrderPaymentStatus, OrderSource } from '@/types/domain/order';
 
 /**
@@ -82,7 +81,7 @@ const OrderFilters: React.FC<OrderFiltersProps> = ({
     </div>
 
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-      <Input
+      <TextField
         type="date"
         label="Ngày"
         name="order-date"
@@ -91,7 +90,7 @@ const OrderFilters: React.FC<OrderFiltersProps> = ({
         onChange={(e) => onFilterChange('date', e.target.value)}
         className="w-full"
       />
-      <Select
+      <NativeSelect
         label="Trạng thái đơn"
         name="order-status"
         options={STATUS_OPTIONS}
@@ -99,7 +98,7 @@ const OrderFilters: React.FC<OrderFiltersProps> = ({
         onChange={(event) => onFilterChange('status', event.target.value)}
         className="w-full"
       />
-      <Select
+      <NativeSelect
         label="TT Thanh toán"
         name="order-payment-status"
         options={PAYMENT_STATUS_OPTIONS}
@@ -107,7 +106,7 @@ const OrderFilters: React.FC<OrderFiltersProps> = ({
         onChange={(event) => onFilterChange('paymentStatus', event.target.value)}
         className="w-full"
       />
-      <Input
+      <TextField
         type="search"
         label="Mã bàn"
         name="order-table"
@@ -117,7 +116,7 @@ const OrderFilters: React.FC<OrderFiltersProps> = ({
         onChange={(event) => onFilterChange('table', event.target.value)}
         className="w-full"
       />
-      <Select
+      <NativeSelect
         label="Nguồn đơn"
         name="order-source"
         options={SOURCE_OPTIONS}

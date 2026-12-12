@@ -10,8 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { CreateTablePayload } from "@/types/domain/table"
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
 
 interface TableAddModalProps {
   isOpen: boolean
@@ -119,7 +119,7 @@ const TableAddModal: React.FC<TableAddModalProps> = ({
           onSubmit={handleSubmit}
         >
           <div className="flex max-h-[calc(100dvh-13rem)] flex-col gap-4 overflow-y-auto p-4 sm:p-6">
-            <Input
+            <TextField
               ref={tableNumberInputRef}
               id="table-number-input"
               name="table_number"
@@ -139,7 +139,7 @@ const TableAddModal: React.FC<TableAddModalProps> = ({
               required
             />
 
-            <Input
+            <TextField
               id="table-name-input"
               name="name"
               type="text"
@@ -157,7 +157,7 @@ const TableAddModal: React.FC<TableAddModalProps> = ({
               disabled={isSubmitting}
             />
 
-            <Input
+            <TextField
               id="table-capacity-input"
               name="capacity"
               type="number"
@@ -176,7 +176,7 @@ const TableAddModal: React.FC<TableAddModalProps> = ({
               required
             />
 
-            <Input
+            <TextField
               id="table-notes-input"
               name="notes"
               type="text"

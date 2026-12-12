@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useReducer, useRef } from "react"
 import { useFetch } from "@/hooks/useFetch"
 import { usePosContext } from "@/features/pos/contexts/usePosContext"
-import { ClearCartDialog } from "./components/ClearCartDialog"
+import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { MainPosCartPanel } from "./components/MainPosCartPanel"
 import { MainPosMenuPanel } from "./components/MainPosMenuPanel"
 import { MobileCartFab } from "./components/MobileCartFab"

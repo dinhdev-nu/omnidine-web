@@ -12,7 +12,6 @@ import {
   deleteMenuItem,
   toMenuEndpointError,
 } from "@/services/menu"
-import { usePOSStore } from "@/stores/pos-store"
 import type {
   MenuItem,
   MenuCategoryWithCount,
@@ -42,8 +41,6 @@ type ItemAction =
 type CategoryAction = "toggle-active" | "reorder-up" | "reorder-down" | "delete"
 
 export function useMenuManagement(restaurantId: string) {
-  const setMenuCategories = usePOSStore((state) => state.setMenuCategories)
-  const setMenuItems = usePOSStore((state) => state.setMenuItems)
   const [isLoadingData, setIsLoadingData] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
 
@@ -133,15 +130,11 @@ export function useMenuManagement(restaurantId: string) {
         ])
         setCategories(cats.data)
         setItems(itemsRes.data)
-        setMenuCategories(cats.data)
-        setMenuItems(itemsRes.data)
         setPagination(itemsRes.pagination || DEFAULT_PAGINATION)
       } catch (error) {
         const endpointError = toMenuEndpointError("list", error)
         setCategories([])
         setItems([])
-        setMenuCategories([])
-        setMenuItems([])
         setPagination(DEFAULT_PAGINATION)
         setLoadError(endpointError.message)
         toast.error(endpointError.message)
@@ -156,8 +149,6 @@ export function useMenuManagement(restaurantId: string) {
       filterCategory,
       filterAvailability,
       filterFeatured,
-      setMenuCategories,
-      setMenuItems,
     ]
   )
 

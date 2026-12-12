@@ -1,4 +1,4 @@
-import { Spinner } from "../../../ui/Spinner"
+import { Spinner } from "@/components/ui/spinner"
 
 export function MenuLoadingState() {
   return (

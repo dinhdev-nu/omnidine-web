@@ -1,7 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react"
 
-const loadRecharts = () => import("recharts")
-
 interface LazyChartProps {
   children: ReactNode
 }
@@ -21,67 +19,55 @@ export function LazyChart({ children }: LazyChartProps) {
   )
 }
 
-export const Area = lazy(async () => {
-  const { Area } = await loadRecharts()
-  return { default: Area }
-})
+// Keep named imports visible to Rollup so unused chart types can be removed.
+export const Area = lazy(() =>
+  import("recharts").then(({ Area }) => ({ default: Area }))
+)
 
-export const AreaChart = lazy(async () => {
-  const { AreaChart } = await loadRecharts()
-  return { default: AreaChart }
-})
+export const AreaChart = lazy(() =>
+  import("recharts").then(({ AreaChart }) => ({ default: AreaChart }))
+)
 
-export const Bar = lazy(async () => {
-  const { Bar } = await loadRecharts()
-  return { default: Bar }
-})
+export const Bar = lazy(() =>
+  import("recharts").then(({ Bar }) => ({ default: Bar }))
+)
 
-export const BarChart = lazy(async () => {
-  const { BarChart } = await loadRecharts()
-  return { default: BarChart }
-})
+export const BarChart = lazy(() =>
+  import("recharts").then(({ BarChart }) => ({ default: BarChart }))
+)
 
-export const CartesianGrid = lazy(async () => {
-  const { CartesianGrid } = await loadRecharts()
-  return { default: CartesianGrid }
-})
+export const CartesianGrid = lazy(() =>
+  import("recharts").then(({ CartesianGrid }) => ({ default: CartesianGrid }))
+)
 
-export const Legend = lazy(async () => {
-  const { Legend } = await loadRecharts()
-  return { default: Legend }
-})
+export const Legend = lazy(() =>
+  import("recharts").then(({ Legend }) => ({ default: Legend }))
+)
 
-export const Line = lazy(async () => {
-  const { Line } = await loadRecharts()
-  return { default: Line }
-})
+export const Line = lazy(() =>
+  import("recharts").then(({ Line }) => ({ default: Line }))
+)
 
-export const LineChart = lazy(async () => {
-  const { LineChart } = await loadRecharts()
-  return { default: LineChart }
-})
+export const LineChart = lazy(() =>
+  import("recharts").then(({ LineChart }) => ({ default: LineChart }))
+)
 
-export const Pie = lazy(async () => {
-  const { Pie } = await loadRecharts()
-  return { default: Pie }
-})
+export const Pie = lazy(() =>
+  import("recharts").then(({ Pie }) => ({ default: Pie }))
+)
 
-export const PieChart = lazy(async () => {
-  const { PieChart } = await loadRecharts()
-  return { default: PieChart }
-})
+export const PieChart = lazy(() =>
+  import("recharts").then(({ PieChart }) => ({ default: PieChart }))
+)
 
-export const Tooltip = lazy(async () => {
-  const { Tooltip } = await loadRecharts()
-  return { default: Tooltip }
-})
+export const Tooltip = lazy(() =>
+  import("recharts").then(({ Tooltip }) => ({ default: Tooltip }))
+)
 
-export const XAxis = lazy(async () => {
-  const { XAxis } = await loadRecharts()
-  return { default: XAxis }
-})
+export const XAxis = lazy(() =>
+  import("recharts").then(({ XAxis }) => ({ default: XAxis }))
+)
 
-export const YAxis = lazy(async () => {
-  const { YAxis } = await loadRecharts()
-  return { default: YAxis }
-})
+export const YAxis = lazy(() =>
+  import("recharts").then(({ YAxis }) => ({ default: YAxis }))
+)

@@ -1,20 +1,13 @@
 import { type ChangeEvent, useId } from "react"
 
 import Icon from "@/components/AppIcon"
+import { formatMoney } from "@/lib/format"
 
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
-import Select from "../../../ui/Select"
-import { Switch } from "../../../ui/Switch"
+import Button from "@/components/ui/ordering-button"
+import { TextField, NativeSelect } from "@/components/ui/form-field"
+import { Switch } from "@/components/ui/switch"
 
 import type { CartItem, TableOption } from "./order-cart.types"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
-
-const formatPrice = (price: number): string => currencyFormatter.format(price)
 
 export function EmptyOrderCart() {
   return (
@@ -107,7 +100,7 @@ export function OrderContextFields({
     <div className="flex flex-col gap-3">
       {onOrderSourceChange ? (
         <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-[minmax(0,1fr)_auto] min-[390px]:items-end">
-          <Select
+          <NativeSelect
             label="Loại đơn"
             name="pos-order-type"
             value={selectedOrderType}
@@ -127,6 +120,7 @@ export function OrderContextFields({
               Khách gọi điện
             </label>
             <Switch
+              className="duration-200 data-checked:bg-success"
               id={phoneOrderSourceId}
               aria-label="Nguồn đơn là khách gọi điện"
               checked={selectedOrderSource === "phone"}
@@ -140,7 +134,7 @@ export function OrderContextFields({
       ) : null}
 
       {selectedOrderType === "dine_in" && onTableChange ? (
-        <Select
+        <NativeSelect
           label="Chọn bàn"
           name="pos-order-table"
           value={selectedTable ?? ""}
@@ -181,7 +175,7 @@ export function CartItemsList({
                 {item.name}
               </h3>
               <p className="text-xs text-muted-foreground tabular-nums">
-                {formatPrice(item.price)} × {item.quantity}
+                {formatMoney(item.price)} × {item.quantity}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -218,7 +212,7 @@ export function CartItemsList({
           </div>
 
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Input
+            <TextField
               type="text"
               name={`pos-item-note-${item.id}`}
               aria-label={`Ghi chú cho ${item.name}`}
@@ -231,7 +225,7 @@ export function CartItemsList({
               className="text-xs"
             />
             <span className="shrink-0 text-right font-semibold text-primary tabular-nums sm:text-left">
-              {formatPrice(item.price * item.quantity)}
+              {formatMoney(item.price * item.quantity)}
             </span>
           </div>
         </article>
@@ -260,7 +254,7 @@ export function CustomerInfoFields({
   return (
     <div className="flex flex-col gap-3">
       {onCustomerNameChange ? (
-        <Input
+        <TextField
           label="Tên khách hàng"
           name="pos-customer-name"
           type="text"
@@ -274,7 +268,7 @@ export function CustomerInfoFields({
       ) : null}
 
       {onCustomerPhoneChange ? (
-        <Input
+        <TextField
           label="Số điện thoại"
           name="pos-customer-phone"
           type="tel"
@@ -289,7 +283,7 @@ export function CustomerInfoFields({
       ) : null}
 
       {onOrderNotesChange ? (
-        <Input
+        <TextField
           label="Ghi chú đơn hàng"
           name="pos-order-notes"
           type="text"
@@ -336,7 +330,7 @@ export function OrderSummary({
         <div className="flex flex-col gap-2 rounded-lg bg-muted/20 p-3">
           <p className="text-sm font-medium text-foreground">Giảm giá</p>
           <div className="flex flex-col gap-2 min-[390px]:flex-row">
-            <Input
+            <TextField
               type="number"
               name="pos-discount"
               aria-label="Giảm giá"
@@ -347,7 +341,7 @@ export function OrderSummary({
               max={discountType === "percent" ? 100 : subtotal}
               readOnly
             />
-            <Select
+            <NativeSelect
               aria-label="Loại giảm giá"
               value={discountType}
               onChange={() => {}}
@@ -361,7 +355,7 @@ export function OrderSummary({
           {discountValue > 0 ? (
             <p className="flex items-center text-xs text-success">
               <Icon name="Tag" size={12} aria-hidden="true" className="mr-1" />
-              Tiết kiệm: {formatPrice(discount)}
+              Tiết kiệm: {formatMoney(discount)}
             </p>
           ) : null}
         </div>
@@ -370,27 +364,27 @@ export function OrderSummary({
       <dl className="flex flex-col gap-2">
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">Tạm tính:</dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatPrice(subtotal)}</dd>
+          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(subtotal)}</dd>
         </div>
         {discountValue > 0 ? (
           <div className="flex min-w-0 justify-between gap-3 text-sm">
             <dt className="text-muted-foreground">Giảm giá:</dt>
-            <dd className="shrink-0 text-success tabular-nums">-{formatPrice(discount)}</dd>
+            <dd className="shrink-0 text-success tabular-nums">-{formatMoney(discount)}</dd>
           </div>
         ) : null}
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">VAT ({(taxRate * 100).toFixed(0)}%):</dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatPrice(tax)}</dd>
+          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(tax)}</dd>
         </div>
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">
             Phí phục vụ ({(serviceChargeRate * 100).toFixed(0)}%):
           </dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatPrice(serviceCharge)}</dd>
+          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(serviceCharge)}</dd>
         </div>
         <div className="flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-lg font-semibold">
           <dt className="text-foreground">Tổng cộng:</dt>
-          <dd className="shrink-0 text-primary tabular-nums">{formatPrice(finalTotal)}</dd>
+          <dd className="shrink-0 text-primary tabular-nums">{formatMoney(finalTotal)}</dd>
         </div>
       </dl>
     </div>

@@ -1,6 +1,6 @@
 import { DialogClose, DialogFooter } from "@/components/ui/dialog"
-import Button from "../../../ui/Button"
-import { Spinner } from "../../../ui/Spinner"
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 import type { MenuItemModalFooterProps } from "./menu-item-modal.types"
 
 export function MenuItemModalFooter({

@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/dialog"
 import { uploadSingleFile } from "@/services/uploads"
 
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
-import { Spinner } from "../../../ui/Spinner"
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
+import { Spinner } from "@/components/ui/spinner"
 
 interface CategoryFormModalProps {
   isOpen: boolean
@@ -148,7 +148,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
-            <Input
+            <TextField
               id="category-name"
               name="categoryName"
               label="Tên danh mục"
@@ -158,17 +158,10 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               onChange={(event) => onCategoryNameChange(event.target.value)}
               placeholder="Nhập tên danh mục"
               required
-              error={
-                categoryNameError ? (
-                  <span id="category-name-error">{categoryNameError}</span>
-                ) : undefined
-              }
-              aria-describedby={
-                categoryNameError ? "category-name-error" : undefined
-              }
+              error={categoryNameError}
             />
 
-            <Input
+            <TextField
               id="category-description"
               name="categoryDescription"
               label="Mô tả"
@@ -181,7 +174,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               placeholder="Mô tả danh mục"
             />
 
-            <Input
+            <TextField
               id="category-sort-order"
               name="categorySortOrder"
               label="Thứ tự hiển thị"
@@ -200,18 +193,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                   ? "Dùng chức năng sắp xếp danh mục để thay đổi thứ tự hiển thị."
                   : undefined
               }
-              error={
-                categorySortOrderError ? (
-                  <span id="category-sort-order-error">
-                    {categorySortOrderError}
-                  </span>
-                ) : undefined
-              }
-              aria-describedby={
-                categorySortOrderError
-                  ? "category-sort-order-error"
-                  : undefined
-              }
+              error={categorySortOrderError}
             />
 
             <fieldset className="flex min-w-0 flex-col gap-3">
@@ -295,7 +277,7 @@ const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               </div>
             </fieldset>
 
-            <Input
+            <TextField
               id="category-image-url"
               name="categoryImageUrl"
               label="Hoặc nhập URL ảnh"

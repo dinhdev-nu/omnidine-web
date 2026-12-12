@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react"
 import Icon from "@/components/AppIcon"
-import Input from "../../../ui/Input"
+import { TextField } from "@/components/ui/form-field"
 import MenuCategory from "./MenuCategory"
 import MenuGrid from "./MenuGrid"
 
@@ -35,7 +35,7 @@ export function MainPosMenuPanel({
         </h1>
 
         <div className="relative mb-4">
-          <Input
+          <TextField
             type="search"
             name="pos-menu-search"
             aria-label="Tìm món theo tên"

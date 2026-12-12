@@ -1,8 +1,10 @@
 import Icon from "@/components/AppIcon"
-import Button from "@/features/pos/ui/Button"
-import { AUTH_ROUTE_PATHS } from "@/features/auth/constants"
-import { ACCOUNT_SECTION_PATHS } from "@/features/settings/account"
-import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/guest-restaurants-routes"
+import Button from "@/components/ui/ordering-button"
+import {
+  ACCOUNT_SECTION_PATHS,
+  AUTH_ROUTE_PATHS,
+  GUEST_RESTAURANTS_ROUTE_PATH,
+} from "@/routes/paths"
 import {
   formatNotificationTime,
   getNotificationColor,

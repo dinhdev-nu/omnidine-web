@@ -1,4 +1,4 @@
-import Button from "@/features/pos/ui/Button"
+import Button from "@/components/ui/ordering-button"
 import Icon from "@/components/AppIcon"
 
 interface Category {

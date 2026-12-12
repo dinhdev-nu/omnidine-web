@@ -62,18 +62,16 @@
 
 ## About / Overview
 
-**OmniDine** ra đời nhằm giải quyết bài toán vận hành phức tạp của các chuỗi nhà hàng (F&B). Thay vì sử dụng nhiều phần mềm rời rạc cho từng khâu, hệ thống cung cấp một giải pháp "All-in-One" bao gồm từ POS (bán hàng tại quầy), quản lý thực đơn, đặt món công khai qua QR code cho đến Dashboard thống kê dành riêng cho quản lý/chủ doanh nghiệp.
-
-Dự án được xây dựng với kiến trúc Frontend hiện đại, tối ưu hoá trải nghiệm người dùng (UX) và hiệu năng, tạo ra sự khác biệt thông qua giao diện sang trọng, thao tác mượt mà và khả năng mở rộng không giới hạn cho hệ thống nhiều chi nhánh.
+**OmniDine** là frontend React/Vite cho SaaS quản lý nhà hàng. Mỗi chủ có thể quản lý nhiều nhà hàng. Nhân viên làm việc theo quyền tại từng nhà hàng.
 
 ### Key Features
-- 🏬 **Multi-Branch Management**: Quản lý thông tin, nhân sự, và doanh thu của nhiều chi nhánh tập trung trên một nền tảng.
-- 🛒 **Advanced POS System**: Giao diện máy bán hàng hiện đại (Point of Sale), xử lý đơn hàng nhanh chóng, hỗ trợ quản lý sơ đồ bàn (Table Management).
-- 🍔 **Public Ordering**: Portal dành riêng cho khách hàng tự động đặt món qua mã QR (Dine-in) hoặc mua mang về (Takeaway).
-- 📊 **Admin Dashboard**: Hệ thống báo cáo trực quan, quản lý danh mục, món ăn, và theo dõi hiệu suất hoạt động theo thời gian thực.
-- 🛡️ **Role-based Auth**: Cơ chế phân quyền chi tiết (Admin, Manager, Staff) kết hợp xử lý JWT tự động (Refresh token interceptors).
-- 🎨 **Modern & Responsive UI**: Thiết kế tối giản, thân thiện với thiết bị di động, sử dụng Tailwind CSS và các component chất lượng cao từ `shadcn/ui`.
-- ⚡ **Optimized Performance**: SPA (Single Page Application) siêu tốc nhờ sức mạnh của React 19, Vite và quản lý trạng thái tinh gọn bằng Zustand.
+
+[Phạm vi MVP](docs/README.md) gồm các luồng sau.
+
+- Owner tạo và cấu hình nhà hàng, quản lý thực đơn, bàn, nhân viên và xem báo cáo ngày.
+- Owner và Staff dùng POS để phục vụ tại bàn hoặc bán mang đi, nhận yêu cầu QR và thu tiền.
+- Khách xem thực đơn công khai và gửi yêu cầu đầu tiên tại bàn qua QR.
+- Admin quản lý trạng thái tài khoản và nhà hàng trên nền tảng.
 
 ---
 
@@ -94,48 +92,39 @@ Dự án được xây dựng với kiến trúc Frontend hiện đại, tối �
 ## Getting Started
 
 ### Prerequisites
-Để chạy dự án trên máy cá nhân, bạn cần cài đặt sẵn:
-- **Node.js**: Phiên bản 18.x trở lên.
-- **Package Manager**: Khuyến nghị sử dụng **pnpm** (như trong lockfile của dự án).
 
-```bash
-# Cài đặt pnpm (nếu chưa có)
-npm install -g pnpm
-```
+Dùng Node.js 22.20.0 và pnpm 10.10.0 để đồng bộ với BE. Khi chạy tích hợp, khởi động API local và kiểm tra [readiness](http://localhost:3000/health/ready).
 
 ### Installation
 
-1. **Clone dự án về máy:**
-   ```bash
-   git clone https://github.com/dinhdev-nu/multi-restaurant-management.git
-   cd multi-restaurant-management-ver2
-   ```
+Nếu chưa có repo, chạy các lệnh sau.
 
-2. **Cài đặt các gói phụ thuộc (Dependencies):**
-   ```bash
-   pnpm install
-   ```
+```bash
+git clone https://github.com/dinhdev-nu/omnidine-web.git OmniDine-UI-Vite
+cd OmniDine-UI-Vite
+```
 
-3. **Cấu hình biến môi trường:**
-   - Tạo file `.env` ở thư mục gốc (hoặc copy từ `.env.example` nếu có).
-   - Thiết lập các biến cấu hình cần thiết:
-     ```env
-     VITE_API_URL=http://localhost:3000/api  # Thay thế bằng URL Backend của bạn
-     ```
+Từ thư mục gốc FE, chạy `pnpm install --frozen-lockfile`. Nếu chưa có `.env`, sao chép từ `.env.example`. Khi gọi trực tiếp BE local, dùng cấu hình sau.
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+Chỉ dùng tiền tố `/api` khi đã cấu hình reverse proxy tương ứng. Các biến `VITE_*` được đưa vào ứng dụng trình duyệt, chỉ dùng cho cấu hình công khai.
 
 ### Running
 
-Khởi động development server:
 ```bash
-pnpm run dev
+pnpm dev
 ```
-Truy cập `http://localhost:5173` (hoặc port hiển thị trên terminal) để xem ứng dụng.
+
+Mở `http://localhost:4028`. Nếu Vite chọn cổng khác, kiểm tra origin được BE cho phép trước khi thử đăng nhập.
 
 ---
 
 ## Project Structure
 
-Cấu trúc dự án tuân theo mô hình Feature-based kết hợp với phân chia kĩ thuật để dễ dàng quản lý (Scale-friendly):
+Cấu trúc đích theo feature và quy ước khi phát triển được dẫn trong [tài liệu FE](docs/README.md).
 
 <p align="center">
     <img src="./public/project-structure.png" alt="OmniDine Banner" />

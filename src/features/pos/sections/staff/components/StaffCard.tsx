@@ -9,7 +9,7 @@ import type {
   StaffSummary,
 } from "@/types/domain/staff"
 
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 
 export type StaffListItem = StaffSummary
 

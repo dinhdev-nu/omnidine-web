@@ -2,10 +2,10 @@ import React, { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import OrderFilters from './components/OrderFilters';
 import OrderTable from './components/OrderTable';
-import Button from '../../ui/Button';
-import Icon from '../../ui/AppIcon';
+import Button from '@/components/ui/ordering-button';
+import Icon from '@/components/AppIcon';
 import { useOrderManagement } from './hooks/useOrderManagement';
-import { POS_BASE_PATH } from '@/routes/pos-route-config';
+import { POS_BASE_PATH } from '@/routes/paths';
 import type { Order } from '@/types/domain/order';
 
 // ─── Component ────────────────────────────────────────────────────────────────

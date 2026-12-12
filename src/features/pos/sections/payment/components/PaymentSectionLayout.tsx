@@ -1,5 +1,5 @@
-import Icon from "../../../ui/AppIcon"
-import Button from "../../../ui/Button"
+import Icon from "@/components/AppIcon"
+import Button from "@/components/ui/ordering-button"
 
 import CardPaymentForm from "./CardPaymentForm"
 import CashPaymentForm from "./CashPaymentForm"

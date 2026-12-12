@@ -2,6 +2,7 @@ import { ChevronRight, CirclePlus, Store, type LucideIcon } from "lucide-react"
 import { NavLink } from "react-router-dom"
 
 import { cn } from "@/lib/utils"
+import { RESTAURANT_ONBOARDING_ROUTE_PATH, WORKSPACE_PATH } from "@/routes/paths"
 
 interface SidebarNavItem {
     id: string
@@ -11,8 +12,8 @@ interface SidebarNavItem {
 }
 
 const MANAGEMENT_NAV_ITEMS: SidebarNavItem[] = [
-    { id: "restaurants", label: "Nhà hàng", icon: Store, href: "/settings/manage/restaurants" },
-    { id: "add-restaurant", label: "Thêm nhà hàng", icon: CirclePlus, href: "/restaurants/new" },
+    { id: "restaurants", label: "Nhà hàng", icon: Store, href: WORKSPACE_PATH },
+    { id: "add-restaurant", label: "Thêm nhà hàng", icon: CirclePlus, href: RESTAURANT_ONBOARDING_ROUTE_PATH },
 ]
 
 interface SettingsSidebarProps {

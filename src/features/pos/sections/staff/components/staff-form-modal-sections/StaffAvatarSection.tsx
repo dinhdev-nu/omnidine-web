@@ -1,7 +1,7 @@
 import type React from "react"
 import Icon from "@/components/AppIcon"
 import Image from "@/components/AppImage"
-import Button from "../../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import type { StaffFormSectionProps } from "../staff-form-modal.types"
 
 export interface StaffAvatarSectionProps extends Pick<

@@ -1,8 +1,8 @@
 import Icon from "@/components/AppIcon"
 import Image from "@/components/AppImage"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import Button from "../../../ui/Button"
-import Input from "../../../ui/Input"
+import Button from "@/components/ui/ordering-button"
+import { TextField } from "@/components/ui/form-field"
 import { SAMPLE_IMAGES } from "./menu-item-modal.constants"
 import type { MenuItemImageFieldsProps } from "./menu-item-modal.types"
 
@@ -132,7 +132,7 @@ export function MenuItemImageFields({
       ) : (
         <div className="flex max-h-[400px] flex-col gap-3 overflow-y-auto pr-1">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
+            <TextField
               id="menu-item-image-url"
               name="imageUrl"
               label="URL hình ảnh"

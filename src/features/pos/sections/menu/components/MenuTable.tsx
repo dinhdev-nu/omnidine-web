@@ -1,17 +1,13 @@
 import React from "react"
 
 import Icon from "@/components/AppIcon"
+import { formatMoney } from "@/lib/format"
 import Image from "@/components/AppImage"
 import type { MenuItem } from "@/types/domain/menu"
 
-import Button from "../../../ui/Button"
-import { Spinner } from "../../../ui/Spinner"
+import Button from "@/components/ui/ordering-button"
+import { Spinner } from "@/components/ui/spinner"
 import MenuItemCard from "./MenuItemCard"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-})
 
 type ItemAction =
   | "toggle-availability"
@@ -31,8 +27,6 @@ interface MenuTableProps {
   isItemActionPending: (itemId: string, action: ItemAction) => boolean
   onAddItem: () => void
 }
-
-const formatPrice = (price: number): string => currencyFormatter.format(price)
 
 const StatusBadge: React.FC<{ isAvailable: boolean }> = ({ isAvailable }) => (
   <span
@@ -207,7 +201,7 @@ const MenuTable: React.FC<MenuTableProps> = ({
                     </td>
 
                     <td className="p-4 text-sm font-semibold whitespace-nowrap text-primary">
-                      {formatPrice(item.base_price)}
+                      {formatMoney(item.base_price)}
                     </td>
 
                     <td className="p-4">

@@ -1,17 +1,12 @@
 import { type ChangeEvent } from "react"
 
 import Icon from "@/components/AppIcon"
+import { formatMoney } from "@/lib/format"
 import { Textarea } from "@/components/ui/textarea"
-import Button from "@/features/pos/ui/Button"
-import Input from "@/features/pos/ui/Input"
-import Select from "@/features/pos/ui/Select"
+import Button from "@/components/ui/ordering-button"
+import { TextField, NativeSelect } from "@/components/ui/form-field"
 
 import type { CartItem, OrderingUser, TableOption } from "../types"
-
-const currencyFormatter = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-})
 
 interface OrderCartProps {
     cartItems: CartItem[]
@@ -36,9 +31,6 @@ interface OrderCartProps {
 }
 
 const EMPTY_TABLE_OPTIONS: TableOption[] = []
-
-const formatPrice = (price: number): string =>
-    currencyFormatter.format(price)
 
 const OrderCart = ({
     cartItems,
@@ -88,7 +80,7 @@ const OrderCart = ({
 
                 <div className="grid gap-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Select
+                        <NativeSelect
                             name="order-type"
                             label="Loại đơn hàng"
                             value={orderType}
@@ -113,7 +105,7 @@ const OrderCart = ({
                     </div>
 
                     {onTableChange && (
-                        <Select
+                        <NativeSelect
                             name="table-id"
                             label="Chọn bàn"
                             value={selectedTableId ?? ""}
@@ -135,7 +127,7 @@ const OrderCart = ({
                             <div className="min-w-0 flex-1">
                                 <h4 className="text-sm font-medium text-foreground">{item.name}</h4>
                                 <p className="text-xs text-muted-foreground">
-                                    {formatPrice(item.price)} x {item.quantity}
+                                    {formatMoney(item.price)} x {item.quantity}
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center justify-end gap-1">
@@ -172,7 +164,7 @@ const OrderCart = ({
                         </div>
 
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                            <Input
+                            <TextField
                                 type="text"
                                 name={`item-note-${item.id}`}
                                 aria-label={`Ghi chú cho ${item.name}`}
@@ -181,7 +173,7 @@ const OrderCart = ({
                                 onChange={(event) => onUpdateNote(item.id, event.target.value)}
                                 className="text-xs"
                             />
-                            <span className="text-right font-semibold text-primary">{formatPrice(item.price * item.quantity)}</span>
+                            <span className="text-right font-semibold text-primary">{formatMoney(item.price * item.quantity)}</span>
                         </div>
                     </div>
                 ))}
@@ -191,7 +183,7 @@ const OrderCart = ({
                 <p className="text-sm font-medium text-foreground">Thông tin khách hàng</p>
 
                 <div className="flex flex-col gap-2">
-                    <Input
+                    <TextField
                         type="text"
                         name="customer-name"
                         aria-label="Tên khách hàng"
@@ -200,7 +192,7 @@ const OrderCart = ({
                         value={customerName}
                         onChange={(event) => onCustomerNameChange?.(event.target.value)}
                     />
-                    <Input
+                    <TextField
                         type="tel"
                         name="customer-phone"
                         aria-label="Số điện thoại"

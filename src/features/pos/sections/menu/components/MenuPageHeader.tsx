@@ -1,4 +1,4 @@
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import MenuStats from "./MenuStats"
 import type { MenuSectionViewProps } from "./menu-section-content.types"
 

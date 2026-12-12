@@ -2,16 +2,15 @@ import { lazy } from "react"
 import { Navigate, Route } from "react-router-dom"
 
 import {
-  ACCOUNT_SECTION_RELATIVE_PATHS,
-  ACCOUNT_SECTION_ROUTE_PATHS,
+  ACCOUNT_SECTION_PATHS,
   SETTINGS_BASE_PATH,
-} from "@/features/settings/account"
+  WORKSPACE_PATH,
+} from "./paths"
 
 const SettingsLayout = lazy(async () => {
   const module = await import("@/layouts/settings/SettingsLayout")
   return { default: module.SettingsLayout }
 })
-const AccountPage = lazy(() => import("@/pages/settings/AccountPage"))
 const ProfileSection = lazy(async () => {
   const module = await import("@/features/settings/account/ProfileSection")
   return { default: module.ProfileSection }
@@ -30,47 +29,29 @@ const ListRestaurantsSection = lazy(async () => {
   return { default: module.ListRestaurantsSection }
 })
 
-export function SettingRoutes() {
-  return (
+const redirectToProfile = (
+  <Navigate to={ACCOUNT_SECTION_PATHS.profile} replace />
+)
+
+export const settingsRoutes = (
+  <>
+    <Route path="/profile/*" element={redirectToProfile} />
     <Route path={SETTINGS_BASE_PATH} element={<SettingsLayout />}>
+      <Route index element={redirectToProfile} />
       <Route
-        index
-        element={<Navigate to={ACCOUNT_SECTION_ROUTE_PATHS.profile} replace />}
+        path={ACCOUNT_SECTION_PATHS.profile}
+        element={<ProfileSection />}
       />
-
-      <Route path="account" element={<AccountPage />}>
-        <Route
-          index
-          element={
-            <Navigate to={ACCOUNT_SECTION_RELATIVE_PATHS.profile} replace />
-          }
-        />
-        <Route
-          path={ACCOUNT_SECTION_RELATIVE_PATHS.profile}
-          element={<ProfileSection />}
-        />
-        <Route
-          path={ACCOUNT_SECTION_RELATIVE_PATHS.notifications}
-          element={<NotificationSection />}
-        />
-        <Route
-          path={ACCOUNT_SECTION_RELATIVE_PATHS.security}
-          element={<SecuritySection />}
-        />
-        <Route
-          path="*"
-          element={
-            <Navigate to={ACCOUNT_SECTION_RELATIVE_PATHS.profile} replace />
-          }
-        />
-      </Route>
-
-      <Route path="manage/restaurants" element={<ListRestaurantsSection />} />
-
       <Route
-        path="*"
-        element={<Navigate to={ACCOUNT_SECTION_ROUTE_PATHS.profile} replace />}
+        path={ACCOUNT_SECTION_PATHS.notifications}
+        element={<NotificationSection />}
       />
+      <Route
+        path={ACCOUNT_SECTION_PATHS.security}
+        element={<SecuritySection />}
+      />
+      <Route path={WORKSPACE_PATH} element={<ListRestaurantsSection />} />
+      <Route path="*" element={redirectToProfile} />
     </Route>
-  )
-}
+  </>
+)

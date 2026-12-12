@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-import Button from "../../../ui/Button"
+import Button from "@/components/ui/ordering-button"
 import { noopSummaryChange } from "../main-pos.state"
 import type { MainPosState, PosOption } from "../main-pos.state"
 import OrderCart from "./OrderCart"
