@@ -1,6 +1,6 @@
-import { AUTH_ROUTE_PATHS } from "@/routes/paths"
-import { landingLink } from "./landing-link"
 import type { ReactNode } from "react"
+import { LandingEntryLink } from "./LandingEntryLink"
+import { landingLink } from "./landing-link"
 
 type SectionHeadingProps = {
   badge: string
@@ -14,7 +14,6 @@ type PricingPlanBase = {
   name: string
   billing: string
   features: string[]
-  ctaHref: string
 }
 
 type StandardPricingPlan = PricingPlanBase & {
@@ -46,7 +45,6 @@ const PRICING_PLANS: PricingPlan[] = [
       "Báo cáo thống kê cơ bản.",
       "Hỗ trợ kỹ thuật giờ hành chính.",
     ],
-    ctaHref: AUTH_ROUTE_PATHS.register,
   },
   {
     variant: "popular",
@@ -61,7 +59,6 @@ const PRICING_PLANS: PricingPlan[] = [
       "Báo cáo phân tích chuyên sâu.",
       "Hỗ trợ kỹ thuật ưu tiên 24/7.",
     ],
-    ctaHref: AUTH_ROUTE_PATHS.register,
   },
   {
     variant: "standard",
@@ -75,7 +72,6 @@ const PRICING_PLANS: PricingPlan[] = [
       "Phân tích dữ liệu bằng AI.",
       "Cam kết hỗ trợ giải quyết sự cố 24/7.",
     ],
-    ctaHref: AUTH_ROUTE_PATHS.register,
   },
 ]
 
@@ -103,7 +99,7 @@ const FAQS: FaqEntry[] = [
   {
     question: "Tôi cần làm gì để bắt đầu dùng thử?",
     answer:
-      "Rất đơn giản! Chỉ cần nhấn vào nút Đăng ký, làm theo hướng dẫn trong 3 bước để khởi tạo nhà hàng đầu tiên và hệ thống sẽ mở ra giao diện để bạn thiết lập Menu.",
+      "Đăng ký tài khoản, xác minh email bằng mã nhận được rồi đăng nhập. Nếu đã đăng nhập, chọn Nhà hàng của bạn để tiếp tục.",
   },
 ]
 
@@ -209,37 +205,20 @@ function PricingCardBody({ children }: { children: ReactNode }) {
   )
 }
 
-function PricingCardFooter({ children }: { children: ReactNode }) {
+function PricingCardFooter({ popular = false }: { popular?: boolean }) {
   return (
     <footer className="relative flex w-full items-center self-stretch p-8 pt-0">
-      {children}
+      {popular && <PopularPlanGlow />}
+      <LandingEntryLink
+        className={landingLink({
+          variant: popular ? "primary" : "secondary",
+          size: "large",
+          className: "z-10 w-full",
+        })}
+      >
+        {popular ? "Đăng ký dùng thử" : "Bắt đầu ngay"}
+      </LandingEntryLink>
     </footer>
-  )
-}
-
-function DefaultPlanCta({ href }: { href: string }) {
-  return (
-    <a
-      className={landingLink({
-        variant: "secondary",
-        size: "large",
-        className: "z-10 w-full",
-      })}
-      href={href}
-    >
-      Bắt đầu ngay
-    </a>
-  )
-}
-
-function AccentPlanCta({ href }: { href: string }) {
-  return (
-    <a
-      className={landingLink({ size: "large", className: "z-10 w-full" })}
-      href={href}
-    >
-      Đăng ký dùng thử
-    </a>
   )
 }
 
@@ -295,9 +274,7 @@ function StandardPricingCard({ plan }: { plan: StandardPricingPlan }) {
       <PricingCardBody>
         <PlanFeatureList features={plan.features} />
       </PricingCardBody>
-      <PricingCardFooter>
-        <DefaultPlanCta href={plan.ctaHref} />
-      </PricingCardFooter>
+      <PricingCardFooter />
     </PricingCard>
   )
 }
@@ -317,10 +294,7 @@ function PopularPricingCard({ plan }: { plan: PopularPricingPlan }) {
       <PricingCardBody>
         <PlanFeatureList features={plan.features} />
       </PricingCardBody>
-      <PricingCardFooter>
-        <PopularPlanGlow />
-        <AccentPlanCta href={plan.ctaHref} />
-      </PricingCardFooter>
+      <PricingCardFooter popular />
     </PricingCard>
   )
 }

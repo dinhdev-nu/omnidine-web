@@ -1,4 +1,4 @@
-import { AUTH_ROUTE_PATHS, GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
+import { LandingEntryLink } from "../LandingEntryLink"
 import { landingLink } from "../landing-link"
 import {
   COLLABORATION_FEATURES,
@@ -61,13 +61,10 @@ export function ManagementFeaturesSection() {
           <ManagementFeatureCard key={feature.title} feature={feature} />
         ))}
       </div>
-      <div className="flex items-center justify-center gap-3 md:order-3">
-        <a
-          className={landingLink({ size: "large" })}
-          href={AUTH_ROUTE_PATHS.register}
-        >
+      <div className="flex flex-wrap items-center justify-center gap-3 md:order-3">
+        <LandingEntryLink className={landingLink({ size: "large" })}>
           Đăng ký dùng thử
-        </a>
+        </LandingEntryLink>
         <a
           className={landingLink({ variant: "secondary", size: "large" })}
           href="#features"
@@ -91,10 +88,8 @@ export function PerformanceCalloutSection() {
             Xoá bỏ hoàn toàn điểm nghẽn bằng nghiệp vụ quản lý hiện đại.
           </p>
         </div>
-        <div className="grid grid-cols-2 items-center gap-2 md:flex lg:flex-col">
-          <a className={landingLink()} href={AUTH_ROUTE_PATHS.register}>
-            Đăng ký
-          </a>
+        <div className="flex flex-wrap items-center justify-center gap-2 lg:flex-col">
+          <LandingEntryLink className={landingLink()}>Đăng ký</LandingEntryLink>
           <a className={landingLink({ variant: "secondary" })} href="#support">
             Hỗ trợ
           </a>
@@ -158,13 +153,10 @@ export function ProductivitySection() {
               xử lý hàng trăm đơn hàng một cách nhanh chóng.
             </p>
           </div>
-          <div className="flex items-center gap-3 md:order-3">
-            <a
-              className={landingLink({ size: "large" })}
-              href={GUEST_RESTAURANTS_ROUTE_PATH}
-            >
-              Trải nghiệm
-            </a>
+          <div className="flex flex-wrap items-center gap-3 md:order-3">
+            <LandingEntryLink className={landingLink({ size: "large" })}>
+              Đăng ký dùng thử
+            </LandingEntryLink>
             <a
               className={landingLink({ variant: "secondary", size: "large" })}
               href="#features"
@@ -201,10 +193,8 @@ export function FinalCalloutSection() {
             Mọi tính năng mạnh mẽ được hội tụ trong một hệ thống vận hành.
           </p>
         </div>
-        <div className="relative z-10 flex items-center gap-2">
-          <a className={landingLink()} href={AUTH_ROUTE_PATHS.register}>
-            Đăng ký
-          </a>
+        <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
+          <LandingEntryLink className={landingLink()}>Đăng ký</LandingEntryLink>
           <a className={landingLink({ variant: "secondary" })} href="#features">
             Tìm hiểu thêm
           </a>

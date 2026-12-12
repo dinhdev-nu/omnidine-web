@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { RouteLoadError } from "@/components/navigation/RouteLoadError"
 import { Spinner } from "@/components/ui/spinner"
 import { useSessionStore } from "@/stores/session-store"
@@ -33,9 +34,22 @@ function GuestOrderingContent(props: GuestOrderingProps) {
 }
 
 export default function GuestOrderingScreen(props: GuestOrderingProps) {
-  const userId = useSessionStore((state) => state.user?.id)
+  const generation = useSessionStore((state) => state.sessionGeneration)
+  const restoring = useSessionStore(
+    (state) =>
+      !state.user &&
+      (state.status === "initializing" || state.status === "unavailable")
+  )
+  // Bind the existing public draft on first resolution. Later session changes reset it.
+  const [firstSession, setFirstSession] = useState(
+    restoring ? undefined : generation
+  )
+  if (firstSession === undefined && !restoring) setFirstSession(generation)
+
   const scope = JSON.stringify([
-    userId,
+    firstSession === undefined || generation === firstSession
+      ? null
+      : generation,
     props.restaurantSlug,
     props.tableQrCode,
   ])

@@ -200,6 +200,17 @@ const isRestaurantCurrentlyOpen = (
   return currentMinutes >= openMinutes && currentMinutes < closeMinutes
 }
 
+const NO_ARGS: [] = []
+
+function usePublicRead<T>(read: (key: string) => Promise<T>, key?: string) {
+  // Share the same GET across StrictMode effect restarts, only for this mounted route.
+  const load = useMemo(() => {
+    let pending: Promise<T> | undefined
+    return () => (pending ??= read(key ?? ""))
+  }, [read, key])
+  return useFetch(load, NO_ARGS, { enabled: !!key })
+}
+
 export interface GuestOrderingProps {
   tableQrCode?: string
   restaurantSlug?: string
@@ -212,33 +223,20 @@ export function useGuestOrderingController({
   const user = useSessionStore((state) =>
     state.status === "authenticated" ? state.user : null
   )
-  const tableFetchArgs = useMemo<[string]>(
-    () => [tableQrCode ?? ""],
-    [tableQrCode]
-  )
-
-  // --- API Data Fetching ---
   const {
     data: tableData,
     error: tableError,
     isLoading: isTableLoading,
-  } = useFetch(getPublicTableByQrCode, tableFetchArgs, {
-    enabled: !!tableQrCode,
-  })
+  } = usePublicRead(getPublicTableByQrCode, tableQrCode)
 
   const isTableFixed = !!tableQrCode
   const resolvedSlug = tableData?.restaurant?.slug || propRestaurantSlug
   const initialTable = tableData?.table_id || null
-  const menuFetchArgs = useMemo<[string]>(
-    () => [resolvedSlug ?? ""],
-    [resolvedSlug]
-  )
-
   const {
     data: menuData,
     error: menuError,
     isLoading: isMenuLoading,
-  } = useFetch(getPublicMenu, menuFetchArgs, { enabled: !!resolvedSlug })
+  } = usePublicRead(getPublicMenu, resolvedSlug)
 
   const restaurantId = menuData?.restaurant?.id ?? null
 
