@@ -20,6 +20,7 @@ interface Snapshot<T> {
   loading: boolean
   data: T | null
   error: AppError | null
+  failures: number
 }
 
 // A memoized loader identifies the current restaurant or list query.
@@ -27,7 +28,8 @@ interface Snapshot<T> {
 export function useResource<T>(
   load: Loader<T> | null,
   retainOnError = false,
-  access: "session" | "public" = "session"
+  access: "session" | "public" = "session",
+  pollIntervalMs = 0
 ) {
   const generation = useSessionStore((state) =>
     access === "public" ? null : state.sessionGeneration
@@ -43,7 +45,7 @@ export function useResource<T>(
     result?.load === load && result.generation === generation ? result : null
 
   const read = useCallback(
-    async (force: boolean) => {
+    async (force: boolean, background = false) => {
       const scope = active.current
       if (
         !load ||
@@ -58,15 +60,23 @@ export function useResource<T>(
       const request = new AbortController()
       scope.pending = request
       const valid = () => !request.signal.aborted && inSession(generation)
-      setResult((prev) =>
-        prev?.load === load && prev.generation === generation
-          ? { ...prev, loading: true }
-          : prev
-      )
+      if (!background)
+        setResult((prev) =>
+          prev?.load === load && prev.generation === generation
+            ? { ...prev, loading: true }
+            : prev
+        )
       try {
         const data = await load(request.signal)
         if (!valid()) return null
-        setResult({ load, generation, data, loading: false, error: null })
+        setResult({
+          load,
+          generation,
+          data,
+          loading: false,
+          error: null,
+          failures: 0,
+        })
         return data
       } catch (cause) {
         if (!valid()) return null
@@ -81,6 +91,10 @@ export function useResource<T>(
           generation,
           loading: false,
           error,
+          failures:
+            prev?.load === load && prev.generation === generation
+              ? prev.failures + 1
+              : 1,
           data:
             retainOnError &&
             canRetry(error) &&
@@ -106,20 +120,43 @@ export function useResource<T>(
     }
     active.current = scope
     const reload = () => {
-      if (active.current === scope) void read(false)
+      if (active.current === scope && !document.hidden && navigator.onLine)
+        void read(false)
     }
     // A StrictMode effect that has already been cleaned up must not dispatch.
-    queueMicrotask(reload)
+    queueMicrotask(() => {
+      if (active.current === scope) void read(false)
+    })
+    document.addEventListener("visibilitychange", reload)
     window.addEventListener("focus", reload)
     window.addEventListener("online", reload)
     return () => {
       scope.pending?.abort()
+      document.removeEventListener("visibilitychange", reload)
       active.current = null
       window.removeEventListener("focus", reload)
       window.removeEventListener("online", reload)
     }
   }, [load, read])
 
+  // Schedule from the last settled read so a slow response cannot overlap
+  // the next poll. Returning to the tab or network triggers a fresh read.
+  useEffect(() => {
+    if (!pollIntervalMs || !current || current.loading) return
+    if (current.error && !canRetry(current.error)) return
+    const delay = Math.max(
+      current.error?.status === 429
+        ? (current.error.retryAfter ?? 60) * 1000
+        : 0,
+      Math.min(30_000, pollIntervalMs * 2 ** current.failures)
+    )
+    const timer = window.setTimeout(() => {
+      if (!document.hidden && navigator.onLine) void read(false, true)
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [pollIntervalMs, current, read])
+
+  const revalidate = useCallback(() => read(false), [read])
   const refresh = useCallback(() => read(true), [read])
   const replace = useCallback(
     (data: T) => {
@@ -129,7 +166,14 @@ export function useResource<T>(
       scope.pending?.abort()
       scope.pending = null
       scope.retryAt = 0
-      setResult({ load, generation, data, loading: false, error: null })
+      setResult({
+        load,
+        generation,
+        data,
+        loading: false,
+        error: null,
+        failures: 0,
+      })
     },
     [generation, load]
   )
@@ -141,6 +185,7 @@ export function useResource<T>(
     retryable: !!current?.error && canRetry(current.error),
     retryIn: current?.error?.status === 429 ? seconds : 0,
     refresh,
+    revalidate,
     replace,
     isCurrent: () => active.current?.load === load && inSession(generation),
   }
