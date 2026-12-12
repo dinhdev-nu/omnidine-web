@@ -18,6 +18,7 @@ interface Props {
 export default function StaffSection({ restaurantId, slug }: Props) {
   const {
     list,
+    inaccessible,
     page,
     setPage,
     status,
@@ -35,6 +36,27 @@ export default function StaffSection({ restaurantId, slug }: Props) {
   const action = selected && staffAction(selected)
   const { data, loading } = list
   const locked = !!list.retryIn || saving
+  const feedback = list.error ? (
+    <div role="alert" className="space-y-3 text-sm">
+      <p>
+        {list.retryable
+          ? "Không thể tải danh sách nhân viên."
+          : "Không thể truy cập danh sách nhân viên của nhà hàng này."}
+      </p>
+      {list.retryable && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={loading || locked}
+          onClick={() => void list.refresh()}
+        >
+          {list.retryIn ? `Thử lại sau ${list.retryIn}s` : "Thử lại"}
+        </Button>
+      )}
+    </div>
+  ) : seconds > 0 ? (
+    <p role="alert">Bạn thao tác quá nhanh. Thử lại sau {seconds}s.</p>
+  ) : null
 
   return (
     <section
@@ -48,7 +70,11 @@ export default function StaffSection({ restaurantId, slug }: Props) {
         >
           Quản lý nhân viên
         </h2>
-        <InviteStaffForm blocked={blocked} saving={saving} invite={save} />
+        {!inaccessible && (
+          <InviteStaffForm blocked={blocked} saving={saving} invite={save}>
+            {feedback}
+          </InviteStaffForm>
+        )}
       </header>
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3 sm:p-4">
@@ -103,29 +129,9 @@ export default function StaffSection({ restaurantId, slug }: Props) {
         )}
       </div>
 
-      {seconds > 0 ? (
-        <p role="alert">Bạn thao tác quá nhanh. Thử lại sau {seconds}s.</p>
-      ) : (
-        error && <p role="alert">{error}</p>
-      )}
-      {list.error ? (
-        <div role="alert" className="space-y-3 py-8 text-center">
-          <p>
-            {list.retryable
-              ? "Không thể tải danh sách nhân viên."
-              : "Không thể truy cập danh sách nhân viên của nhà hàng này."}
-          </p>
-          {list.retryable && (
-            <Button
-              variant="outline"
-              disabled={loading || locked}
-              onClick={() => void list.refresh()}
-            >
-              {list.retryIn ? `Thử lại sau ${list.retryIn}s` : "Thử lại"}
-            </Button>
-          )}
-        </div>
-      ) : !data ? (
+      {feedback}
+      {error && <p role="alert">{error}</p>}
+      {list.error ? null : !data ? (
         <div
           role="status"
           className="flex items-center justify-center gap-3 py-10"
@@ -191,10 +197,13 @@ export default function StaffSection({ restaurantId, slug }: Props) {
           title={action.label}
           message={`${selected.user.full_name} (${selected.user.email}). ${action.message}`}
           variant={action.target === "inactive" ? "danger" : "default"}
-          isLoading={saving || loading}
+          isLoading={saving}
+          confirmDisabled={blocked}
           onClose={() => setSelected(null)}
           onConfirm={() => void save(selected)}
-        />
+        >
+          {feedback}
+        </ConfirmationDialog>
       )}
     </section>
   )

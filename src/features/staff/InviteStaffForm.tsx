@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 import {
   Dialog,
   DialogClose,
@@ -11,14 +11,16 @@ import {
 } from "@/components/ui/dialog"
 import { TextField } from "@/components/ui/form-field"
 import Button from "@/components/ui/ordering-button"
+import type { StaffSaveResult } from "./useStaff"
 
 interface Props {
   blocked: boolean
   saving: boolean
-  invite: (email: string) => Promise<string | undefined>
+  invite: (email: string) => Promise<StaffSaveResult>
+  children?: ReactNode
 }
 
-export function InviteStaffForm({ blocked, saving, invite }: Props) {
+export function InviteStaffForm({ blocked, saving, invite, children }: Props) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -26,9 +28,10 @@ export function InviteStaffForm({ blocked, saving, invite }: Props) {
     event.preventDefault()
     if (blocked) return
     const email = String(new FormData(event.currentTarget).get("email")).trim()
-    const problem = await invite(email)
-    if (problem) setError(problem)
-    else setOpen(false)
+    setError(undefined)
+    const result = await invite(email)
+    if (result === "saved" || result === "denied") setOpen(false)
+    else setError(result?.message)
   }
 
   return (
@@ -80,6 +83,7 @@ export function InviteStaffForm({ blocked, saving, invite }: Props) {
             onChange={() => setError(undefined)}
             className="border-muted-foreground/80 bg-card"
           />
+          {children}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" disabled={saving}>

@@ -11,6 +11,12 @@ import { toAppError } from "@/services/core/error"
 import { inviteStaff, listStaff, setStaffStatus } from "./staff.api"
 import { staffAction, staffError } from "./staff"
 
+export type StaffSaveResult =
+  | "saved"
+  | "denied"
+  | { message: string }
+  | undefined
+
 export function useStaff(restaurantId: string, slug: string) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<Membership["status"]>()
@@ -27,14 +33,17 @@ export function useStaff(restaurantId: string, slug: string) {
     },
     [restaurantId, slug, page, status]
   )
-  const list = useResource(load)
+  const list = useResource(load, false, "session", {
+    rateKey: "staff/" + restaurantId,
+  })
   const blocked = saving || !!seconds || list.loading || !list.data
   const totalPages = list.data?.pagination.total_pages
   if (!saving && totalPages !== undefined && page > Math.max(1, totalPages)) {
     setPage(Math.max(1, totalPages))
   }
 
-  if (selected && list.error && !saving) setSelected(null)
+  const inaccessible = !!list.error && !list.retryable
+  if (selected && inaccessible) setSelected(null)
 
   function filter(next?: Membership["status"]) {
     setError("")
@@ -42,7 +51,7 @@ export function useStaff(restaurantId: string, slug: string) {
     setPage(1)
   }
 
-  async function save(change: Membership | string) {
+  async function save(change: Membership | string): Promise<StaffSaveResult> {
     if (submitting.current || blocked || !list.isCurrent()) return
     if (typeof change !== "string" && change.restaurant_id !== restaurantId)
       return
@@ -87,6 +96,7 @@ export function useStaff(restaurantId: string, slug: string) {
               : "Đã rút lời mời."
         )
       }
+      return "saved"
     } catch (cause) {
       if (!list.isCurrent()) return
       const failure = toAppError(cause)
@@ -97,9 +107,13 @@ export function useStaff(restaurantId: string, slug: string) {
       }
       const inviting = typeof change === "string"
       const message = staffError(failure, inviting)
-      if (inviting && failure.status === 400) {
-        refresh = false
-        return message
+      if (failure.status === 403 || failure.status === 404) {
+        setError(message)
+        return "denied"
+      }
+      if (inviting) {
+        refresh = failure.status !== 400
+        return { message }
       }
       setError(message)
     } finally {
@@ -114,6 +128,7 @@ export function useStaff(restaurantId: string, slug: string) {
 
   return {
     list,
+    inaccessible,
     page,
     setPage,
     status,
