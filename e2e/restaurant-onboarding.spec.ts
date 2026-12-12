@@ -132,20 +132,33 @@ test("recover a lost creation, configure independently and archive the correct r
   await expect(field("description")).toHaveValue("Món Huế")
   await expect(page.getByRole("alert")).toHaveCount(0)
 
-  const category = await request.post(resource + "/menu/categories", {
-    headers,
-    data: { name: "Món chính" },
+  await test.step("create the first category and item from the owner's dashboard", async () => {
+    await link("Quản lý thực đơn").click()
+    await button("Thêm danh mục").click()
+    const dialog = page.getByRole("dialog")
+    await dialog.locator("#category-name").fill("Món chính")
+    await dialog
+      .getByRole("button", { name: "Thêm danh mục", exact: true })
+      .click()
+    await expect(dialog).toHaveCount(0)
+    await button("Thêm món mới").first().click()
+    await dialog.locator("#menu-item-name").fill("Bún bò")
+    await dialog.locator("#menu-item-price").fill("45100")
+    await dialog
+      .locator("#menu-item-category")
+      .selectOption({ label: "Món chính" })
+    const created = page.waitForResponse(
+      (r) =>
+        r.url() === resource + "/menu/items" && r.request().method() === "POST"
+    )
+    await dialog.getByRole("button", { name: "Thêm mới", exact: true }).click()
+    expect((await created).status()).toBe(201)
+    await expect(dialog).toHaveCount(0)
+    await link("Cài đặt nhà hàng").click()
   })
-  expect(category.status()).toBe(201)
-  const item = await request.post(resource + "/menu/items", {
-    headers,
-    data: {
-      category_id: (await category.json()).data.id,
-      name: "Bún bò",
-      base_price: 45000,
-    },
-  })
-  expect(item.status()).toBe(201)
+  await field("tax_rate").fill("8,5")
+  await field("service_charge_rate").fill("2,5")
+  expect(await save()).toEqual({ tax_rate: 0.085, service_charge_rate: 0.025 })
   await button("Bật nhận đơn").click()
   await expect(button("Tắt nhận đơn")).toBeEnabled()
   await expect(button("Công khai thực đơn")).toBeVisible()
@@ -168,6 +181,37 @@ test("recover a lost creation, configure independently and archive the correct r
     ? button("Mở giỏ hàng, 1 món")
     : button("Tăng số lượng Bún bò")
   await expect(cartItem).toBeVisible()
+  await test.step("preserve a cart on receiving changes and render BE rounding", async () => {
+    if (isMobile) await cartItem.click()
+    const cart = isMobile
+      ? page.getByRole("dialog")
+      : page.getByRole("complementary", { name: "Giỏ hàng" })
+    await expect(cart).toContainText("VAT (8,5%)")
+    await expect(cart).toContainText("Phí phục vụ (2,5%)")
+    await expect(cart).toContainText(/50\.062\s*₫/)
+    if (isMobile) await button("Đóng giỏ hàng").click()
+    await button("Tắt nhận đơn").click()
+    await expect(button("Bật nhận đơn")).toBeEnabled()
+    await expect(add).toBeDisabled()
+    await expect(cartItem).toBeVisible()
+    await button("Bật nhận đơn").click()
+    await expect(button("Tắt nhận đơn")).toBeEnabled()
+    await expect(add).toBeEnabled()
+    await expect(cartItem).toBeVisible()
+  })
+  if (isMobile) {
+    await test.step("dismiss mobile dialogs at desktop width without leaving a modal overlay", async () => {
+      for (const open of [button("Mở menu điều hướng"), cartItem]) {
+        await open.click()
+        await expect(page.getByRole("dialog")).toBeVisible()
+        await page.setViewportSize({ width: 1366, height: 800 })
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+        await add.click({ trial: true })
+        await page.setViewportSize({ width: 390, height: 844 })
+        await expect(cartItem).toBeVisible()
+      }
+    })
+  }
   await page.route(
     api + "/restaurants/" + slug + "/pos/init",
     (route) => route.abort(),
@@ -221,6 +265,33 @@ test("recover a lost creation, configure independently and archive the correct r
     api + "/public/restaurants/" + slug + "/menu",
   ])
   expect(requests.some((url) => url.includes("/tables"))).toBe(false)
+  await guest
+    .getByRole("link", { name: "Mở trang chi tiết " + profile.name })
+    .click()
+  await expect(
+    guest.getByRole("heading", { level: 1, name: profile.name })
+  ).toBeVisible()
+  await expect(guest.getByText("Chưa cập nhật giờ hoạt động.")).toBeVisible()
+  await guest.getByRole("link", { name: "Xem thực đơn" }).click()
+  await expect(guest.getByText("Ngừng nhận đơn", { exact: true })).toBeVisible()
+  const response = await request.patch(resource + "/online-orders", {
+    headers,
+    data: { accepts_orders: true },
+  })
+  expect(response.status()).toBe(200)
+  await guest.evaluate("window.dispatchEvent(new Event('focus'))")
+  await expect(guest.getByText("Đang nhận đơn", { exact: true })).toBeVisible()
+  const hidden = await request.patch(resource + "/publish", {
+    headers,
+    data: { is_published: false },
+  })
+  expect(hidden.status()).toBe(200)
+  await guest.context().setOffline(true)
+  await guest.context().setOffline(false)
+  await expect(guest.getByRole("alert")).toContainText(
+    "Không tìm thấy thực đơn"
+  )
+  await expect(guest.getByRole("heading", { name: "Bún bò" })).toHaveCount(0)
   await guest.close()
   await link("Trang trước").click()
   await page

@@ -1,9 +1,25 @@
 import { randomUUID } from "node:crypto"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { api, apiLogin, createAccount, login } from "./helpers"
 
 const workspace = "/settings/manage/restaurants"
 type Membership = { id: string; version: number }
+
+async function holdNext(page: Page, url: string) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    url,
+    async (route) => {
+      await gate
+      await route.continue()
+    },
+    { times: 1 }
+  )
+  return { release, sent: page.waitForRequest(url) }
+}
 
 test("only the current invitation grants POS access and the workspace follows the signed-in account", async ({
   page,
@@ -106,24 +122,19 @@ test("only the current invitation grants POS access and the workspace follows th
   await page.getByRole("link", { name: "Lời mời", exact: true }).click()
   // Let the workspace GET finish before the membership is committed.
   const respondUrl = "**/users/me/invitations/" + current.id + "/respond"
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(
-    respondUrl,
-    async (route) => {
-      await gate
-      await route.continue()
-    },
-    { times: 1 }
-  )
-  const pending = page.waitForRequest(respondUrl)
+  const gate = await holdNext(page, respondUrl)
   const response = respond(current, "accept")
-  await pending
-  await page.getByRole("link", { name: "Nơi làm việc", exact: true }).click()
-  await expect(noAccess).toBeVisible()
-  release()
+  try {
+    await gate.sent
+    await page.getByRole("link", { name: "Nơi làm việc", exact: true }).click()
+    await expect(noAccess).toBeVisible()
+    await page.getByRole("link", { name: "Hồ sơ", exact: true }).click()
+    await expect(page.locator('[name="full_name"]')).toBeVisible()
+    await page.getByRole("link", { name: "Nhà hàng", exact: true }).click()
+    await expect(noAccess).toBeVisible()
+  } finally {
+    gate.release()
+  }
   const accepted = await response
   expect(accepted.status()).toBe(200)
   const { data: membership }: { data: Membership } = await accepted.json()
@@ -140,6 +151,9 @@ test("only the current invitation grants POS access and the workspace follows th
   ).toHaveCount(0)
   await expect(
     page.getByRole("link", { name: "Cài đặt nhà hàng", exact: true })
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: /^(Bật|Tắt) nhận đơn/ })
   ).toHaveCount(0)
   await switchWorkspace.click()
   await expect(card).toContainText("Nhân viên")
@@ -166,4 +180,108 @@ test("only the current invitation grants POS access and the workspace follows th
     .click()
   await expect(card).toContainText("Chủ nhà hàng")
   await expect(management).toHaveAttribute("href", `/dashboard/${id}`)
+})
+
+test("finish a pending create after leaving the form and reconcile competing owner edits", async ({
+  page,
+  request,
+}) => {
+  const account = await createAccount(request, "Lê Thu")
+  const headers = await apiLogin(request, account)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const link = (name: string) => page.getByRole("link", { name, exact: true })
+  const field = (key: string) => page.locator('[name="' + key + '"]')
+  await page.goto("/restaurants/new")
+  await login(page, account)
+  const profile = {
+    name: "Bếp Hạ",
+    slug: "ha-" + randomUUID().slice(0, 8),
+    address: "2 Lê Lợi",
+    city: "Huế",
+  }
+  for (const [key, value] of Object.entries(profile))
+    await field(key).fill(value)
+
+  const path = api + "/restaurants"
+  const gate = await holdNext(page, path)
+  const pending = page.waitForResponse(path)
+  try {
+    await button("Tạo nhà hàng").click()
+    await gate.sent
+    await link("Về danh sách").click()
+    await expect(link("Sở hữu")).toBeVisible()
+  } finally {
+    gate.release()
+  }
+  const result = await pending
+  expect(result.status()).toBe(201)
+  const {
+    data: { id },
+  } = await result.json()
+  await expect(page.getByRole("article", { name: profile.name })).toBeVisible()
+  await link("Tạo nhà hàng").click()
+  await expect(field("slug")).toHaveValue("")
+  await expect(page).toHaveURL("/restaurants/new")
+
+  const resource = path + "/" + id
+  async function changeTax(rate: number) {
+    const patch = await request.patch(resource, {
+      headers,
+      data: { tax_rate: rate },
+    })
+    expect(patch.status()).toBe(200)
+  }
+  async function revalidate() {
+    const read = page.waitForResponse(
+      (r) => r.url() === resource && r.request().method() === "GET"
+    )
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect((await read).status()).toBe(200)
+    await expect(field("tax_rate")).toBeEnabled()
+  }
+  await changeTax(0.08)
+  await page.goto("/dashboard/" + id)
+  await expect(field("tax_rate")).toHaveValue("8")
+  await field("tax_rate").fill("9")
+  await field("tax_rate").fill("8,00")
+  await changeTax(0.1)
+  await revalidate()
+  await expect(field("tax_rate")).toHaveValue("10")
+  await field("name").fill("Bếp Mùa Hạ")
+  const saved = page.waitForResponse(
+    (r) => r.url() === resource && r.request().method() === "PATCH"
+  )
+  await button("Lưu thay đổi").click()
+  expect((await saved).request().postDataJSON()).toEqual({ name: "Bếp Mùa Hạ" })
+  await field("tax_rate").fill("9")
+  await field("description").fill("Bản nháp")
+  await changeTax(0.12)
+  await revalidate()
+  await expect(button("Lưu thay đổi")).toBeDisabled()
+  await button("Dùng dữ liệu đã lưu").click()
+  await expect(field("tax_rate")).toHaveValue("12")
+  await expect(field("description")).toHaveValue("Bản nháp")
+
+  // An explicit 429 must delay a fresh read, never repeat the mutation.
+  let writes = 0
+  await page.route(resource + "/online-orders", async (route) => {
+    writes++
+    await route.fulfill({
+      status: 429,
+      headers: {
+        "Retry-After": "1",
+        "Access-Control-Expose-Headers": "Retry-After",
+      },
+      json: { status: 429, message: "Too many requests" },
+    })
+  })
+  const checked = page.waitForResponse(
+    (r) => r.url() === resource && r.request().method() === "GET"
+  )
+  await button("Bật nhận đơn").click()
+  await expect(button("Bật nhận đơn")).toBeDisabled()
+  expect((await checked).status()).toBe(200)
+  await expect(button("Bật nhận đơn")).toBeEnabled()
+  expect(writes).toBe(1)
 })
