@@ -348,6 +348,53 @@ test("recover a lost creation, configure independently and archive the correct r
   await link("Trang sau").click()
   await first.getByRole("link", { name: "Quản lý", exact: true }).click()
   await expect(field("name")).toHaveValue(profile.name)
+  if (!isMobile) {
+    await test.step("protect a non-empty category and archive its item without deleting history", async () => {
+      await link("Quản lý thực đơn").click()
+      const dialog = page.getByRole("dialog")
+      await button("Quản lý danh mục").click()
+      await button("Xóa danh mục Món chính").click()
+      const removal = page.waitForResponse(
+        (r) =>
+          r.url().startsWith(resource + "/menu/categories/") &&
+          r.request().method() === "DELETE"
+      )
+      await button("Xóa").click()
+      expect((await removal).status()).toBe(409)
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Danh mục vẫn còn món" })
+      ).toBeVisible()
+      await button("Hủy").click()
+      await expect(dialog).toHaveCount(1)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toHaveCount(0)
+
+      await button("Chỉnh sửa món Bún bò").click()
+      const price = dialog.locator("#menu-item-price")
+      await price.fill("0")
+      await button("Cập nhật").click()
+      await expect(price).toBeFocused()
+      await price.fill("52000")
+      const updated = page.waitForResponse(itemUrl)
+      await button("Cập nhật").click()
+      expect((await updated).request().postDataJSON()).toEqual({
+        base_price: 52000,
+      })
+      await expect(dialog).toHaveCount(0)
+      await button("Lưu trữ món Bún bò").click()
+      const archived = page.waitForResponse(itemUrl)
+      await button("Lưu trữ").click()
+      expect((await archived).status()).toBe(200)
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByText("Bún bò", { exact: true })).toHaveCount(0)
+      await page.locator('[name="availabilityFilter"]').selectOption("archived")
+      await expect(
+        page.getByText("Bún bò", { exact: true }).first()
+      ).toBeVisible()
+      await expect(button("Chỉnh sửa món Bún bò")).toHaveCount(0)
+      await link("Cài đặt nhà hàng").click()
+    })
+  }
   await button("Lưu trữ nhà hàng").click()
   await button("Xác nhận lưu trữ").click()
   await expect(
