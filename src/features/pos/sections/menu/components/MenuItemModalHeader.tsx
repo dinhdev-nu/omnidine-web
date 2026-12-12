@@ -29,8 +29,8 @@ export function MenuItemModalHeader({
           </DialogTitle>
           <DialogDescription className="sr-only">
             {isEditing
-              ? "Cập nhật thông tin, hình ảnh và trạng thái của món ăn."
-              : "Nhập thông tin và hình ảnh cho món ăn mới."}
+              ? "Cập nhật thông tin và trạng thái của món ăn."
+              : "Nhập thông tin cho món ăn mới."}
           </DialogDescription>
         </div>
       </DialogHeader>

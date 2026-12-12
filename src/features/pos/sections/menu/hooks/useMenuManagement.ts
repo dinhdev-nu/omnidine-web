@@ -1,420 +1,201 @@
-import React from "react"
-import { toast } from "sonner"
+import { useCallback, useState } from "react"
 import {
+  trackRestaurantChange,
+  waitForRestaurantChanges,
+} from "@/features/restaurants/restaurant.api"
+import type { Restaurant } from "@/features/restaurants/restaurant.types"
+import { usePageToast } from "@/hooks/usePageToast"
+import { useResource } from "@/hooks/useResource"
+import { isOutcomeUnknown, toAppError } from "@/services/core/error"
+import {
+  archiveMenuItem,
   deleteMenuCategory,
   listMenuItems,
   listMenuCategories,
-  reorderMenuCategories,
-  reorderMenuItems,
-  toggleMenuCategory,
+  updateMenuCategory,
   toggleMenuItemAvailability,
-  toggleMenuItemFeatured,
-  deleteMenuItem,
-  toMenuEndpointError,
-} from "@/services/menu"
-import type {
-  MenuItem,
-  MenuCategoryWithCount,
-  ListMenuItemsQuery,
-} from "@/types/domain/menu"
+} from "@/features/menu/menu.api"
 
-interface PaginationState {
-  page: number
-  limit: number
-  total: number
-  total_pages: number
-}
+type Availability = "all" | "available" | "unavailable"
+type ItemAction = "toggle-availability" | "delete"
+type CategoryAction = "toggle-active" | "delete"
+export type SaveMenu = (
+  write: () => Promise<unknown>,
+  message: string
+) => Promise<boolean>
 
-const DEFAULT_PAGINATION: PaginationState = {
-  page: 1,
-  limit: 50,
-  total: 0,
-  total_pages: 1,
-}
+export function useMenuManagement(
+  { id: restaurantId, slug }: Pick<Restaurant, "id" | "slug">,
+  onMenuChanged: () => void
+) {
+  const toast = usePageToast()
+  const [filterCategory, setFilterCategory] = useState("all")
+  const [filterAvailability, setFilterAvailability] =
+    useState<Availability>("all")
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(50)
+  const [pending, setPending] = useState<string | null>(null)
 
-type ItemAction =
-  | "toggle-availability"
-  | "toggle-featured"
-  | "reorder-up"
-  | "reorder-down"
-  | "delete"
-type CategoryAction = "toggle-active" | "reorder-up" | "reorder-down" | "delete"
-
-export function useMenuManagement(restaurantId: string) {
-  const [isLoadingData, setIsLoadingData] = React.useState(true)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
-
-  // Categories and Items
-  const [categories, setCategories] = React.useState<MenuCategoryWithCount[]>(
-    []
-  )
-  const [items, setItems] = React.useState<MenuItem[]>([])
-
-  // Filters & Pagination
-  const [filterCategory, setFilterCategory] = React.useState<string>("all")
-  const [filterAvailability, setFilterAvailability] = React.useState<
-    "all" | "available" | "unavailable"
-  >("all")
-  const [filterFeatured, setFilterFeatured] = React.useState<
-    "all" | "featured" | "normal"
-  >("all")
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(50)
-  const [pagination, setPagination] =
-    React.useState<PaginationState>(DEFAULT_PAGINATION)
-  const [pendingActions, setPendingActions] = React.useState<
-    Record<string, boolean>
-  >({})
-
-  const getActionKey = React.useCallback(
-    (scope: "item" | "category", action: string, id: string) => {
-      return `${scope}:${action}:${id}`
+  const loadCategories = useCallback(
+    async (signal: AbortSignal) => {
+      await waitForRestaurantChanges(signal, slug)
+      return listMenuCategories(restaurantId, signal)
     },
-    []
+    [restaurantId, slug]
   )
-
-  const setActionPending = React.useCallback(
-    (
-      scope: "item" | "category",
-      action: string,
-      id: string,
-      pending: boolean
-    ) => {
-      const key = getActionKey(scope, action, id)
-      setPendingActions((prev) => {
-        if (pending) return { ...prev, [key]: true }
-        const next = { ...prev }
-        delete next[key]
-        return next
-      })
-    },
-    [getActionKey]
-  )
-
-  const isItemActionPending = React.useCallback(
-    (itemId: string, action: ItemAction) => {
-      return Boolean(pendingActions[getActionKey("item", action, itemId)])
-    },
-    [pendingActions, getActionKey]
-  )
-
-  const isCategoryActionPending = React.useCallback(
-    (categoryId: string, action: CategoryAction) => {
-      return Boolean(
-        pendingActions[getActionKey("category", action, categoryId)]
+  const loadItems = useCallback(
+    async (signal: AbortSignal) => {
+      await waitForRestaurantChanges(signal, slug)
+      return listMenuItems(
+        restaurantId,
+        {
+          page,
+          limit,
+          category_id: filterCategory === "all" ? undefined : filterCategory,
+          is_available:
+            filterAvailability === "all"
+              ? undefined
+              : filterAvailability === "available",
+        },
+        signal
       )
     },
-    [pendingActions, getActionKey]
+    [restaurantId, slug, page, limit, filterCategory, filterAvailability]
   )
+  const categoryList = useResource(loadCategories)
+  const itemList = useResource(loadItems)
+  const categories = categoryList.data ?? []
+  const items = itemList.data?.data ?? []
+  const pagination = itemList.data?.pagination ?? {
+    page,
+    limit,
+    total: 0,
+    total_pages: 1,
+  }
+  const available = items.filter((item) => item.is_available).length
 
-  // Fetch lists
-  const fetchMenuData = React.useCallback(
-    async (silent = false) => {
-      if (!silent) setIsLoadingData(true)
-      try {
-        setLoadError(null)
-        const queryParams: ListMenuItemsQuery = { page, limit }
-        if (filterCategory !== "all") {
-          queryParams.category_id = filterCategory
+  const save = async (
+    target: "category" | "item",
+    write: () => Promise<unknown>,
+    message: string,
+    action = "save"
+  ) => {
+    if (pending || !categoryList.isCurrent()) return false
+    setPending(`${target}:${action}`)
+    let refresh = true
+    try {
+      await trackRestaurantChange(write(), slug)
+      if (categoryList.isCurrent()) toast.success(message)
+    } catch (cause) {
+      const error = toAppError(cause)
+      if (!isOutcomeUnknown(error)) {
+        refresh = error.reason === "ITEM_ARCHIVED" || error.status === 404
+        if (categoryList.isCurrent()) {
+          toast.error(
+            error.reason === "CATEGORY_NOT_EMPTY"
+              ? "Danh mục vẫn còn món. Hãy chuyển hoặc lưu trữ các món trước khi xóa."
+              : error.reason === "ITEM_ARCHIVED"
+                ? "Món này đã được lưu trữ."
+                : error.message
+          )
         }
-        if (filterAvailability !== "all") {
-          queryParams.is_available = filterAvailability === "available"
-        }
-        if (filterFeatured !== "all") {
-          queryParams.is_featured = filterFeatured === "featured"
-        }
-
-        const [cats, itemsRes] = await Promise.all([
-          listMenuCategories(restaurantId, { include_inactive: true }),
-          listMenuItems(restaurantId, queryParams),
-        ])
-        setCategories(cats.data)
-        setItems(itemsRes.data)
-        setPagination(itemsRes.pagination || DEFAULT_PAGINATION)
-      } catch (error) {
-        const endpointError = toMenuEndpointError("list", error)
-        setCategories([])
-        setItems([])
-        setPagination(DEFAULT_PAGINATION)
-        setLoadError(endpointError.message)
-        toast.error(endpointError.message)
-      } finally {
-        if (!silent) setIsLoadingData(false)
+        return refresh
       }
-    },
-    [
-      restaurantId,
-      page,
-      limit,
-      filterCategory,
-      filterAvailability,
-      filterFeatured,
-    ]
-  )
-
-  React.useEffect(() => {
-    void fetchMenuData()
-  }, [fetchMenuData])
-
-  // Computed Stats
-  const menuStats = React.useMemo(() => {
-    const available = items.filter((i) => i.is_available).length
-    return {
-      total: items.length,
-      available,
-      unavailable: items.length - available,
-    }
-  }, [items])
-
-  // Category mappings for easy access
-  const categoryMap = React.useMemo(() => {
-    const map: Record<string, string> = {}
-    for (const cat of categories) {
-      map[cat.id] = cat.name
-    }
-    return map
-  }, [categories])
-
-  // Actions
-  const handleToggleAvailability = async (
-    itemId: string,
-    currentAvailable: boolean
-  ) => {
-    if (isItemActionPending(itemId, "toggle-availability")) return false
-
-    setActionPending("item", "toggle-availability", itemId, true)
-    try {
-      await toggleMenuItemAvailability(restaurantId, itemId, !currentAvailable)
-      toast.success(!currentAvailable ? "Đã kích hoạt món" : "Đã tạm ngưng món")
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("toggle", error).message)
-      return false
-    } finally {
-      setActionPending("item", "toggle-availability", itemId, false)
-    }
-  }
-
-  const handleDeleteItem = async (itemId: string) => {
-    if (isItemActionPending(itemId, "delete")) return false
-
-    setActionPending("item", "delete", itemId, true)
-    try {
-      await deleteMenuItem(restaurantId, itemId)
-      toast.success("Đã xóa món ăn")
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("delete", error).message)
-      return false
-    } finally {
-      setActionPending("item", "delete", itemId, false)
-    }
-  }
-
-  const handleToggleFeatured = async (
-    itemId: string,
-    currentFeatured: boolean
-  ) => {
-    if (isItemActionPending(itemId, "toggle-featured")) return false
-
-    setActionPending("item", "toggle-featured", itemId, true)
-    try {
-      await toggleMenuItemFeatured(restaurantId, itemId, !currentFeatured)
-      toast.success(!currentFeatured ? "Đã đánh dấu nổi bật" : "Đã bỏ nổi bật")
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("toggle featured", error).message)
-      return false
-    } finally {
-      setActionPending("item", "toggle-featured", itemId, false)
-    }
-  }
-
-  const handleReorderItem = async (
-    itemId: string,
-    direction: "up" | "down"
-  ) => {
-    const action: ItemAction =
-      direction === "up" ? "reorder-up" : "reorder-down"
-    if (isItemActionPending(itemId, action)) return false
-
-    const current = items.find((item) => item.id === itemId)
-    if (!current) return false
-
-    const group = items
-      .filter((item) => item.category_id === current.category_id)
-      .toSorted((a, b) => a.sort_order - b.sort_order)
-    const currentIndex = group.findIndex((item) => item.id === itemId)
-    if (currentIndex < 0) return false
-
-    const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1
-    if (targetIndex < 0 || targetIndex >= group.length) return false
-
-    const reordered = [...group]
-    ;[reordered[currentIndex], reordered[targetIndex]] = [
-      reordered[targetIndex],
-      reordered[currentIndex],
-    ]
-
-    setActionPending("item", action, itemId, true)
-    try {
-      await reorderMenuItems(restaurantId, current.category_id, {
-        order: reordered.map((item) => item.id),
-      })
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("reorder item", error).message)
-      return false
-    } finally {
-      setActionPending("item", action, itemId, false)
-    }
-  }
-
-  const handleReorderCategory = async (
-    categoryId: string,
-    direction: "up" | "down"
-  ) => {
-    const action: CategoryAction =
-      direction === "up" ? "reorder-up" : "reorder-down"
-    if (isCategoryActionPending(categoryId, action)) return false
-
-    const ordered = categories.toSorted((a, b) => a.sort_order - b.sort_order)
-    const currentIndex = ordered.findIndex((cat) => cat.id === categoryId)
-    if (currentIndex < 0) return false
-
-    const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1
-    if (targetIndex < 0 || targetIndex >= ordered.length) return false
-
-    const reordered = [...ordered]
-    ;[reordered[currentIndex], reordered[targetIndex]] = [
-      reordered[targetIndex],
-      reordered[currentIndex],
-    ]
-
-    setActionPending("category", action, categoryId, true)
-    try {
-      await reorderMenuCategories(restaurantId, {
-        order: reordered.map((cat) => cat.id),
-      })
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("reorder category", error).message)
-      return false
-    } finally {
-      setActionPending("category", action, categoryId, false)
-    }
-  }
-
-  const handleToggleCategoryActive = async (
-    categoryId: string,
-    isActive: boolean
-  ) => {
-    if (isCategoryActionPending(categoryId, "toggle-active")) return false
-
-    setActionPending("category", "toggle-active", categoryId, true)
-    try {
-      await toggleMenuCategory(restaurantId, categoryId, !isActive)
-      toast.success(!isActive ? "Đã kích hoạt danh mục" : "Đã ẩn danh mục")
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("toggle category", error).message)
-      return false
-    } finally {
-      setActionPending("category", "toggle-active", categoryId, false)
-    }
-  }
-
-  const handleDeleteCategory = async (categoryId: string) => {
-    if (isCategoryActionPending(categoryId, "delete")) return false
-
-    setActionPending("category", "delete", categoryId, true)
-    try {
-      await deleteMenuCategory(restaurantId, categoryId)
-      toast.success("Đã xóa danh mục")
-      if (filterCategory === categoryId) {
-        setFilterCategory("all")
+      if (categoryList.isCurrent()) {
+        toast.warning(
+          "Chưa xác nhận được kết quả. Kiểm tra lại danh sách trước khi thử lại."
+        )
       }
-      await fetchMenuData(true)
-      return true
-    } catch (error) {
-      toast.error(toMenuEndpointError("delete category", error).message)
-      return false
     } finally {
-      setActionPending("category", "delete", categoryId, false)
+      if (refresh) {
+        // POS may still be open in the same restaurant after leaving this screen.
+        onMenuChanged()
+        if (target === "category") await categoryList.refresh()
+        else await itemList.refresh()
+      }
+      setPending(null)
     }
-  }
-
-  const checkCategoryHasActiveItemsInCategory = async (
-    categoryId: string
-  ): Promise<boolean | null> => {
-    try {
-      const result = await listMenuItems(restaurantId, {
-        category_id: categoryId,
-        is_available: true,
-        page: 1,
-        limit: 1,
-      })
-
-      const total = result.pagination.total
-      return total > 0
-    } catch (error) {
-      toast.error(toMenuEndpointError("check category", error).message)
-      return null
-    }
-  }
-
-  const handleCategoryChange = (categoryId: string) => {
-    setFilterCategory(categoryId)
-    setPage(1)
-  }
-
-  const handleAvailabilityChange = (
-    status: "all" | "available" | "unavailable"
-  ) => {
-    setFilterAvailability(status)
-    setPage(1)
-  }
-
-  const handleFeaturedChange = (featured: "all" | "featured" | "normal") => {
-    setFilterFeatured(featured)
-    setPage(1)
+    return true
   }
 
   return {
-    isLoadingData,
-    loadError,
+    isSaving: pending !== null,
+    isLoadingData:
+      (!categoryList.data && categoryList.loading) ||
+      (!itemList.data && itemList.loading),
+    loadError: (categoryList.error ?? itemList.error)?.message,
+    retryIn: Math.max(categoryList.retryIn, itemList.retryIn),
+    retry() {
+      if (categoryList.error) void categoryList.refresh()
+      if (itemList.error) void itemList.refresh()
+    },
     categories,
     items,
     page,
     setPage,
-    limit,
     pagination,
     filterCategory,
     filterAvailability,
-    filterFeatured,
-    handleCategoryChange,
-    handleAvailabilityChange,
-    handleFeaturedChange,
+    handleCategoryChange(id: string) {
+      setFilterCategory(id)
+      setPage(1)
+    },
+    handleAvailabilityChange(status: Availability) {
+      setFilterAvailability(status)
+      setPage(1)
+    },
     setLimit,
-    menuStats,
-    categoryMap,
-    refetch: () => fetchMenuData(true),
-    retry: () => fetchMenuData(false),
-    isItemActionPending,
-    isCategoryActionPending,
-    handleToggleAvailability,
-    handleToggleFeatured,
-    handleReorderItem,
-    handleDeleteItem,
-    handleReorderCategory,
-    handleToggleCategoryActive,
-    handleDeleteCategory,
-    checkCategoryHasActiveItemsInCategory,
+    menuStats: {
+      total: pagination.total,
+      available,
+      unavailable: items.length - available,
+    },
+    categoryMap: Object.fromEntries(
+      categories.map((cat) => [cat.id, cat.name])
+    ),
+    saveCategory: (write: () => Promise<unknown>, message: string) =>
+      save("category", write, message),
+    saveItem: (write: () => Promise<unknown>, message: string) =>
+      save("item", write, message),
+    isSubmittingCategory: pending === "category:save",
+    isSubmittingMenu: pending === "item:save",
+    isItemActionPending: (id: string, action: ItemAction) =>
+      pending === `item:${action}:${id}`,
+    isCategoryActionPending: (id: string, action: CategoryAction) =>
+      pending === `category:${action}:${id}`,
+    handleToggleAvailability: (id: string, available: boolean) =>
+      save(
+        "item",
+        () => toggleMenuItemAvailability(restaurantId, id, !available),
+        available ? "Đã tạm ngưng món" : "Đã kích hoạt món",
+        `toggle-availability:${id}`
+      ),
+    handleDeleteItem: (id: string) =>
+      save(
+        "item",
+        () => archiveMenuItem(restaurantId, id),
+        "Đã lưu trữ món",
+        `delete:${id}`
+      ),
+    handleToggleCategoryActive: (id: string, active: boolean) =>
+      save(
+        "category",
+        () => updateMenuCategory(restaurantId, id, { is_active: !active }),
+        active ? "Đã ẩn danh mục" : "Đã kích hoạt danh mục",
+        `toggle-active:${id}`
+      ),
+    async handleDeleteCategory(id: string) {
+      const ok = await save(
+        "category",
+        () => deleteMenuCategory(restaurantId, id),
+        "Đã xóa danh mục",
+        `delete:${id}`
+      )
+      if (ok && filterCategory === id) {
+        setFilterCategory("all")
+        setPage(1)
+      }
+      return ok
+    },
   }
 }

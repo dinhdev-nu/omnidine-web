@@ -11,6 +11,7 @@ export function ClearCartDialog({
 }) {
   return (
     <ConfirmationDialog
+      className="pos"
       isOpen={isOpen}
       onClose={onClose}
       onConfirm={onConfirm}

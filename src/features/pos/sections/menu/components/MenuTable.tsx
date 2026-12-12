@@ -1,20 +1,16 @@
 import React from "react"
+import { Archive } from "lucide-react"
 
 import Icon from "@/components/AppIcon"
 import { formatMoney } from "@/lib/format"
 import Image from "@/components/AppImage"
-import type { MenuItem } from "@/types/domain/menu"
+import type { MenuItem } from "@/features/menu/menu.types"
 
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
 import MenuItemCard from "./MenuItemCard"
 
-type ItemAction =
-  | "toggle-availability"
-  | "toggle-featured"
-  | "reorder-up"
-  | "reorder-down"
-  | "delete"
+type ItemAction = "toggle-availability" | "delete"
 
 interface MenuTableProps {
   items: MenuItem[]
@@ -22,8 +18,7 @@ interface MenuTableProps {
   onEdit: (item: MenuItem) => void
   onDelete: (id: string) => void
   onToggleAvailability: (id: string, isAvailable: boolean) => void
-  onToggleFeatured: (id: string, isFeatured: boolean) => void
-  onMoveItem: (id: string, direction: "up" | "down") => void
+
   isItemActionPending: (itemId: string, action: ItemAction) => boolean
   onAddItem: () => void
 }
@@ -51,8 +46,7 @@ const MenuTable: React.FC<MenuTableProps> = ({
   onEdit,
   onDelete,
   onToggleAvailability,
-  onToggleFeatured,
-  onMoveItem,
+
   isItemActionPending,
   onAddItem,
 }) => {
@@ -87,7 +81,10 @@ const MenuTable: React.FC<MenuTableProps> = ({
 
   return (
     <>
-      <div className="flex flex-col gap-4 md:hidden" aria-label="Danh sách món ăn">
+      <div
+        className="flex flex-col gap-4 md:hidden"
+        aria-label="Danh sách món ăn"
+      >
         {items.map((item) => (
           <MenuItemCard
             key={item.id}
@@ -96,8 +93,6 @@ const MenuTable: React.FC<MenuTableProps> = ({
             onEdit={onEdit}
             onDelete={onDelete}
             onToggleAvailability={onToggleAvailability}
-            onToggleFeatured={onToggleFeatured}
-            onMoveItem={onMoveItem}
             isItemActionPending={isItemActionPending}
           />
         ))}
@@ -110,60 +105,59 @@ const MenuTable: React.FC<MenuTableProps> = ({
           aria-label="Bảng món ăn, cuộn ngang để xem thêm"
           tabIndex={0}
         >
-          <table className="w-full min-w-[70rem]">
+          <table className="w-full min-w-[52rem]">
             <caption className="sr-only">
               Danh sách món ăn và các thao tác quản lý
             </caption>
             <thead className="border-b border-border bg-muted/50">
               <tr>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="p-4 text-left text-sm font-medium text-foreground"
+                >
                   Món ăn
                 </th>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="p-4 text-left text-sm font-medium text-foreground"
+                >
                   Danh mục
                 </th>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="p-4 text-left text-sm font-medium text-foreground"
+                >
                   Giá
                 </th>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="p-4 text-left text-sm font-medium text-foreground"
+                >
                   Trạng thái
                 </th>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
-                  Nổi bật
-                </th>
-                <th scope="col" className="p-4 text-left text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="p-4 text-left text-sm font-medium text-foreground"
+                >
                   Cập nhật
                 </th>
-                <th scope="col" className="w-80 p-4 text-center text-sm font-medium text-foreground">
+                <th
+                  scope="col"
+                  className="w-40 p-4 text-center text-sm font-medium text-foreground"
+                >
                   Thao tác
                 </th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => {
-                const isMoveUpPending = isItemActionPending(
-                  item.id,
-                  "reorder-up"
-                )
-                const isMoveDownPending = isItemActionPending(
-                  item.id,
-                  "reorder-down"
-                )
-                const isToggleFeaturedPending = isItemActionPending(
-                  item.id,
-                  "toggle-featured"
-                )
                 const isToggleAvailabilityPending = isItemActionPending(
                   item.id,
                   "toggle-availability"
                 )
                 const isDeletePending = isItemActionPending(item.id, "delete")
                 const isAnyPending =
-                  isMoveUpPending ||
-                  isMoveDownPending ||
-                  isToggleFeaturedPending ||
-                  isToggleAvailabilityPending ||
-                  isDeletePending
+                  isToggleAvailabilityPending || isDeletePending
 
                 return (
                   <tr
@@ -173,15 +167,27 @@ const MenuTable: React.FC<MenuTableProps> = ({
                   >
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          <Image
-                            src={item.images?.[0]?.url ?? ""}
-                            alt={item.name}
-                            className="size-full object-cover"
-                          />
+                        <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+                          {item.image_url ? (
+                            <Image
+                              src={item.image_url}
+                              alt={item.name}
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <Icon
+                              name="Utensils"
+                              size={18}
+                              className="text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="max-w-52 truncate text-sm font-medium text-foreground" title={item.name}>
+                          <p
+                            className="max-w-52 truncate text-sm font-medium text-foreground"
+                            title={item.name}
+                          >
                             {item.name}
                           </p>
                           {item.description && (
@@ -208,19 +214,6 @@ const MenuTable: React.FC<MenuTableProps> = ({
                       <StatusBadge isAvailable={item.is_available} />
                     </td>
 
-                    <td className="p-4">
-                      {item.is_featured ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-warning">
-                          <Icon name="Star" size={12} aria-hidden="true" />
-                          Nổi bật
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          Bình thường
-                        </span>
-                      )}
-                    </td>
-
                     <td className="p-4 text-sm whitespace-nowrap text-muted-foreground">
                       {new Date(
                         item.updated_at || item.created_at
@@ -229,65 +222,6 @@ const MenuTable: React.FC<MenuTableProps> = ({
 
                     <td className="p-4">
                       <div className="flex items-center justify-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onMoveItem(item.id, "up")}
-                          disabled={isAnyPending}
-                          aria-label={`Đưa món ${item.name} lên`}
-                          title="Đưa lên"
-                        >
-                          {isMoveUpPending ? (
-                            <Spinner className="size-4" />
-                          ) : (
-                            <Icon name="ChevronUp" size={16} aria-hidden="true" />
-                          )}
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onMoveItem(item.id, "down")}
-                          disabled={isAnyPending}
-                          aria-label={`Đưa món ${item.name} xuống`}
-                          title="Đưa xuống"
-                        >
-                          {isMoveDownPending ? (
-                            <Spinner className="size-4" />
-                          ) : (
-                            <Icon name="ChevronDown" size={16} aria-hidden="true" />
-                          )}
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() =>
-                            onToggleFeatured(item.id, item.is_featured)
-                          }
-                          disabled={isAnyPending}
-                          aria-label={
-                            item.is_featured
-                              ? `Bỏ nổi bật món ${item.name}`
-                              : `Đánh dấu nổi bật món ${item.name}`
-                          }
-                          title={
-                            item.is_featured
-                              ? "Bỏ nổi bật"
-                              : "Đánh dấu nổi bật"
-                          }
-                        >
-                          {isToggleFeaturedPending ? (
-                            <Spinner className="size-4" />
-                          ) : (
-                            <Icon
-                              name={item.is_featured ? "StarOff" : "Star"}
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </Button>
-
                         <Button
                           variant="ghost"
                           size="icon"
@@ -330,15 +264,15 @@ const MenuTable: React.FC<MenuTableProps> = ({
                           variant="ghost"
                           size="icon"
                           onClick={() => onDelete(item.id)}
-                          className="text-error hover:text-error"
+                          className="text-destructive hover:text-destructive"
                           disabled={isAnyPending}
-                          aria-label={`Xóa món ${item.name}`}
-                          title="Xóa"
+                          aria-label={`Lưu trữ món ${item.name}`}
+                          title="Lưu trữ"
                         >
                           {isDeletePending ? (
                             <Spinner className="size-4" />
                           ) : (
-                            <Icon name="Trash2" size={16} aria-hidden="true" />
+                            <Archive size={16} aria-hidden="true" />
                           )}
                         </Button>
                       </div>

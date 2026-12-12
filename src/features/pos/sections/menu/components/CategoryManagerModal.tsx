@@ -2,7 +2,6 @@ import React from "react"
 import type { RefObject } from "react"
 
 import Icon from "@/components/AppIcon"
-import Image from "@/components/AppImage"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -13,22 +12,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { MenuCategoryWithCount } from "@/types/domain/menu"
+import type { MenuCategory } from "@/features/menu/menu.types"
 
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
 
-type CategoryAction = "toggle-active" | "reorder-up" | "reorder-down" | "delete"
+type CategoryAction = "toggle-active" | "delete"
 
 interface CategoryManagerModalProps {
   isOpen: boolean
-  categories: MenuCategoryWithCount[]
-  checkingToggleCategoryId?: string | null
+  categories: MenuCategory[]
   onClose: () => void
-  onEdit: (category: MenuCategoryWithCount) => void
+  onEdit: (category: MenuCategory) => void
   onToggleActive: (categoryId: string, isActive: boolean) => void
   onDelete: (categoryId: string) => void
-  onMove: (categoryId: string, direction: "up" | "down") => void
   isCategoryActionPending: (
     categoryId: string,
     action: CategoryAction
@@ -39,21 +36,16 @@ interface CategoryManagerModalProps {
 const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
   isOpen,
   categories,
-  checkingToggleCategoryId = null,
   onClose,
   onEdit,
   onToggleActive,
   onDelete,
-  onMove,
   isCategoryActionPending,
   returnFocusRef,
 }) => {
   const hasPendingAction = categories.some(
     (category) =>
-      checkingToggleCategoryId === category.id ||
       isCategoryActionPending(category.id, "toggle-active") ||
-      isCategoryActionPending(category.id, "reorder-up") ||
-      isCategoryActionPending(category.id, "reorder-down") ||
       isCategoryActionPending(category.id, "delete")
   )
 
@@ -67,7 +59,7 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/50"
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-3xl"
+        className="pos flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-3xl"
         aria-busy={hasPendingAction}
         onEscapeKeyDown={(event) => {
           if (hasPendingAction) event.preventDefault()
@@ -98,7 +90,7 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                 Quản lý danh mục
               </DialogTitle>
               <DialogDescription className="text-pretty">
-                Sắp xếp, chỉnh sửa hoặc thay đổi trạng thái các danh mục.
+                Chỉnh sửa hoặc thay đổi trạng thái các danh mục.
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -120,7 +112,7 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
           {categories.length === 0 ? (
             <div className="flex min-h-40 flex-col items-center justify-center gap-2 px-4 text-center">
               <Icon
-                name="FolderOpen"
+                name="List"
                 size={36}
                 className="text-muted-foreground"
                 aria-hidden="true"
@@ -132,27 +124,16 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
             </div>
           ) : (
             <ul className="flex flex-col gap-3">
-              {categories.map((category, index) => {
-                const isMoveUpPending = isCategoryActionPending(
+              {categories.map((category) => {
+                const isTogglePending = isCategoryActionPending(
                   category.id,
-                  "reorder-up"
+                  "toggle-active"
                 )
-                const isMoveDownPending = isCategoryActionPending(
-                  category.id,
-                  "reorder-down"
-                )
-                const isTogglePending =
-                  isCategoryActionPending(category.id, "toggle-active") ||
-                  checkingToggleCategoryId === category.id
                 const isDeletePending = isCategoryActionPending(
                   category.id,
                   "delete"
                 )
-                const isAnyPending =
-                  isMoveUpPending ||
-                  isMoveDownPending ||
-                  isTogglePending ||
-                  isDeletePending
+                const isAnyPending = isTogglePending || isDeletePending
 
                 return (
                   <li
@@ -161,29 +142,10 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                     className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="size-11 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
-                        {category.image_url ? (
-                          <Image
-                            src={category.image_url}
-                            alt={category.name}
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-full items-center justify-center">
-                            <Icon
-                              name="Image"
-                              size={16}
-                              className="text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        )}
-                      </div>
-
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <p
-                            className="min-w-0 max-w-full truncate text-sm font-medium text-foreground"
+                            className="max-w-full min-w-0 truncate text-sm font-medium text-foreground"
                             title={category.name}
                           >
                             {category.name}
@@ -196,49 +158,10 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                             {category.is_active ? "Đang bật" : "Đang ẩn"}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {category.item_count || 0} món
-                        </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => onMove(category.id, "up")}
-                        disabled={index === 0 || isAnyPending}
-                        aria-label={`Đưa danh mục ${category.name} lên`}
-                        title="Đưa lên"
-                        className="justify-self-center"
-                      >
-                        {isMoveUpPending ? (
-                          <Spinner className="size-4" />
-                        ) : (
-                          <Icon name="ChevronUp" size={16} aria-hidden="true" />
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => onMove(category.id, "down")}
-                        disabled={
-                          index === categories.length - 1 || isAnyPending
-                        }
-                        aria-label={`Đưa danh mục ${category.name} xuống`}
-                        title="Đưa xuống"
-                        className="justify-self-center"
-                      >
-                        {isMoveDownPending ? (
-                          <Spinner className="size-4" />
-                        ) : (
-                          <Icon
-                            name="ChevronDown"
-                            size={16}
-                            aria-hidden="true"
-                          />
-                        )}
-                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -263,9 +186,7 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                             : `Hiện danh mục ${category.name}`
                         }
                         title={
-                          category.is_active
-                            ? "Ẩn danh mục"
-                            : "Hiện danh mục"
+                          category.is_active ? "Ẩn danh mục" : "Hiện danh mục"
                         }
                         className="justify-self-center"
                       >
@@ -286,7 +207,7 @@ const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                         disabled={isAnyPending}
                         aria-label={`Xóa danh mục ${category.name}`}
                         title="Xóa"
-                        className="justify-self-center text-error hover:text-error"
+                        className="justify-self-center text-destructive hover:text-destructive"
                       >
                         {isDeletePending ? (
                           <Spinner className="size-4" />

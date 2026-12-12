@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto"
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
+import { createAccount, login } from "./helpers"
 import { deliveredOtp } from "./mailpit"
 
 const profile = "/settings/account/profile"
@@ -62,22 +58,6 @@ test("bound refresh conflicts and let the user recover from a temporary outage",
   expect(attempts).toBe(6)
 })
 
-async function createAccount(request: APIRequestContext, name: string) {
-  const email = `f1-${randomUUID()}@omnidine.test`
-  const password = randomUUID()
-  const auth = "http://localhost:3002/auths"
-  const registration = await request.post(`${auth}/register`, {
-    data: { email, password, full_name: name },
-  })
-  expect(registration.status()).toBe(201)
-  const otp = await deliveredOtp(request, email, "Verify your email")
-  const verified = await request.post(`${auth}/verify-otp`, {
-    data: { email, otp },
-  })
-  expect(verified.status()).toBe(200)
-  return { email, password }
-}
-
 // Exercise the actual Vite client in the current tab, without exposing tokens to the test.
 function readProfiles(page: Page, count: number) {
   return page.evaluate(
@@ -99,17 +79,9 @@ test("share one refresh and discard a late 401 after switching accounts", async 
   const alice = await createAccount(request, "An")
   const bob = await createAccount(request, "Bình")
   const name = page.locator('input[name="full_name"]')
-  async function login(user: typeof alice, fullName: string) {
-    await page.locator('input[name="email"]').fill(user.email)
-    await page.locator('input[name="password"]').fill(user.password)
-    await page
-      .locator("form")
-      .getByRole("button", { name: "Đăng nhập", exact: true })
-      .click()
-    await expect(name).toHaveValue(fullName)
-  }
   await page.goto("/auth/login")
-  await login(alice, "An")
+  await login(page, alice)
+  await expect(name).toHaveValue("An")
 
   let reads = 0
   let refreshes = 0
@@ -139,7 +111,8 @@ test("share one refresh and discard a late 401 after switching accounts", async 
   await delayed
   await page.getByRole("button", { name: "Mở menu tài khoản" }).click()
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click()
-  await login(bob, "Bình")
+  await login(page, bob)
+  await expect(name).toHaveValue("Bình")
   gate.release()
   expect(await oldRead).toEqual(["rejected"])
   expect(reads).toBe(5)
@@ -191,9 +164,7 @@ test("a late password reset cannot erase a newer login cookie", async ({
   })
   try {
     await page.getByRole("link", { name: "Đăng nhập", exact: true }).click()
-    await field("email").fill(second.email)
-    await field("password").fill(second.password)
-    await submit("Đăng nhập")
+    await login(page, second)
     await expect(page.locator("form button[type=submit]")).toBeDisabled()
   } finally {
     gate.release()

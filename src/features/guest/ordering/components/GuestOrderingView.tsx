@@ -4,99 +4,77 @@ import Icon from "@/components/AppIcon"
 import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { GuestOrderingLayout } from "@/layouts/guest/GuestOrderingLayout"
 import Button from "@/components/ui/ordering-button"
-import { TextField } from "@/components/ui/form-field"
+import { MenuCatalog } from "@/features/menu/MenuCatalog"
+import { cn } from "@/lib/utils"
 
+import { PublicLoadState } from "../../PublicLoadState"
 import Header from "./Header"
-import MenuCategory from "./MenuCategory"
-import MenuGrid from "./MenuGrid"
 import OrderCart from "./OrderCart"
 
-import type { GuestOrderingController } from "../hooks/useGuestOrderingController"
+import {
+  useGuestOrderingController,
+  type GuestOrderingController,
+  type GuestOrderingProps,
+} from "../hooks/useGuestOrderingController"
 
 interface GuestOrderingViewProps {
   controller: GuestOrderingController
 }
 
-function GuestOrderingHeader({ controller }: GuestOrderingViewProps) {
-  const { isOperational, menuData, resolvedSlug } = controller
-  return (
-    <Header
-      isOperational={isOperational}
-      notifications={[]}
-      restaurantName={menuData?.restaurant?.name || "Nhà hàng"}
-      restaurantLogo={menuData?.restaurant?.logo_url || null}
-      restaurantSlug={resolvedSlug}
-    />
-  )
-}
-
-function GuestOrderingMenuPanel({ controller }: GuestOrderingViewProps) {
+export function GuestOrderingView(props: GuestOrderingProps) {
+  const controller = useGuestOrderingController(props)
   const {
+    menuData,
     showMobileCart,
-    searchQuery,
+    isTableFixed,
     dispatchOrdering,
-    menuItems,
-    categories,
     activeCategory,
-    displayedItems,
+    searchQuery,
     handleAddToCart,
   } = controller
-  return (
+  if (!menuData)
+    return <PublicLoadState label="thực đơn" resource={controller.resource} />
+
+  const menuPanel = (
     <div
-      className={[
-        "bg-surface flex-1 flex-col overflow-hidden border-r border-border",
-        "pl-4 sm:pl-6 lg:pl-8 xl:pl-12", // Added left padding
-        showMobileCart ? "hidden lg:flex" : "flex",
-      ].join(" ")}
+      className={cn(
+        "min-h-0 min-w-0 flex-1",
+        isTableFixed ? "lg:pl-8 xl:pl-12" : "mx-auto w-full max-w-7xl",
+        showMobileCart ? "hidden lg:flex" : "flex"
+      )}
     >
-      <div className="border-b border-border p-4 [@media(max-height:500px)]:p-2">
-        <h1 className="mb-4 text-xl font-semibold text-foreground [@media(max-height:500px)]:mb-2 [@media(max-height:500px)]:text-lg">
-          Thực đơn
-        </h1>
-
-        <div className="relative mb-4 [@media(max-height:500px)]:mb-2">
-          <TextField
-            type="search"
-            name="menu-search"
-            aria-label="Tìm món ăn"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Tìm món theo tên..."
-            value={searchQuery}
-            onChange={(event) =>
-              dispatchOrdering({
-                type: "setSearchQuery",
-                value: event.target.value,
-              })
-            }
-            className="w-full pr-10"
-          />
-          <Icon
-            name="Search"
-            size={18}
-            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground"
-          />
-        </div>
-
-        <h2 className="mb-3 text-lg font-semibold text-foreground [@media(max-height:500px)]:mb-2 [@media(max-height:500px)]:text-base">
-          Danh mục
-        </h2>
-        <MenuCategory
-          categories={[
-            { id: "all", name: "Tất cả", itemCount: menuItems.length },
-            ...categories,
-          ]}
-          activeCategory={activeCategory}
-          onCategoryChange={(value) =>
-            dispatchOrdering({ type: "setActiveCategory", value })
-          }
-        />
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-4">
-        <MenuGrid menuItems={displayedItems} onAddToCart={handleAddToCart} />
-      </div>
+      <MenuCatalog
+        variant="guest"
+        catalog={menuData}
+        activeCategory={activeCategory}
+        searchQuery={searchQuery}
+        onSearchQueryChange={(value) =>
+          dispatchOrdering({ type: "setSearchQuery", value })
+        }
+        onActiveCategoryChange={(value) =>
+          dispatchOrdering({ type: "setActiveCategory", value })
+        }
+        onAddToCart={isTableFixed ? handleAddToCart : undefined}
+        disabled={!controller.isOperational}
+      />
     </div>
+  )
+  return (
+    <>
+      <GuestOrderingLayout
+        header={<Header restaurant={menuData.restaurant} />}
+        menuPanel={menuPanel}
+        cartPanel={
+          isTableFixed && <GuestOrderingCartPanel controller={controller} />
+        }
+        mobileCartButton={
+          isTableFixed && (
+            <GuestOrderingMobileCartButton controller={controller} />
+          )
+        }
+      />
+      {isTableFixed && <GuestOrderingClearCartDialog controller={controller} />}
+    </>
   )
 }
 
@@ -109,15 +87,10 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
     handleRemoveItem,
     handleUpdateNote,
     handleOpenClearCartDialog,
-    selectedOrderType,
-    handleOrderTypeChange,
-    selectedTableId,
-    handleTableChange,
-    tableOptions,
+    tableNumber,
     customerName,
     customerContact,
     orderNotes,
-    isTableFixed,
     isCreatingOrder,
     isOperational,
     handleCreateOrder,
@@ -160,11 +133,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
           onRemoveItem={handleRemoveItem}
           onUpdateNote={handleUpdateNote}
           onClearCart={handleOpenClearCartDialog}
-          orderType={selectedOrderType}
-          onOrderTypeChange={handleOrderTypeChange}
-          selectedTableId={selectedTableId}
-          onTableChange={handleTableChange}
-          tableOptions={tableOptions}
+          tableNumber={tableNumber}
           customerName={customerName}
           onCustomerNameChange={(value) =>
             dispatchOrdering({ type: "setCustomerNameOverride", value })
@@ -180,8 +149,6 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
           onOrderNotesChange={(value) =>
             dispatchOrdering({ type: "setOrderNotes", value })
           }
-          sourceLabel={isTableFixed ? "qr" : "app"}
-          isTableFixed={isTableFixed}
         />
       </div>
 
@@ -244,22 +211,5 @@ function GuestOrderingClearCartDialog({ controller }: GuestOrderingViewProps) {
       onClose={handleCloseClearCartDialog}
       onConfirm={handleConfirmClearCart}
     />
-  )
-}
-
-export function GuestOrderingView({ controller }: GuestOrderingViewProps) {
-  return (
-    <>
-      <GuestOrderingLayout
-        header={<GuestOrderingHeader controller={controller} />}
-        menuPanel={<GuestOrderingMenuPanel controller={controller} />}
-        cartPanel={<GuestOrderingCartPanel controller={controller} />}
-        mobileCartButton={
-          <GuestOrderingMobileCartButton controller={controller} />
-        }
-      />
-
-      <GuestOrderingClearCartDialog controller={controller} />
-    </>
   )
 }

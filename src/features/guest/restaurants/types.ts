@@ -1,4 +1,4 @@
-import type { SelectOption } from "@/features/restaurant-onboarding/constants"
+import type { SelectOption } from "./search-options"
 
 export type FeedFilter =
   | "all"

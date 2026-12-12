@@ -1,12 +1,10 @@
-import { type ChangeEvent } from "react"
-
 import Icon from "@/components/AppIcon"
 import { formatMoney } from "@/lib/format"
 import { Textarea } from "@/components/ui/textarea"
 import Button from "@/components/ui/ordering-button"
-import { TextField, NativeSelect } from "@/components/ui/form-field"
+import { TextField } from "@/components/ui/form-field"
 
-import type { CartItem, TableOption } from "../types"
+import type { CartItem } from "../types"
 
 interface OrderCartProps {
   cartItems: CartItem[]
@@ -14,22 +12,14 @@ interface OrderCartProps {
   onRemoveItem: (itemId: string) => void
   onUpdateNote: (itemId: string, note: string) => void
   onClearCart: () => void
-  orderType?: "" | "dine_in" | "takeaway" | "delivery"
-  onOrderTypeChange?: (value: "" | "dine_in" | "takeaway" | "delivery") => void
-  selectedTableId?: string | null
-  onTableChange?: (value: string) => void
-  tableOptions?: TableOption[]
+  tableNumber?: string
   customerName?: string
   onCustomerNameChange?: (value: string) => void
   customerContact?: string
   onCustomerContactChange?: (value: string) => void
   orderNotes?: string
   onOrderNotesChange?: (value: string) => void
-  sourceLabel?: "qr" | "app"
-  isTableFixed?: boolean
 }
-
-const EMPTY_TABLE_OPTIONS: TableOption[] = []
 
 const OrderCart = ({
   cartItems,
@@ -37,19 +27,13 @@ const OrderCart = ({
   onRemoveItem,
   onUpdateNote,
   onClearCart,
-  orderType = "",
-  onOrderTypeChange,
-  selectedTableId = null,
-  onTableChange,
-  tableOptions = EMPTY_TABLE_OPTIONS,
+  tableNumber,
   customerName = "",
   onCustomerNameChange,
   customerContact = "",
   onCustomerContactChange,
   orderNotes = "",
   onOrderNotesChange,
-  sourceLabel = "app",
-  isTableFixed = false,
 }: OrderCartProps) => {
   if (cartItems.length === 0) {
     return (
@@ -87,57 +71,11 @@ const OrderCart = ({
           </Button>
         </div>
 
-        <div className="grid gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <NativeSelect
-              name="order-type"
-              label="Loại đơn hàng"
-              value={orderType}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                onOrderTypeChange?.(
-                  event.target.value as "" | "dine_in" | "takeaway" | "delivery"
-                )
-              }}
-              options={[
-                { value: "dine_in", label: "Ăn tại bàn" },
-                { value: "takeaway", label: "Mang đi" },
-                { value: "delivery", label: "Giao hàng" },
-              ]}
-              placeholder="Chọn loại đơn hàng..."
-              disabled={isTableFixed}
-            />
-
-            <div>
-              <p className="mb-1 text-sm font-medium text-foreground">
-                Nguồn đơn
-              </p>
-              <div className="flex min-h-11 items-center rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {sourceLabel === "qr" ? "QR" : "App"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {onTableChange && (
-            <NativeSelect
-              name="table-id"
-              label="Chọn bàn"
-              value={selectedTableId ?? ""}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                onTableChange(event.target.value)
-              }
-              options={tableOptions}
-              placeholder="Chọn bàn..."
-              disabled={isTableFixed}
-              description={
-                orderType === "dine_in"
-                  ? "Bắt buộc khi đặt dine_in"
-                  : "Có thể bỏ trống nếu không dùng bàn"
-              }
-            />
-          )}
-        </div>
+        {tableNumber && (
+          <p className="text-sm text-muted-foreground">
+            Ăn tại bàn {tableNumber} · QR
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-3">

@@ -56,6 +56,7 @@ function AccountMenuLink({ children, icon: Icon, to }: AccountMenuLinkProps) {
 interface AccountMenuProps {
   user: Pick<UserProfile, "full_name" | "email"> | null
   showName?: boolean
+  pos?: boolean
   onLogout: () => void
 }
 
@@ -75,7 +76,7 @@ function AccountActions({ user, onLogout }: AccountMenuProps) {
     <>
       <DropdownMenuLabel className="flex items-center gap-3 rounded-md px-2 py-2 text-foreground">
         <Avatar className="size-9">
-          <AvatarFallback className="bg-secondary text-xs font-semibold text-foreground">
+          <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">
             {getInitials(user.full_name)}
           </AvatarFallback>
         </Avatar>
@@ -102,7 +103,7 @@ function AccountActions({ user, onLogout }: AccountMenuProps) {
           icon={CirclePlus}
           to={RESTAURANT_ONBOARDING_ROUTE_PATH}
         >
-          Đăng ký đối tác
+          Tạo nhà hàng
         </AccountMenuLink>
       </DropdownMenuGroup>
 
@@ -140,6 +141,7 @@ function AccountActions({ user, onLogout }: AccountMenuProps) {
 export function AccountMenu({
   user,
   showName = false,
+  pos,
   onLogout,
 }: AccountMenuProps) {
   return (
@@ -174,7 +176,10 @@ export function AccountMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="z-[1200] w-64 max-w-[calc(100vw-1rem)] rounded-lg border-border bg-popover p-1.5 shadow-md"
+        className={cn(
+          "z-[1200] w-64 max-w-[calc(100vw-1rem)] rounded-lg border-border bg-popover p-1.5 shadow-md",
+          pos && "pos"
+        )}
       >
         <AccountActions user={user} onLogout={onLogout} />
       </DropdownMenuContent>

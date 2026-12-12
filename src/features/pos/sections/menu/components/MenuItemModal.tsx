@@ -1,53 +1,25 @@
-import React, { useState } from "react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
-import {
-  DEFAULT_MENU_ITEM,
-  EMPTY_CATEGORIES,
-  EMPTY_IMAGE_PREVIEWS,
-  EMPTY_MENU_ITEM_ERRORS,
-} from "./menu-item-modal.constants"
 import { MenuItemDetailsFields } from "./MenuItemDetailsFields"
-import { MenuItemImageFields } from "./MenuItemImageFields"
 import { MenuItemModalFooter } from "./MenuItemModalFooter"
 import { MenuItemModalHeader } from "./MenuItemModalHeader"
-import type { MenuItemModalProps, UploadMethod } from "./menu-item-modal.types"
+import type { MenuItemModalProps } from "./menu-item-modal.types"
 
-export type {
-  MenuItemFormData,
-  MenuItemImagePreview,
-} from "./menu-item-modal.types"
-
-const MenuItemModal: React.FC<MenuItemModalProps> = ({
+function MenuItemModal({
   isOpen,
-  isLoading = false,
-  isEditing = false,
-  item = null,
-  imagePreviews = EMPTY_IMAGE_PREVIEWS,
-  categories = EMPTY_CATEGORIES,
-  errors = EMPTY_MENU_ITEM_ERRORS,
+  isLoading,
+  isEditing,
+  item,
+  categories,
+  errors,
   onClose,
   onSave,
   onFieldChange,
-  onImageFileChange,
-  onAddImageUrl,
-  onRemoveImageAt,
   returnFocusRef,
-}) => {
-  const [uploadMethod, setUploadMethod] = useState<UploadMethod>("upload")
-  const [pendingImageUrl, setPendingImageUrl] = useState("")
-
-  const formData = item ?? DEFAULT_MENU_ITEM
+}: MenuItemModalProps) {
   const categoryOptions = categories.map((cat) => ({
     value: cat.id,
-    label: cat.name,
+    label: cat.is_active ? cat.name : `${cat.name} (đang ẩn)`,
   }))
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? [])
-    if (!files.length) return
-    onImageFileChange(files)
-    e.currentTarget.value = ""
-  }
 
   return (
     <Dialog
@@ -59,7 +31,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/50"
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-2xl"
+        className="pos flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-xl sm:max-w-lg"
         aria-busy={isLoading}
         onEscapeKeyDown={(event) => {
           if (isLoading) event.preventDefault()
@@ -80,31 +52,18 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!isLoading) onSave(formData)
+            if (!isLoading) onSave()
           }}
         >
           <MenuItemModalHeader isEditing={isEditing} isLoading={isLoading} />
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <MenuItemDetailsFields
-                formData={formData}
-                categoryOptions={categoryOptions}
-                errors={errors}
-                isEditing={isEditing}
-                onFieldChange={onFieldChange}
-              />
-              <MenuItemImageFields
-                uploadMethod={uploadMethod}
-                setUploadMethod={setUploadMethod}
-                pendingImageUrl={pendingImageUrl}
-                setPendingImageUrl={setPendingImageUrl}
-                handleFileUpload={handleFileUpload}
-                imagePreviews={imagePreviews}
-                onAddImageUrl={onAddImageUrl}
-                onRemoveImageAt={onRemoveImageAt}
-              />
-            </div>
+            <MenuItemDetailsFields
+              formData={item}
+              categoryOptions={categoryOptions}
+              errors={errors}
+              onFieldChange={onFieldChange}
+            />
           </div>
 
           <MenuItemModalFooter isLoading={isLoading} isEditing={isEditing} />

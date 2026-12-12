@@ -37,3 +37,8 @@ export function toAppError(
       typeof correlationId === "string" ? correlationId : undefined,
   }
 }
+
+// A missing or late response does not establish whether a write committed.
+export function isOutcomeUnknown({ status }: AppError) {
+  return !status || status === 408 || status >= 500
+}

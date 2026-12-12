@@ -1,101 +1,13 @@
 import { apiClient, unwrapResponseData } from "../core/client"
-import type { ApiSuccessResponse } from "../core/types"
+import type { ApiSuccessResponse, Page } from "../core/types"
 import type {
-  CheckRestaurantSlugPayload,
-  CheckRestaurantSlugResponse,
-  CreateRestaurantPayload,
-  OwnerRestaurantListItem,
-  OwnerRestaurantsQuery,
-  PaginatedResponse,
-  PublicRestaurantDetail,
   PublicRestaurantsSearchQuery,
   PublicRestaurantSearchItem,
-  Restaurant,
-  RestaurantStaffDetail,
-  UpdateOnlineOrdersResponse,
-  UpdatePublishStatusResponse,
-  UpdateRestaurantOnlineOrdersPayload,
-  UpdateRestaurantPublishPayload,
 } from "@/types/domain/restaurant"
-
-function compactParams<T extends object>(params: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(params).filter(([, value]) => {
-      if (value === undefined || value === null) {
-        return false
-      }
-
-      if (Array.isArray(value)) {
-        return value.length > 0
-      }
-
-      return true
-    })
-  ) as Partial<T>
-}
-
-export async function checkRestaurantSlug(
-  payload: CheckRestaurantSlugPayload
-): Promise<CheckRestaurantSlugResponse> {
-  const response = await apiClient.post<
-    ApiSuccessResponse<CheckRestaurantSlugResponse>
-  >("/restaurants/check-slug", payload)
-  return unwrapResponseData(response)
-}
-
-export async function createRestaurant(
-  payload: CreateRestaurantPayload
-): Promise<Restaurant> {
-  const response = await apiClient.post<ApiSuccessResponse<Restaurant>>(
-    "/restaurants",
-    payload
-  )
-  return unwrapResponseData(response)
-}
-
-export async function getOwnerRestaurants(
-  query: OwnerRestaurantsQuery = {}
-): Promise<PaginatedResponse<OwnerRestaurantListItem>> {
-  const response = await apiClient.get<
-    ApiSuccessResponse<PaginatedResponse<OwnerRestaurantListItem>>
-  >("/restaurants", {
-    params: compactParams(query),
-  })
-  return unwrapResponseData(response)
-}
-
-export async function getRestaurantDetail(
-  restaurantId: string
-): Promise<Restaurant | RestaurantStaffDetail> {
-  const response = await apiClient.get<
-    ApiSuccessResponse<Restaurant | RestaurantStaffDetail>
-  >(`/restaurants/${restaurantId}`)
-  return unwrapResponseData(response)
-}
-
-export async function updateRestaurantPublishStatus(
-  restaurantId: string,
-  payload: UpdateRestaurantPublishPayload
-): Promise<UpdatePublishStatusResponse> {
-  const response = await apiClient.patch<
-    ApiSuccessResponse<UpdatePublishStatusResponse>
-  >(`/restaurants/${restaurantId}/publish`, payload)
-  return unwrapResponseData(response)
-}
-
-export async function updateRestaurantOnlineOrders(
-  restaurantId: string,
-  payload: UpdateRestaurantOnlineOrdersPayload
-): Promise<UpdateOnlineOrdersResponse> {
-  const response = await apiClient.patch<
-    ApiSuccessResponse<UpdateOnlineOrdersResponse>
-  >(`/restaurants/${restaurantId}/online-orders`, payload)
-  return unwrapResponseData(response)
-}
 
 export async function searchPublicRestaurants(
   query: PublicRestaurantsSearchQuery
-): Promise<PaginatedResponse<PublicRestaurantSearchItem>> {
+): Promise<Page<PublicRestaurantSearchItem>> {
   const params = new URLSearchParams()
 
   const appendParam = (
@@ -129,18 +41,9 @@ export async function searchPublicRestaurants(
   appendParam("limit", query.limit)
 
   const response = await apiClient.get<
-    ApiSuccessResponse<PaginatedResponse<PublicRestaurantSearchItem>>
+    ApiSuccessResponse<Page<PublicRestaurantSearchItem>>
   >("/public/restaurants", {
     params,
   })
-  return unwrapResponseData(response)
-}
-
-export async function getPublicRestaurantBySlug(
-  slug: string
-): Promise<PublicRestaurantDetail> {
-  const response = await apiClient.get<
-    ApiSuccessResponse<PublicRestaurantDetail>
-  >(`/public/restaurants/${slug}`)
   return unwrapResponseData(response)
 }

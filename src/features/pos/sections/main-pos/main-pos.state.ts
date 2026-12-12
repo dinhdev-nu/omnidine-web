@@ -1,6 +1,3 @@
-import { listTables } from "@/services/tables"
-import type { TableListResponse } from "@/types/domain/table"
-
 export type PosOrderType = "" | "dine_in" | "takeaway" | "delivery"
 
 export type PosOrderSource = "pos" | "phone"
@@ -27,7 +24,6 @@ export type PosOption = {
 export type MainPosState = {
   cartItems: PosCartItem[]
   selectedTable: string | null
-  selectedStaff: string | null
   selectedOrderType: PosOrderType
   selectedOrderSource: PosOrderSource
   customerName: string
@@ -35,7 +31,6 @@ export type MainPosState = {
   orderNotes: string
   searchQuery: string
   activeCategory: string
-  showMobileCart: boolean
   showClearCartDialog: boolean
 }
 
@@ -46,7 +41,6 @@ export type MainPosAction =
   | { type: "updateNote"; id: string; note: string }
   | { type: "clearCart" }
   | { type: "setSelectedTable"; tableId: string | null }
-  | { type: "setSelectedStaff"; staffId: string | null }
   | { type: "setOrderType"; orderType: PosOrderType }
   | { type: "setOrderSource"; orderSource: PosOrderSource }
   | { type: "setCustomerName"; value: string }
@@ -54,27 +48,12 @@ export type MainPosAction =
   | { type: "setOrderNotes"; value: string }
   | { type: "setSearchQuery"; value: string }
   | { type: "setActiveCategory"; value: string }
-  | { type: "setShowMobileCart"; value: boolean }
   | { type: "setShowClearCartDialog"; value: boolean }
   | { type: "orderCreated" }
 
-export const fetchAvailableActiveTables = async (
-  restaurantId: string
-): Promise<TableListResponse> => {
-  return listTables(restaurantId, {
-    status: "available",
-    is_active: true,
-  })
-}
-
-export const noopSummaryChange = () => {}
-
-export const createInitialMainPosState = (
-  selectedStaff: string | null
-): MainPosState => ({
+export const createInitialMainPosState = (): MainPosState => ({
   cartItems: [],
   selectedTable: null,
-  selectedStaff,
   selectedOrderType: "",
   selectedOrderSource: "pos",
   customerName: "",
@@ -82,7 +61,6 @@ export const createInitialMainPosState = (
   orderNotes: "",
   searchQuery: "",
   activeCategory: "all",
-  showMobileCart: false,
   showClearCartDialog: false,
 })
 
@@ -139,8 +117,6 @@ export function mainPosReducer(
       return { ...state, cartItems: [] }
     case "setSelectedTable":
       return { ...state, selectedTable: action.tableId }
-    case "setSelectedStaff":
-      return { ...state, selectedStaff: action.staffId }
     case "setOrderType": {
       const nextOrderType = action.orderType || "dine_in"
       return {
@@ -161,8 +137,6 @@ export function mainPosReducer(
       return { ...state, searchQuery: action.value }
     case "setActiveCategory":
       return { ...state, activeCategory: action.value }
-    case "setShowMobileCart":
-      return { ...state, showMobileCart: action.value }
     case "setShowClearCartDialog":
       return { ...state, showClearCartDialog: action.value }
     case "orderCreated":

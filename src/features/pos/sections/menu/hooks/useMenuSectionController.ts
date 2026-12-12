@@ -23,7 +23,6 @@ type MenuUiState = {
   categoryToDelete: string | null
   showToggleCategoryDialog: boolean
   categoryToToggle: MenuCategoryToggleTarget | null
-  checkingToggleCategoryId: string | null
 }
 
 type MenuUiAction =
@@ -35,7 +34,6 @@ type MenuUiAction =
   | { type: "closeDeleteCategory" }
   | { type: "requestToggleCategory"; category: MenuCategoryToggleTarget }
   | { type: "closeToggleCategory" }
-  | { type: "setCheckingToggleCategoryId"; categoryId: string | null }
 
 const menuUiInitialState: MenuUiState = {
   viewMode: "table",
@@ -46,7 +44,6 @@ const menuUiInitialState: MenuUiState = {
   categoryToDelete: null,
   showToggleCategoryDialog: false,
   categoryToToggle: null,
-  checkingToggleCategoryId: null,
 }
 
 function menuUiReducer(state: MenuUiState, action: MenuUiAction): MenuUiState {
@@ -83,255 +80,48 @@ function menuUiReducer(state: MenuUiState, action: MenuUiAction): MenuUiState {
         categoryToToggle: null,
         showToggleCategoryDialog: false,
       }
-    case "setCheckingToggleCategoryId":
-      return { ...state, checkingToggleCategoryId: action.categoryId }
     default:
       return state
   }
 }
 
-export function useMenuSectionController() {
-  const posData = useRequiredPosData()
-  const restaurantId = posData.restaurant.id
+export function useMenuSectionController(onMenuChanged: () => void) {
+  const { restaurant } = useRequiredPosData()
   const [menuUi, dispatchMenuUi] = React.useReducer(
     menuUiReducer,
     menuUiInitialState
   )
-  const {
-    viewMode,
-    showDeleteDialog,
-    itemToDelete,
-    showCategoryManager,
-    showDeleteCategoryDialog,
-    categoryToDelete,
-    showToggleCategoryDialog,
-    categoryToToggle,
-    checkingToggleCategoryId,
-  } = menuUi
-  const isTableView = viewMode === "table"
   const categoryManagerTriggerRef = React.useRef<HTMLElement | null>(null)
-  const openCategoryManager = React.useCallback(() => {
-    categoryManagerTriggerRef.current =
-      document.activeElement as HTMLElement | null
-    dispatchMenuUi({ type: "setCategoryManagerOpen", isOpen: true })
-  }, [])
+  const management = useMenuManagement(restaurant, onMenuChanged)
+  const menu = useMenuForm(restaurant.id, management.saveItem)
+  const category = useCategoryForm(restaurant.id, management.saveCategory)
 
-  // Management hooks
-  const {
-    isLoadingData,
-    loadError,
-    categories,
-    items,
-    page,
-    setPage,
-    pagination,
-    filterCategory,
-    filterAvailability,
-    filterFeatured,
-    setLimit,
-    handleCategoryChange,
-    handleAvailabilityChange,
-    handleFeaturedChange,
-    menuStats,
-    categoryMap,
-    refetch,
-    retry,
-    isItemActionPending,
-    isCategoryActionPending,
-    handleToggleAvailability,
-    handleToggleFeatured,
-    handleReorderItem,
-    handleDeleteItem,
-    handleReorderCategory,
-    handleToggleCategoryActive,
-    handleDeleteCategory,
-    checkCategoryHasActiveItemsInCategory,
-  } = useMenuManagement(restaurantId)
-
-  const {
-    showItemModal,
-    setShowItemModal,
-    isSubmitting: isSubmittingMenu,
-    isUploadingImage: isUploadingMenuImage,
-    isEditing: isEditingMenuItem,
-    formData: itemFormData,
-    formErrors: itemFormErrors,
-    imagePreviews,
-    handleFieldChange,
-    handleImageFileChange,
-    handleAddImageUrl,
-    handleRemoveImageAt,
-    handleSubmit: handleSubmitMenu,
-    openAddItem,
-    openEditItem,
-    resetForm: resetMenuForm,
-    itemModalTriggerRef,
-  } = useMenuForm(restaurantId, refetch)
-
-  const {
-    showCategoryModal,
-    setShowCategoryModal,
-    isSubmitting: isSubmittingCategory,
-    editingCategoryId,
-    openAddCategory,
-    openEditCategory,
-    categoryName,
-    setCategoryName,
-    categoryDescription,
-    setCategoryDescription,
-    categoryImageUrl,
-    setCategoryImageUrl,
-    categorySortOrder,
-    setCategorySortOrder,
-    categoryNameError,
-    categorySortOrderError,
-    handleSubmitCategory,
-    resetForm: resetCategoryForm,
-    categoryModalTriggerRef,
-  } = useCategoryForm(restaurantId, refetch)
-
-  // Category filter formatting properties that child expects
-  const uiCategories = React.useMemo(
-    () =>
-      categories.map((cat) => ({
-        id: cat.id,
-        name: cat.name,
-        imageUrl: cat.image_url,
-      })),
-    [categories]
-  )
-
-  const uiItemCounts = React.useMemo(
-    () =>
-      categories.reduce(
-        (acc, cat) => {
-          acc[cat.id] = cat.item_count || 0
-          return acc
-        },
-        {} as Record<string, number>
-      ),
-    [categories]
-  )
-
-  const requestToggleCategory = React.useCallback(
-    async (categoryId: string, isActive: boolean) => {
-      const category = categories.find((cat) => cat.id === categoryId)
-      if (!category) return
-
+  return {
+    ...menuUi,
+    ...management,
+    ...category,
+    ...menu,
+    dispatchMenuUi,
+    isTableView: menuUi.viewMode === "table",
+    categoryManagerTriggerRef,
+    openCategoryManager() {
+      categoryManagerTriggerRef.current =
+        document.activeElement as HTMLElement | null
+      dispatchMenuUi({ type: "setCategoryManagerOpen", isOpen: true })
+    },
+    requestToggleCategory(id: string, isActive: boolean) {
       if (!isActive) {
-        await handleToggleCategoryActive(categoryId, isActive)
+        void management.handleToggleCategoryActive(id, isActive)
         return
       }
-
-      dispatchMenuUi({ type: "setCheckingToggleCategoryId", categoryId })
-      try {
-        const hasActiveItems =
-          await checkCategoryHasActiveItemsInCategory(categoryId)
-        if (hasActiveItems === null) {
-          return
-        }
-        if (hasActiveItems) {
-          dispatchMenuUi({
-            type: "requestToggleCategory",
-            category: { id: categoryId, name: category.name, isActive },
-          })
-          return
-        }
-        await handleToggleCategoryActive(categoryId, isActive)
-      } finally {
+      const target = management.categories.find((cat) => cat.id === id)
+      if (target) {
         dispatchMenuUi({
-          type: "setCheckingToggleCategoryId",
-          categoryId: null,
+          type: "requestToggleCategory",
+          category: { id, name: target.name, isActive },
         })
       }
     },
-    [
-      categories,
-      checkCategoryHasActiveItemsInCategory,
-      handleToggleCategoryActive,
-    ]
-  )
-
-  return {
-    isLoadingData,
-    loadError,
-    categories,
-    items,
-    page,
-    setPage,
-    pagination,
-    filterCategory,
-    filterAvailability,
-    filterFeatured,
-    setLimit,
-    handleCategoryChange,
-    handleAvailabilityChange,
-    handleFeaturedChange,
-    menuStats,
-    categoryMap,
-    refetch,
-    retry,
-    isItemActionPending,
-    isCategoryActionPending,
-    handleToggleAvailability,
-    handleToggleFeatured,
-    handleReorderItem,
-    handleDeleteItem,
-    handleReorderCategory,
-    handleToggleCategoryActive,
-    handleDeleteCategory,
-    viewMode,
-    showDeleteDialog,
-    itemToDelete,
-    showCategoryManager,
-    showDeleteCategoryDialog,
-    categoryToDelete,
-    showToggleCategoryDialog,
-    categoryToToggle,
-    checkingToggleCategoryId,
-    isTableView,
-    dispatchMenuUi,
-    showItemModal,
-    setShowItemModal,
-    isSubmittingMenu,
-    isUploadingMenuImage,
-    isEditingMenuItem,
-    itemFormData,
-    itemFormErrors,
-    imagePreviews,
-    handleFieldChange,
-    handleImageFileChange,
-    handleAddImageUrl,
-    handleRemoveImageAt,
-    handleSubmitMenu,
-    openAddItem,
-    openEditItem,
-    resetMenuForm,
-    itemModalTriggerRef,
-    showCategoryModal,
-    setShowCategoryModal,
-    isSubmittingCategory,
-    editingCategoryId,
-    openAddCategory,
-    openEditCategory,
-    categoryName,
-    setCategoryName,
-    categoryDescription,
-    setCategoryDescription,
-    categoryImageUrl,
-    setCategoryImageUrl,
-    categorySortOrder,
-    setCategorySortOrder,
-    categoryNameError,
-    categorySortOrderError,
-    handleSubmitCategory,
-    resetCategoryForm,
-    categoryModalTriggerRef,
-    uiCategories,
-    uiItemCounts,
-    requestToggleCategory,
-    openCategoryManager,
-    categoryManagerTriggerRef,
   }
 }
 

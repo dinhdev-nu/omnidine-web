@@ -6,15 +6,12 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
   const {
     filterAvailability,
     handleAvailabilityChange,
-    filterFeatured,
-    handleFeaturedChange,
-    uiCategories,
+    categories,
     filterCategory,
     handleCategoryChange,
     pagination,
     setPage,
     setLimit,
-    uiItemCounts,
     openAddCategory,
     openCategoryManager,
   } = controller
@@ -24,7 +21,7 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
       aria-label="Bộ lọc thực đơn"
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <NativeSelect
             name="availabilityFilter"
             label="Trạng thái bán"
@@ -43,29 +40,12 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
           />
 
           <NativeSelect
-            name="featuredFilter"
-            label="Mức độ nổi bật"
-            placeholder="Lọc nổi bật"
-            options={[
-              { value: "all", label: "Tất cả" },
-              { value: "featured", label: "Nổi bật" },
-              { value: "normal", label: "Bình thường" },
-            ]}
-            value={filterFeatured}
-            onChange={(e) =>
-              handleFeaturedChange(
-                e.target.value as "all" | "featured" | "normal"
-              )
-            }
-          />
-
-          <NativeSelect
             name="categoryFilter"
             label="Danh mục"
             placeholder="Lọc danh mục"
             options={[
               { value: "all", label: "Tất cả danh mục" },
-              ...uiCategories.map((category) => ({
+              ...categories.map((category) => ({
                 value: category.id,
                 label: category.name,
               })),
@@ -94,10 +74,9 @@ export function MenuFiltersPanel({ controller }: MenuSectionViewProps) {
 
         {/* Category Filter */}
         <CategoryFilter
-          categories={uiCategories}
+          categories={categories}
           selectedCategory={filterCategory}
           onCategoryChange={handleCategoryChange}
-          itemCounts={uiItemCounts}
           onAddCategory={openAddCategory}
           onManageCategories={openCategoryManager}
         />

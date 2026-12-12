@@ -8,20 +8,13 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
   const {
     showItemModal,
     isSubmittingMenu,
-    isUploadingMenuImage,
     isEditingMenuItem,
     setShowItemModal,
-    resetMenuForm,
     itemModalTriggerRef,
     handleSubmitMenu,
     handleFieldChange,
-    handleImageFileChange,
-    handleAddImageUrl,
-    handleRemoveImageAt,
-    imagePreviews,
     itemFormData,
     itemFormErrors,
-    uiCategories,
     showDeleteDialog,
     dispatchMenuUi,
     itemToDelete,
@@ -38,51 +31,42 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
     categories,
     openEditCategory,
     requestToggleCategory,
-    handleReorderCategory,
-    checkingToggleCategoryId,
     showCategoryModal,
     isSubmittingCategory,
     editingCategoryId,
     categoryName,
     categoryDescription,
-    categoryImageUrl,
     categorySortOrder,
     categoryNameError,
     categorySortOrderError,
     setShowCategoryModal,
-    resetCategoryForm,
     categoryModalTriggerRef,
     categoryManagerTriggerRef,
     handleSubmitCategory,
     setCategoryName,
     setCategoryDescription,
-    setCategoryImageUrl,
     setCategorySortOrder,
   } = controller
   return (
     <>
       <MenuItemModal
         isOpen={showItemModal}
-        isLoading={isSubmittingMenu || isUploadingMenuImage}
+        isLoading={isSubmittingMenu}
         isEditing={isEditingMenuItem}
         onClose={() => {
           setShowItemModal(false)
-          resetMenuForm()
         }}
         onSave={handleSubmitMenu}
         onFieldChange={handleFieldChange}
-        onImageFileChange={handleImageFileChange}
-        onAddImageUrl={handleAddImageUrl}
-        onRemoveImageAt={handleRemoveImageAt}
         returnFocusRef={itemModalTriggerRef}
-        imagePreviews={imagePreviews}
         item={itemFormData}
         errors={itemFormErrors}
-        categories={uiCategories}
+        categories={categories}
       />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog
+        className="pos"
         isOpen={showDeleteDialog}
         onClose={() => dispatchMenuUi({ type: "closeDeleteItem" })}
         onConfirm={async () => {
@@ -93,20 +77,21 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
             }
           }
         }}
-        title="Xóa món ăn"
+        title="Lưu trữ món ăn"
         message={
-          "Bạn có chắc chắn muốn xóa món này? Hành động này thao tác vĩnh viễn trên cơ sở dữ liệu."
+          "Món sẽ được gỡ khỏi thực đơn. Các đơn đã nhận vẫn giữ nguyên thông tin món."
         }
-        confirmText="Xóa"
+        confirmText="Lưu trữ"
         cancelText="Hủy"
         variant="danger"
-        icon="Trash2"
+        icon="Package"
         isLoading={
           itemToDelete ? isItemActionPending(itemToDelete, "delete") : false
         }
       />
 
       <ConfirmationDialog
+        className="pos"
         isOpen={showDeleteCategoryDialog}
         onClose={() => dispatchMenuUi({ type: "closeDeleteCategory" })}
         onConfirm={async () => {
@@ -133,6 +118,7 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
       />
 
       <ConfirmationDialog
+        className="pos"
         isOpen={showToggleCategoryDialog}
         onClose={() => dispatchMenuUi({ type: "closeToggleCategory" })}
         onConfirm={async () => {
@@ -146,12 +132,12 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
             }
           }
         }}
-        title="Ẩn danh mục còn món đang bán"
-        message={`Danh mục "${categoryToToggle?.name ?? ""}" vẫn còn món đang ở trạng thái active. Bạn có muốn tiếp tục ẩn danh mục này không?`}
+        title="Ẩn danh mục"
+        message={`Danh mục "${categoryToToggle?.name ?? ""}" và các món trong đó sẽ không còn hiển thị để đặt mới. Bạn có muốn tiếp tục?`}
         confirmText="Vẫn ẩn"
         cancelText="Hủy"
         variant="warning"
-        icon="AlertTriangle"
+        icon="AlertCircle"
         isLoading={
           categoryToToggle
             ? isCategoryActionPending(categoryToToggle.id, "toggle-active")
@@ -183,8 +169,6 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
             categoryId,
           })
         }
-        onMove={handleReorderCategory}
-        checkingToggleCategoryId={checkingToggleCategoryId}
         isCategoryActionPending={isCategoryActionPending}
         returnFocusRef={categoryManagerTriggerRef}
       />
@@ -195,18 +179,15 @@ export function MenuDialogs({ controller }: MenuSectionViewProps) {
         isEditing={Boolean(editingCategoryId)}
         categoryName={categoryName}
         categoryDescription={categoryDescription}
-        categoryImageUrl={categoryImageUrl}
         categorySortOrder={categorySortOrder}
         categoryNameError={categoryNameError}
         categorySortOrderError={categorySortOrderError}
         onClose={() => {
           setShowCategoryModal(false)
-          resetCategoryForm()
         }}
         onSubmit={handleSubmitCategory}
         onCategoryNameChange={setCategoryName}
         onCategoryDescriptionChange={setCategoryDescription}
-        onCategoryImageUrlChange={setCategoryImageUrl}
         onCategorySortOrderChange={setCategorySortOrder}
         returnFocusRef={categoryModalTriggerRef}
       />

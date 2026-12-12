@@ -1,207 +1,130 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useLocation, useNavigate, useParams } from "react-router-dom"
-import "@/layouts/dashboard/analysis-reporting.css"
-import { Header } from "@/features/dashboard/components/Header"
-import { Sidebar } from "@/features/dashboard/components/Sidebar"
-import { CustomersSection } from "@/features/dashboard/sections/CustomersSection"
-import { DealsSection } from "@/features/dashboard/sections/DealsSection"
-import { ForecastingSection } from "@/features/dashboard/sections/ForecastingSection"
-import { OverviewSection } from "@/features/dashboard/sections/OverviewSection"
-import { PipelineSection } from "@/features/dashboard/sections/PipelineSection"
-import { ReportsSection } from "@/features/dashboard/sections/ReportsSection"
-import { SettingsSection } from "@/features/dashboard/sections/SettingsSection"
-import { TeamSection } from "@/features/dashboard/sections/TeamSection"
-import { DashboardLayout } from "../../layouts/dashboard/DashboardLayout"
-import { useFetch } from "@/hooks/useFetch"
-import { WORKSPACE_PATH } from "@/routes/paths"
-import { getRestaurantDetail } from "@/services/restaurants"
-import { toAppError } from "@/services/core/error"
+import { useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import { DashboardLayout } from "@/layouts/dashboard/DashboardLayout"
+import {
+  ArchiveRestaurant,
+  RestaurantChannels,
+} from "@/features/restaurants/RestaurantChannels"
+import { RestaurantSettings } from "@/features/restaurants/RestaurantSettings"
+import { useRestaurant } from "@/features/restaurants/useRestaurant"
 
-type DashboardRestaurantState = {
-  restaurant?: {
-    id: string
-    name: string
-    logo_url?: string | null
-  }
-}
-
-type SectionId =
-  | "overview"
-  | "pipeline"
-  | "deals"
-  | "customers"
-  | "team"
-  | "forecasting"
-  | "reports"
-  | "settings"
-
-type ThemeMode = "light" | "dark"
-
-const sectionMap: Record<SectionId, ReactNode> = {
-  overview: <OverviewSection />,
-  pipeline: <PipelineSection />,
-  deals: <DealsSection />,
-  customers: <CustomersSection />,
-  team: <TeamSection />,
-  forecasting: <ForecastingSection />,
-  reports: <ReportsSection />,
-  settings: <SettingsSection />,
-}
-
-export default function Dashboard() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const { id: restaurantId } = useParams<{ id: string }>()
-  const restaurantFetchArgs = useMemo<[string]>(
-    () => [restaurantId ?? ""],
-    [restaurantId]
-  )
-  const stateRestaurant =
-    (location.state as DashboardRestaurantState | undefined)?.restaurant ?? null
-  const [activeSection, setActiveSection] = useState<SectionId>("settings")
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false)
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    const stored = localStorage.getItem("dashboard-theme")
-    return stored === "dark" || stored === "light" ? stored : "light"
-  })
-
-  useEffect(() => {
-    localStorage.setItem("dashboard-theme", theme)
-  }, [theme])
-
-  useEffect(() => {
-    const desktopMedia = window.matchMedia("(min-width: 1024px)")
-    const closeMobileSidebar = (event: MediaQueryListEvent) => {
-      if (event.matches) setMobileSidebarOpen(false)
-    }
-
-    desktopMedia.addEventListener("change", closeMobileSidebar)
-    return () => desktopMedia.removeEventListener("change", closeMobileSidebar)
-  }, [])
-
-
-  const {
-    data: restaurantDetail,
-    error: restaurantError,
-    isLoading: isRestaurantLoading,
-  } = useFetch(getRestaurantDetail, restaurantFetchArgs, {
-    enabled: Boolean(restaurantId),
-  })
-
-  useEffect(() => {
-    if (!restaurantError) return
-
-    const appError = toAppError(
-      restaurantError,
-      "Không thể tải thông tin nhà hàng"
+export default function DashboardPage() {
+  const { id = "" } = useParams()
+  if (!/^[a-f\d]{24}$/i.test(id))
+    return (
+      <DashboardLayout restaurant={null}>
+        <p role="alert">Không tìm thấy nhà hàng.</p>
+      </DashboardLayout>
     )
-    const isForbidden =
-      appError.status === 403 || appError.errorCode === "ForbiddenException"
+  return <RestaurantDashboard key={id} id={id} />
+}
 
-    if (isForbidden) {
-      navigate(WORKSPACE_PATH, { replace: true })
-    }
-  }, [navigate, restaurantError])
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"))
-  }
-
-  const sidebarRestaurant =
-    stateRestaurant ??
-    (restaurantDetail
-      ? {
-          id: restaurantDetail.id,
-          name: restaurantDetail.name,
-          logo_url: restaurantDetail.logo_url,
-        }
-      : null)
-
-  const shouldShowLoadingState =
-    Boolean(restaurantId) && !stateRestaurant && isRestaurantLoading
-  const restaurantAppError = restaurantError
-    ? toAppError(restaurantError, "Không thể tải thông tin nhà hàng")
-    : null
-  const shouldRedirectForRestaurantError = Boolean(
-    restaurantAppError &&
-      (restaurantAppError.status === 403 ||
-        restaurantAppError.errorCode === "ForbiddenException")
-  )
-  const shouldShowRestaurantError = Boolean(
-    restaurantId &&
-      !stateRestaurant &&
-      restaurantAppError &&
-      !shouldRedirectForRestaurantError
-  )
-
+function RestaurantDashboard({ id }: { id: string }) {
+  const {
+    restaurant,
+    error,
+    loading,
+    refresh,
+    retryIn,
+    action,
+    seconds,
+    message,
+    blocked,
+    publish,
+    receive,
+    archive,
+    save,
+  } = useRestaurant(id)
+  const archived = !!restaurant?.deleted_at
+  const inaccessible =
+    error?.status === 403 || error?.status === 404 || error?.status === 400
   return (
-    <DashboardLayout
-      theme={theme}
-      sidebar={
-        <Sidebar
-          restaurant={sidebarRestaurant}
-          activeSection={activeSection}
-          onSectionChange={setActiveSection}
-          collapsed={sidebarCollapsed}
-          onCollapsedChange={setSidebarCollapsed}
-          mobileOpen={mobileSidebarOpen}
-          onMobileOpenChange={setMobileSidebarOpen}
-          mobileMenuTriggerRef={mobileMenuTriggerRef}
-        />
-      }
-      header={
-        <Header
-          activeSection={activeSection}
-          theme={theme}
-          onThemeToggle={toggleTheme}
-          mobileMenuOpen={mobileSidebarOpen}
-          onMobileMenuOpen={() => setMobileSidebarOpen(true)}
-          mobileMenuTriggerRef={mobileMenuTriggerRef}
-        />
-      }
-      sidebarCollapsed={sidebarCollapsed}
-    >
-      {shouldShowLoadingState ? (
-        <output
-          aria-live="polite"
-          className="flex min-h-[60vh] items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground"
-        >
-          Đang tải thông tin nhà hàng…
-        </output>
-      ) : null}
-      {shouldShowRestaurantError ? (
+    <DashboardLayout restaurant={restaurant}>
+      {error && (
         <div
           role="alert"
-          className="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-2xl border border-destructive/30 bg-card p-6 text-center"
+          className="space-y-3 rounded-xl border bg-card p-5 text-sm"
         >
-          <div>
-            <h2 className="font-semibold text-foreground">
-              Không thể tải bảng điều khiển
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {restaurantAppError?.message}
-            </p>
-          </div>
-          <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-            Thử lại
-          </Button>
-        </div>
-      ) : null}
-      {!shouldShowLoadingState && !shouldShowRestaurantError ? (
-        <div
-          key={activeSection}
-          className="animate-in duration-500 motion-reduce:animate-none fade-in slide-in-from-bottom-4"
-        >
-          {activeSection === "settings" ? (
-            <SettingsSection restaurantDetail={restaurantDetail} />
-          ) : (
-            sectionMap[activeSection]
+          <p>
+            {error.status === 403
+              ? "Bạn không có quyền quản lý nhà hàng này."
+              : inaccessible
+                ? "Không tìm thấy nhà hàng hoặc bạn không còn quyền truy cập."
+                : restaurant
+                  ? "Không thể cập nhật dữ liệu mới nhất. Hãy tải lại trước khi tiếp tục."
+                  : "Không thể tải thông tin nhà hàng."}
+          </p>
+          {!inaccessible && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading || !!retryIn}
+              onClick={() => void refresh()}
+            >
+              {retryIn ? `Thử lại sau ${retryIn}s` : "Thử lại"}
+            </Button>
           )}
         </div>
-      ) : null}
+      )}
+      {!restaurant && loading && (
+        <output className="flex items-center justify-center gap-2 py-14 text-sm">
+          <Spinner />
+          Đang tải thông tin nhà hàng…
+        </output>
+      )}
+      {restaurant && (
+        <>
+          {archived && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Thông tin chỉ đọc. Nhà hàng không còn nhận đơn hoặc hiển thị công
+              khai.
+            </p>
+          )}
+          {!archived && restaurant.platform_status === "suspended" && (
+            <p
+              role="status"
+              className="rounded-xl border bg-secondary p-4 text-sm wrap-anywhere"
+            >
+              <strong>Nhà hàng đang bị tạm ngưng.</strong> Không thể nhận đơn
+              mới dù đã bật nhận đơn. {restaurant.platform_status_reason}
+            </p>
+          )}
+          {!archived && (
+            <RestaurantChannels
+              restaurant={restaurant}
+              disabled={blocked}
+              action={action}
+              publish={publish}
+              receive={receive}
+            />
+          )}
+          {message && !archived && (
+            <p
+              role="alert"
+              className="rounded-xl border border-destructive/50 p-3 text-sm text-destructive"
+            >
+              {message} {seconds > 0 && `Thử lại sau ${seconds}s.`}
+            </p>
+          )}
+          <div id="restaurant-profile" tabIndex={-1} className="scroll-mt-24">
+            <RestaurantSettings
+              restaurant={restaurant}
+              disabled={blocked}
+              saving={action === "profile"}
+              onSave={save}
+            />
+          </div>
+          {!archived && (
+            <ArchiveRestaurant
+              name={restaurant.name}
+              disabled={blocked}
+              saving={action === "archive"}
+              archive={archive}
+            />
+          )}
+        </>
+      )}
     </DashboardLayout>
   )
 }

@@ -12,11 +12,7 @@ const AccountPage = lazy(() => import("@/pages/settings/AccountPage"))
 const ChangePasswordForm = lazy(
   () => import("@/features/account/ChangePasswordForm")
 )
-const ListRestaurantsSection = lazy(async () => {
-  const { ListRestaurantsSection } =
-    await import("@/features/settings/manages/ListRestaurantsSection")
-  return { default: ListRestaurantsSection }
-})
+const WorkspacePage = lazy(() => import("@/pages/settings/WorkspacePage"))
 
 const redirectToProfile = (
   <Navigate to={ACCOUNT_SECTION_PATHS.profile} replace />
@@ -32,7 +28,7 @@ export const settingsRoutes = (
         path={ACCOUNT_SECTION_PATHS.security}
         element={<ChangePasswordForm />}
       />
-      <Route path={WORKSPACE_PATH} element={<ListRestaurantsSection />} />
+      <Route path={WORKSPACE_PATH} element={<WorkspacePage />} />
       <Route path="*" element={redirectToProfile} />
     </Route>
   </>

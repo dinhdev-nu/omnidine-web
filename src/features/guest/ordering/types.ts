@@ -1,31 +1,14 @@
-export type NotificationType = "success" | "warning" | "error" | "info"
+import type { MenuCatalogData } from "@/features/menu/menu.types"
+import type { PublicRestaurantDetail } from "@/types/domain/restaurant"
 
-export interface OrderingNotification {
-  id: number
-  type: NotificationType
-  message: string
-  time: string
-  orderId?: string
+export interface PublicMenu extends MenuCatalogData {
+  restaurant: PublicRestaurantDetail
 }
 
-export interface OrderingMenuItem {
+export interface CartItem {
   id: string
   name: string
   price: number
-  category: string
-  image?: string
-  description?: string
-  stock_quantity?: number
-  status?: "available" | "unavailable"
-  icon?: string
-}
-
-export interface CartItem extends OrderingMenuItem {
   quantity: number
   note?: string
-}
-
-export interface TableOption {
-  value: string
-  label: string
 }

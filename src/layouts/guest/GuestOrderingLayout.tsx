@@ -14,7 +14,7 @@ export function GuestOrderingLayout({
   mobileCartButton,
 }: GuestOrderingLayoutProps) {
   return (
-    <div className="pos min-h-dvh bg-background">
+    <div className="pos isolate min-h-dvh bg-background">
       {header}
 
       <main className="pt-[calc(4rem+env(safe-area-inset-top))] transition-[padding] duration-300 motion-reduce:transition-none">

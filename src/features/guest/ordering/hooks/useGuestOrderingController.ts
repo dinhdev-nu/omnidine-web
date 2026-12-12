@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer } from "react"
 import { toast } from "sonner"
 
-import { useFetch } from "@/hooks/useFetch"
-import { searchPublicMenu, getPublicMenu } from "@/services/menu"
+import { useResource } from "@/hooks/useResource"
+import { getPublicMenu } from "../../guest.api"
 import { createPublicOrder } from "@/services/orders"
-import { getPublicTableByQrCode, listTables } from "@/services/tables"
+import { getPublicTableByQrCode } from "@/services/tables"
 import { useSessionStore } from "@/stores/session-store"
-import type { OperatingHours } from "@/types/domain/restaurant"
 import type { CreatePublicOrderPayload } from "@/types/domain/order"
-import type { TableListResponse } from "@/types/domain/table"
-import type { CartItem, OrderingMenuItem } from "../types"
+import type { CatalogItem } from "@/features/menu/menu.types"
+import type { CartItem } from "../types"
 
-export type PublicOrderType = CreatePublicOrderPayload["order_type"] | ""
 interface GuestOrderingState {
   activeCategory: string
   cartItems: CartItem[]
@@ -19,9 +17,6 @@ interface GuestOrderingState {
   showClearCartDialog: boolean
   isCreatingOrder: boolean
   searchQuery: string
-  debouncedQuery: string
-  flexibleOrderType: PublicOrderType
-  manualSelectedTableId: string | null
   customerNameOverride: string | null
   customerContactOverride: string | null
   orderNotes: string
@@ -30,9 +25,6 @@ interface GuestOrderingState {
 type GuestOrderingAction =
   | { type: "setActiveCategory"; value: string }
   | { type: "setSearchQuery"; value: string }
-  | { type: "setDebouncedQuery"; value: string }
-  | { type: "setFlexibleOrderType"; value: PublicOrderType }
-  | { type: "setManualSelectedTableId"; value: string | null }
   | { type: "setCustomerNameOverride"; value: string | null }
   | { type: "setCustomerContactOverride"; value: string | null }
   | { type: "setOrderNotes"; value: string }
@@ -40,7 +32,7 @@ type GuestOrderingAction =
   | { type: "closeMobileCart" }
   | { type: "openClearCartDialog" }
   | { type: "closeClearCartDialog" }
-  | { type: "addCartItem"; item: OrderingMenuItem }
+  | { type: "addCartItem"; item: CatalogItem }
   | { type: "updateCartQuantity"; itemId: string; quantity: number }
   | { type: "removeCartItem"; itemId: string }
   | { type: "updateCartNote"; itemId: string; note: string }
@@ -56,9 +48,6 @@ const initialGuestOrderingState: GuestOrderingState = {
   showClearCartDialog: false,
   isCreatingOrder: false,
   searchQuery: "",
-  debouncedQuery: "",
-  flexibleOrderType: "",
-  manualSelectedTableId: null,
   customerNameOverride: null,
   customerContactOverride: null,
   orderNotes: "",
@@ -73,12 +62,6 @@ function guestOrderingReducer(
       return { ...state, activeCategory: action.value }
     case "setSearchQuery":
       return { ...state, searchQuery: action.value }
-    case "setDebouncedQuery":
-      return { ...state, debouncedQuery: action.value }
-    case "setFlexibleOrderType":
-      return { ...state, flexibleOrderType: action.value }
-    case "setManualSelectedTableId":
-      return { ...state, manualSelectedTableId: action.value }
     case "setCustomerNameOverride":
       return { ...state, customerNameOverride: action.value }
     case "setCustomerContactOverride":
@@ -113,7 +96,13 @@ function guestOrderingReducer(
         ...state,
         cartItems: [
           ...state.cartItems,
-          { ...action.item, quantity: 1, note: "" },
+          {
+            id: action.item.id,
+            name: action.item.name,
+            price: action.item.base_price,
+            quantity: 1,
+            note: "",
+          },
         ],
       }
     }
@@ -165,84 +154,37 @@ function guestOrderingReducer(
   }
 }
 
-const fetchAvailableActiveTables = async (
-  restaurantId: string
-): Promise<TableListResponse> => {
-  return listTables(restaurantId, {
-    status: "available",
-    is_active: true,
-  })
-}
-
-// Helper to check if restaurant is currently open based on operating_hours
-const isRestaurantCurrentlyOpen = (
-  operatingHours: OperatingHours | null
-): boolean => {
-  if (!operatingHours) return false
-
-  const now = new Date()
-  const dayNames: Array<"sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat"> =
-    ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
-  const todayKey = dayNames[now.getDay()]
-
-  const todayHours = operatingHours[todayKey]
-  if (!todayHours || todayHours.closed) return false
-
-  const [openHour, openMin] = todayHours.open?.split(":").map(Number) || [0, 0]
-  const [closeHour, closeMin] = todayHours.close?.split(":").map(Number) || [
-    0, 0,
-  ]
-
-  const currentMinutes = now.getHours() * 60 + now.getMinutes()
-  const openMinutes = openHour * 60 + openMin
-  const closeMinutes = closeHour * 60 + closeMin
-
-  return currentMinutes >= openMinutes && currentMinutes < closeMinutes
-}
-
-const NO_ARGS: [] = []
-
-function usePublicRead<T>(read: (key: string) => Promise<T>, key?: string) {
-  // Share the same GET across StrictMode effect restarts, only for this mounted route.
-  const load = useMemo(() => {
-    let pending: Promise<T> | undefined
-    return () => (pending ??= read(key ?? ""))
-  }, [read, key])
-  return useFetch(load, NO_ARGS, { enabled: !!key })
-}
-
 export interface GuestOrderingProps {
   tableQrCode?: string
   restaurantSlug?: string
 }
 
 export function useGuestOrderingController({
-  tableQrCode,
-  restaurantSlug: propRestaurantSlug,
+  tableQrCode = "",
+  restaurantSlug = "",
 }: GuestOrderingProps) {
   const user = useSessionStore((state) =>
     state.status === "authenticated" ? state.user : null
   )
-  const {
-    data: tableData,
-    error: tableError,
-    isLoading: isTableLoading,
-  } = usePublicRead(getPublicTableByQrCode, tableQrCode)
-
   const isTableFixed = !!tableQrCode
-  const resolvedSlug = tableData?.restaurant?.slug || propRestaurantSlug
+  const loadTable = useCallback(
+    () => getPublicTableByQrCode(tableQrCode),
+    [tableQrCode]
+  )
+  const table = useResource(isTableFixed ? loadTable : null, false, "public")
+  const tableData = table.data
+  const slug = tableData?.restaurant.slug ?? restaurantSlug
   const initialTable = tableData?.table_id || null
-  const {
-    data: menuData,
-    error: menuError,
-    isLoading: isMenuLoading,
-  } = usePublicRead(getPublicMenu, resolvedSlug)
+  const loadMenu = useCallback(
+    (signal: AbortSignal) => getPublicMenu(slug, signal),
+    [slug]
+  )
+  const menu = useResource(slug ? loadMenu : null, false, "public")
+  const menuData = menu.data
 
   const restaurantId = menuData?.restaurant?.id ?? null
 
-  const isOperational =
-    (menuData?.restaurant?.is_published ?? false) &&
-    isRestaurantCurrentlyOpen(menuData?.restaurant?.operating_hours ?? null)
+  const isOperational = menuData?.restaurant.ordering.can_order ?? false
   const [orderingState, dispatchOrdering] = useReducer(
     guestOrderingReducer,
     initialGuestOrderingState
@@ -254,125 +196,20 @@ export function useGuestOrderingController({
     showClearCartDialog,
     isCreatingOrder,
     searchQuery,
-    debouncedQuery,
-    flexibleOrderType,
-    manualSelectedTableId,
     customerNameOverride,
     customerContactOverride,
     orderNotes,
   } = orderingState
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      dispatchOrdering({ type: "setDebouncedQuery", value: searchQuery })
-    }, 500)
-    return () => clearTimeout(handler)
-  }, [searchQuery])
-
-  const searchFetchArgs = useMemo<[string, string]>(
-    () => [resolvedSlug ?? "", debouncedQuery],
-    [debouncedQuery, resolvedSlug]
-  )
-
-  const { data: searchData } = useFetch(searchPublicMenu, searchFetchArgs, {
-    enabled: !!resolvedSlug && !!debouncedQuery,
-  })
   const defaultCustomerName = user?.full_name || ""
   const defaultCustomerContact = user?.phone || ""
-  const selectedOrderType = isTableFixed ? "dine_in" : flexibleOrderType
-  const selectedTableId = isTableFixed ? initialTable : manualSelectedTableId
   const customerName = customerNameOverride ?? defaultCustomerName
   const customerContact = customerContactOverride ?? defaultCustomerContact
 
-  const handleOrderTypeChange = useCallback(
-    (value: PublicOrderType) => {
-      if (!isTableFixed) {
-        dispatchOrdering({ type: "setFlexibleOrderType", value })
-      }
-    },
-    [isTableFixed]
-  )
-
-  const handleTableChange = useCallback(
-    (value: string) => {
-      if (!isTableFixed) {
-        dispatchOrdering({
-          type: "setManualSelectedTableId",
-          value: value || null,
-        })
-      }
-    },
-    [isTableFixed]
-  )
-
-  const availableTablesFetchArgs = useMemo<[string]>(
-    () => [restaurantId ?? ""],
-    [restaurantId]
-  )
-
-  const { data: availableTablesData } = useFetch(
-    fetchAvailableActiveTables,
-    availableTablesFetchArgs,
-    { enabled: !!restaurantId && !isTableFixed }
-  )
-
-  const categories = useMemo(() => {
-    if (!menuData?.categories) return []
-    return menuData.categories.map((cat) => ({
-      id: cat.name, // Public categories do not expose an ID.
-      name: cat.name,
-      imageUrl: cat.image_url,
-      description: cat.description,
-      itemCount: cat.items?.length ?? 0,
-    }))
-  }, [menuData])
-
-  const menuItems = useMemo(() => {
-    if (!menuData?.categories) return []
-    const allItems: OrderingMenuItem[] = []
-    menuData.categories.forEach((cat) => {
-      cat.items.forEach((item) => {
-        allItems.push({
-          id: item.id,
-          name: item.name,
-          description: item.description || "",
-          price: item.base_price,
-          category: cat.name,
-          status: "available", // public items are always available
-          stock_quantity: 99,
-          image: item.images?.[0]?.url || "/assets/images/placeholder.png",
-        })
-      })
-    })
-    return allItems
-  }, [menuData])
-
-  const tableOptions = useMemo(() => {
-    if (isTableFixed && tableData) {
-      return [
-        {
-          value: tableData.table_id,
-          label: `${tableData.table_number}${tableData.name ? ` - ${tableData.name}` : ""} (${tableData.capacity})`,
-        },
-      ]
-    }
-    return (availableTablesData?.data ?? []).reduce<
-      Array<{ value: string; label: string }>
-    >((options, table) => {
-      const value = table.id
-      if (!value) {
-        return options
-      }
-
-      options.push({
-        value,
-        label: `${table.table_number}${table.name ? ` - ${table.name}` : ""} (${table.capacity})`,
-      })
-      return options
-    }, [])
-  }, [availableTablesData?.data, isTableFixed, tableData])
+  const categories = menuData?.categories
 
   useEffect(() => {
+    if (!isTableFixed) return
     const handleClearCartShortcut = (event: KeyboardEvent) => {
       if (event.key === "F4") {
         event.preventDefault()
@@ -384,9 +221,10 @@ export function useGuestOrderingController({
 
     window.addEventListener("keydown", handleClearCartShortcut)
     return () => window.removeEventListener("keydown", handleClearCartShortcut)
-  }, [cartItems.length])
+  }, [cartItems.length, isTableFixed])
 
   useEffect(() => {
+    if (!isTableFixed) return
     const handleMobileCartShortcut = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
 
@@ -404,10 +242,15 @@ export function useGuestOrderingController({
 
     window.addEventListener("keydown", handleMobileCartShortcut)
     return () => window.removeEventListener("keydown", handleMobileCartShortcut)
-  }, [showClearCartDialog])
+  }, [showClearCartDialog, isTableFixed])
 
   useEffect(() => {
     const handleCategoryShortcut = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input, textarea, select, [contenteditable]")
+      )
+        return
       if (
         event.key >= "1" &&
         event.key <= "5" &&
@@ -415,7 +258,7 @@ export function useGuestOrderingController({
         !event.altKey
       ) {
         const categoryIndex = Number(event.key) - 1
-        if (categories[categoryIndex]) {
+        if (categories?.[categoryIndex]) {
           dispatchOrdering({
             type: "setActiveCategory",
             value: categories[categoryIndex].id,
@@ -428,41 +271,8 @@ export function useGuestOrderingController({
     return () => window.removeEventListener("keydown", handleCategoryShortcut)
   }, [categories])
 
-  const displayedItems = useMemo(() => {
-    if (debouncedQuery && searchData?.data) {
-      return searchData.data.map(
-        (item) =>
-          ({
-            id: item.id,
-            name: item.name,
-            description: item.description || "",
-            price: item.base_price,
-            category: item.category.name,
-            status: "available",
-            stock_quantity: 99,
-            image: item.images?.[0]?.url || "/assets/images/placeholder.png",
-          }) as OrderingMenuItem
-      )
-    }
-
-    let filtered = menuItems
-    if (activeCategory !== "all") {
-      filtered = filtered.filter((item) => item.category === activeCategory)
-    }
-
-    // Apply local search immediately while debounced query is fetching
-    if (searchQuery && !debouncedQuery) {
-      const lowerQuery = searchQuery.toLowerCase()
-      filtered = filtered.filter((item) =>
-        item.name.toLowerCase().includes(lowerQuery)
-      )
-    }
-
-    return filtered
-  }, [menuItems, activeCategory, searchQuery, debouncedQuery, searchData])
-
-  const handleAddToCart = (item: OrderingMenuItem) => {
-    if (item.stock_quantity === 0 || item.status === "unavailable") {
+  const handleAddToCart = (item: CatalogItem) => {
+    if (!item.is_available) {
       toast.error(`${item.name} hiện đã hết hàng`)
       return
     }
@@ -522,34 +332,21 @@ export function useGuestOrderingController({
       return
     }
 
-    if (!selectedOrderType) {
-      toast.error("Vui lòng chọn loại đơn hàng trước khi tạo đơn.")
-      return
-    }
-
-    if (selectedOrderType === "dine_in" && !selectedTableId) {
-      toast.error("Vui lòng chọn bàn trước khi tạo đơn.")
-      return
-    }
-
+    if (!isTableFixed || !initialTable) return
     if (!restaurantId) {
       toast.error("Không thể xác định nhà hàng để tạo đơn.")
       return
     }
 
-    const orderType: CreatePublicOrderPayload["order_type"] = selectedOrderType
-    const tableId =
-      orderType === "dine_in" ? (selectedTableId ?? undefined) : undefined
     const resolvedCustomerName = customerName.trim()
     const resolvedCustomerContact = customerContact.trim()
     const resolvedNotes = orderNotes.trim()
-    const source = isTableFixed ? "qr" : "app"
 
     const payload: CreatePublicOrderPayload = {
       restaurant_id: restaurantId,
-      order_type: orderType,
-      table_id: tableId,
-      source,
+      order_type: "dine_in",
+      table_id: initialTable,
+      source: "qr",
       customer_name: resolvedCustomerName || user?.full_name || null,
       customer_phone: resolvedCustomerContact || user?.phone || null,
       notes: resolvedNotes || null,
@@ -580,33 +377,20 @@ export function useGuestOrderingController({
   )
 
   return {
-    tableError,
-    menuError,
-    isLoading:
-      isTableLoading ||
-      isMenuLoading ||
-      Boolean(resolvedSlug && !menuData && !menuError),
+    resource: isTableFixed && !tableData ? table : menu,
     isOperational,
     menuData,
-    resolvedSlug,
     showMobileCart,
     searchQuery,
     dispatchOrdering,
-    menuItems,
-    categories,
     activeCategory,
-    displayedItems,
     handleAddToCart,
     cartItems,
     handleUpdateQuantity,
     handleRemoveItem,
     handleUpdateNote,
     handleOpenClearCartDialog,
-    selectedOrderType,
-    handleOrderTypeChange,
-    selectedTableId,
-    handleTableChange,
-    tableOptions,
+    tableNumber: tableData?.table_number,
     customerName,
     customerContact,
     orderNotes,

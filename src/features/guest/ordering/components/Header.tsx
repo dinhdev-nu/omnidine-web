@@ -1,82 +1,33 @@
-import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { SessionMenu } from "@/features/auth/SessionMenu"
-import { HeaderClock } from "./HeaderClock"
-import { HeaderDismissLayer } from "./HeaderDismissLayer"
-import { NotificationsMenu } from "./HeaderMenus"
-import {
-  OperationalStatusButton,
-  RestaurantBrandButton,
-} from "./HeaderBrandStatus"
-import { DEFAULT_RESTAURANT_LOGO, EMPTY_NOTIFICATIONS } from "./header.utils"
-import type { HeaderProps } from "./header.types"
+import { GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
+import type { PublicRestaurantDetail } from "@/types/domain/restaurant"
+import { RestaurantLogo, OrderingStatus } from "../../RestaurantBrand"
 
-const Header = ({
-  isOperational = true,
-  notifications = EMPTY_NOTIFICATIONS,
-  restaurantName: restaurantNameProp = null,
-  restaurantLogo: restaurantLogoProp = null,
-  restaurantSlug = null,
-}: HeaderProps) => {
-  const navigate = useNavigate()
-  const [showNotifications, setShowNotifications] = useState(false)
-  const displayStoreName = restaurantNameProp || "Nhà hàng"
-  const restaurantDetailPath = restaurantSlug
-    ? `/public/restaurants/${restaurantSlug}`
-    : "/public/restaurants"
-  const [brokenRestaurantLogo, setBrokenRestaurantLogo] = useState<
-    string | null
-  >(null)
-
-  const originalRestaurantLogo = restaurantLogoProp || DEFAULT_RESTAURANT_LOGO
-  const restaurantLogo =
-    brokenRestaurantLogo === originalRestaurantLogo
-      ? DEFAULT_RESTAURANT_LOGO
-      : originalRestaurantLogo
-
-  useEffect(() => {
-    if (!showNotifications) return
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      setShowNotifications(false)
-    }
-
-    window.addEventListener("keydown", handleEscape)
-    return () => window.removeEventListener("keydown", handleEscape)
-  }, [showNotifications])
-
+export default function Header({
+  restaurant,
+}: {
+  restaurant: PublicRestaurantDetail
+}) {
   return (
-    <header className="fixed inset-x-0 top-0 z-[1100] h-[calc(4rem+env(safe-area-inset-top))] border-b border-border bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-[1920px] items-center justify-between pr-[calc(0.5rem+env(safe-area-inset-right))] pl-[calc(0.5rem+env(safe-area-inset-left))] sm:pr-[calc(1rem+env(safe-area-inset-right))] sm:pl-[calc(1rem+env(safe-area-inset-left))] lg:pr-[calc(2rem+env(safe-area-inset-right))] lg:pl-[calc(2rem+env(safe-area-inset-left))] xl:pr-[calc(4rem+env(safe-area-inset-right))] xl:pl-[calc(4rem+env(safe-area-inset-left))]">
-        <RestaurantBrandButton
-          displayStoreName={displayStoreName}
-          restaurantLogo={restaurantLogo}
-          originalRestaurantLogo={originalRestaurantLogo}
-          onNavigate={() => navigate(restaurantDetailPath)}
-          onRestaurantLogoError={setBrokenRestaurantLogo}
-        />
-
-        {/* Right Section - Status, Notifications, User */}
-        <div className="flex items-center gap-1 sm:gap-3">
-          <HeaderClock />
-          <OperationalStatusButton isOperational={isOperational} />
-
-          <NotificationsMenu
-            notifications={notifications}
-            showNotifications={showNotifications}
-            onToggle={() => setShowNotifications((isShown) => !isShown)}
-          />
-
-          <SessionMenu showName />
+    <header className="fixed inset-x-0 top-0 z-[1100] border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 pr-[calc(0.5rem+env(safe-area-inset-right))] pl-[calc(0.5rem+env(safe-area-inset-left))] sm:gap-4 sm:px-4">
+        <Link
+          to={`${GUEST_RESTAURANTS_ROUTE_PATH}/${encodeURIComponent(restaurant.slug)}`}
+          className="mr-auto flex min-h-11 min-w-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-3"
+          aria-label={`Mở trang chi tiết ${restaurant.name}`}
+          title={restaurant.name}
+        >
+          <RestaurantLogo restaurant={restaurant} />
+          <span className="truncate text-sm font-semibold sm:text-base lg:text-lg">
+            {restaurant.name}
+          </span>
+        </Link>
+        <OrderingStatus ordering={restaurant.ordering} />
+        <div className="shrink-0">
+          <SessionMenu pos showName />
         </div>
       </div>
-      <HeaderDismissLayer
-        show={showNotifications}
-        onDismiss={() => setShowNotifications(false)}
-      />
     </header>
   )
 }
-
-export default Header
