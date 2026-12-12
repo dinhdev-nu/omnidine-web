@@ -4,10 +4,7 @@ import { SessionMenu } from "@/features/auth/SessionMenu"
 import { HeaderClock } from "./HeaderClock"
 import { HeaderDismissLayer } from "./HeaderDismissLayer"
 import { NotificationsMenu } from "./HeaderMenus"
-import {
-  OperationalStatusButton,
-  RestaurantBrandButton,
-} from "./HeaderBrandStatus"
+import { OperationalStatus, RestaurantBrandButton } from "./HeaderBrandStatus"
 import { DEFAULT_RESTAURANT_LOGO, EMPTY_NOTIFICATIONS } from "./header.utils"
 import type { HeaderProps } from "./header.types"
 
@@ -60,7 +57,7 @@ const Header = ({
         {/* Right Section - Status, Notifications, User */}
         <div className="flex items-center gap-1 sm:gap-3">
           <HeaderClock />
-          <OperationalStatusButton isOperational={isOperational} />
+          <OperationalStatus isOperational={isOperational} />
 
           <NotificationsMenu
             notifications={notifications}

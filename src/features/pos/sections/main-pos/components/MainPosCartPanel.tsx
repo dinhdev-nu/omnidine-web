@@ -10,16 +10,13 @@ import {
 } from "@/components/ui/dialog"
 
 import Button from "@/components/ui/ordering-button"
-import { noopSummaryChange } from "../main-pos.state"
 import type { MainPosState, PosOption } from "../main-pos.state"
 import OrderCart from "./OrderCart"
 
 export type MainPosCartPanelProps = {
   state: MainPosState
   tableOptions: PosOption[]
-  isLoadingTables: boolean
-  tablesError: unknown | null
-  staffOptions: PosOption[]
+  canOrder: boolean
   orderNumber?: string | null
   isCreatingOrder: boolean
   onUpdateQuantity: (id: string, quantity: number) => void
@@ -27,7 +24,6 @@ export type MainPosCartPanelProps = {
   onUpdateNote: (id: string, note: string) => void
   onRequestClearCart: () => void
   onTableChange: (value: string) => void
-  onStaffChange: (value: string) => void
   onOrderTypeChange: (value: string) => void
   onOrderSourceChange: (value: string) => void
   onCustomerNameChange: (value: string) => void
@@ -38,16 +34,17 @@ export type MainPosCartPanelProps = {
   mobileCartTriggerRef: RefObject<HTMLButtonElement | null>
 }
 
-type CartPanelContentProps = Omit<MainPosCartPanelProps, "mobileCartTriggerRef"> & {
+type CartPanelContentProps = Omit<
+  MainPosCartPanelProps,
+  "mobileCartTriggerRef"
+> & {
   isMobileDialog?: boolean
 }
 
 function CartPanelContent({
   state,
   tableOptions,
-  isLoadingTables,
-  tablesError,
-  staffOptions,
+  canOrder,
   orderNumber,
   isCreatingOrder,
   onUpdateQuantity,
@@ -55,7 +52,6 @@ function CartPanelContent({
   onUpdateNote,
   onRequestClearCart,
   onTableChange,
-  onStaffChange,
   onOrderTypeChange,
   onOrderSourceChange,
   onCustomerNameChange,
@@ -67,7 +63,7 @@ function CartPanelContent({
 }: CartPanelContentProps) {
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:py-4 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:py-4 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))]">
         {isMobileDialog ? (
           <div>
             <DialogTitle>Đơn hàng</DialogTitle>
@@ -92,7 +88,7 @@ function CartPanelContent({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:py-4 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:py-4 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))]">
         <OrderCart
           cartItems={state.cartItems}
           onUpdateQuantity={onUpdateQuantity}
@@ -102,8 +98,6 @@ function CartPanelContent({
           orderNumber={orderNumber}
           selectedTable={state.selectedTable}
           onTableChange={onTableChange}
-          selectedStaff={state.selectedStaff}
-          onStaffChange={onStaffChange}
           selectedOrderType={state.selectedOrderType}
           onOrderTypeChange={onOrderTypeChange}
           selectedOrderSource={state.selectedOrderSource}
@@ -115,16 +109,12 @@ function CartPanelContent({
           orderNotes={state.orderNotes}
           onOrderNotesChange={onOrderNotesChange}
           tableOptions={tableOptions}
-          staffOptions={staffOptions}
-          isLoadingTables={isLoadingTables}
-          tablesError={tablesError}
-          onSummaryChange={noopSummaryChange}
           hideDiscount
         />
       </div>
 
       {state.cartItems.length > 0 ? (
-        <div className="shrink-0 border-t border-border bg-surface pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pt-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))]">
+        <div className="shrink-0 border-t border-border bg-card pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pt-4 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:pl-[max(1rem,env(safe-area-inset-left))]">
           <Button
             variant="default"
             size="default"
@@ -132,9 +122,13 @@ function CartPanelContent({
             iconName={isCreatingOrder ? "Loader2" : "FileText"}
             iconPosition="left"
             onClick={onCreateOrder}
-            disabled={isCreatingOrder}
+            disabled={isCreatingOrder || !canOrder}
             aria-busy={isCreatingOrder}
-            className={isCreatingOrder ? "animate-pulse motion-reduce:animate-none" : "hover-scale"}
+            className={
+              isCreatingOrder
+                ? "animate-pulse motion-reduce:animate-none"
+                : "hover-scale"
+            }
           >
             {isCreatingOrder ? "Đang tạo đơn…" : "Tạo đơn hàng"}
           </Button>
@@ -145,56 +139,15 @@ function CartPanelContent({
 }
 
 export function MainPosCartPanel({
-  state,
-  tableOptions,
-  isLoadingTables,
-  tablesError,
-  staffOptions,
-  orderNumber,
-  isCreatingOrder,
-  onUpdateQuantity,
-  onRemoveItem,
-  onUpdateNote,
-  onRequestClearCart,
-  onTableChange,
-  onStaffChange,
-  onOrderTypeChange,
-  onOrderSourceChange,
-  onCustomerNameChange,
-  onCustomerPhoneChange,
-  onOrderNotesChange,
-  onCreateOrder,
-  onHideMobileCart,
   mobileCartTriggerRef,
+  ...contentProps
 }: MainPosCartPanelProps) {
-  const contentProps = {
-    state,
-    tableOptions,
-    isLoadingTables,
-    tablesError,
-    staffOptions,
-    orderNumber,
-    isCreatingOrder,
-    onUpdateQuantity,
-    onRemoveItem,
-    onUpdateNote,
-    onRequestClearCart,
-    onTableChange,
-    onStaffChange,
-    onOrderTypeChange,
-    onOrderSourceChange,
-    onCustomerNameChange,
-    onCustomerPhoneChange,
-    onOrderNotesChange,
-    onCreateOrder,
-    onHideMobileCart,
-  }
-
+  const { state, onHideMobileCart } = contentProps
   return (
     <>
       <aside
         aria-label="Giỏ hàng"
-        className="hidden min-h-0 w-96 shrink-0 flex-col border-l border-border bg-surface lg:flex"
+        className="hidden min-h-0 w-96 shrink-0 flex-col border-l border-border bg-card lg:flex"
       >
         <CartPanelContent {...contentProps} />
       </aside>
@@ -212,7 +165,7 @@ export function MainPosCartPanel({
             event.preventDefault()
             mobileCartTriggerRef.current?.focus()
           }}
-          className="fixed top-0 left-0 z-[1301] flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface p-0 ring-0 sm:max-w-none lg:hidden"
+          className="fixed top-0 left-0 z-[1301] flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-card p-0 ring-0 sm:max-w-none lg:hidden"
         >
           <CartPanelContent {...contentProps} isMobileDialog />
         </DialogContent>

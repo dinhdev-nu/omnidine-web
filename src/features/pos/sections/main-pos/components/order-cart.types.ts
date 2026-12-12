@@ -11,11 +11,6 @@ export interface TableOption {
   label: string
 }
 
-export interface StaffOption {
-  value: string
-  label: string
-}
-
 export interface OrderCartProps {
   cartItems: CartItem[]
   onUpdateQuantity: (id: string, quantity: number) => void
@@ -35,18 +30,7 @@ export interface OrderCartProps {
   onOrderNotesChange?: (value: string) => void
   selectedTable?: string | null
   onTableChange?: (value: string) => void
-  onSummaryChange?: (summary: {
-    subtotal: number
-    discount: number
-    tax: number
-    total: number
-  }) => void
-  selectedStaff?: string | null
-  onStaffChange?: (value: string) => void
   tableOptions?: TableOption[]
-  isLoadingTables?: boolean
-  tablesError?: unknown | null
-  staffOptions?: StaffOption[]
   /** When true, hide discount UI (used by MainPos new-order flow) */
   hideDiscount?: boolean
   discountType?: "percent" | "amount"

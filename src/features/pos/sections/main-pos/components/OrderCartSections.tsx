@@ -21,7 +21,7 @@ export function EmptyOrderCart() {
       <h3 className="mb-2 text-lg font-medium text-muted-foreground">
         Giỏ hàng trống
       </h3>
-      <p className="max-w-xs text-sm text-muted-foreground text-pretty">
+      <p className="max-w-xs text-sm text-pretty text-muted-foreground">
         Thêm món ăn từ thực đơn để bắt đầu đơn hàng.
       </p>
     </div>
@@ -47,7 +47,10 @@ export function OrderCartHeader({
         </p>
         {orderNumber ? (
           <p className="text-xs text-muted-foreground">
-            Mã: <span className="font-mono font-medium text-foreground">{orderNumber}</span>
+            Mã:{" "}
+            <span className="font-mono font-medium text-foreground">
+              {orderNumber}
+            </span>
           </p>
         ) : null}
       </div>
@@ -57,7 +60,7 @@ export function OrderCartHeader({
         iconName="Trash2"
         iconPosition="left"
         onClick={onClearCart}
-        className="shrink-0 text-error hover:text-error"
+        className="text-error hover:text-error shrink-0"
       >
         Xóa tất cả
       </Button>
@@ -73,8 +76,6 @@ interface OrderContextFieldsProps {
   selectedTable: string | null
   onTableChange?: (value: string) => void
   tableOptions: TableOption[]
-  isLoadingTables: boolean
-  tablesError: unknown | null
 }
 
 export function OrderContextFields({
@@ -85,17 +86,8 @@ export function OrderContextFields({
   selectedTable,
   onTableChange,
   tableOptions,
-  isLoadingTables,
-  tablesError,
 }: OrderContextFieldsProps) {
   const phoneOrderSourceId = useId()
-  const tableError = tablesError ? "Không thể tải danh sách bàn." : undefined
-  const tableDescription = isLoadingTables
-    ? "Đang tải danh sách bàn…"
-    : !tablesError && tableOptions.length === 0
-      ? "Không có bàn trống."
-      : undefined
-
   return (
     <div className="flex flex-col gap-3">
       {onOrderSourceChange ? (
@@ -116,7 +108,10 @@ export function OrderContextFields({
           />
 
           <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-3 min-[390px]:w-40">
-            <label htmlFor={phoneOrderSourceId} className="text-sm text-muted-foreground">
+            <label
+              htmlFor={phoneOrderSourceId}
+              className="text-sm text-muted-foreground"
+            >
               Khách gọi điện
             </label>
             <Switch
@@ -143,9 +138,9 @@ export function OrderContextFields({
           }
           placeholder="Chọn bàn"
           options={tableOptions}
-          disabled={isLoadingTables || Boolean(tablesError)}
-          error={tableError}
-          description={tableDescription}
+          description={
+            tableOptions.length === 0 ? "Không có bàn trống." : undefined
+          }
         />
       ) : null}
     </div>
@@ -168,10 +163,13 @@ export function CartItemsList({
   return (
     <div className="flex flex-col gap-3">
       {cartItems.map((item) => (
-        <article key={item.id} className="min-w-0 rounded-lg border border-border bg-muted/30 p-3">
+        <article
+          key={item.id}
+          className="min-w-0 rounded-lg border border-border bg-muted/30 p-3"
+        >
           <div className="flex flex-col gap-2 min-[390px]:flex-row min-[390px]:items-start min-[390px]:justify-between">
             <div className="min-w-0">
-              <h3 className="break-words text-sm font-medium text-foreground">
+              <h3 className="text-sm font-medium break-words text-foreground">
                 {item.name}
               </h3>
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -364,27 +362,39 @@ export function OrderSummary({
       <dl className="flex flex-col gap-2">
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">Tạm tính:</dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(subtotal)}</dd>
+          <dd className="shrink-0 text-foreground tabular-nums">
+            {formatMoney(subtotal)}
+          </dd>
         </div>
         {discountValue > 0 ? (
           <div className="flex min-w-0 justify-between gap-3 text-sm">
             <dt className="text-muted-foreground">Giảm giá:</dt>
-            <dd className="shrink-0 text-success tabular-nums">-{formatMoney(discount)}</dd>
+            <dd className="shrink-0 text-success tabular-nums">
+              -{formatMoney(discount)}
+            </dd>
           </div>
         ) : null}
         <div className="flex min-w-0 justify-between gap-3 text-sm">
-          <dt className="text-muted-foreground">VAT ({(taxRate * 100).toFixed(0)}%):</dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(tax)}</dd>
+          <dt className="text-muted-foreground">
+            VAT ({(taxRate * 100).toFixed(0)}%):
+          </dt>
+          <dd className="shrink-0 text-foreground tabular-nums">
+            {formatMoney(tax)}
+          </dd>
         </div>
         <div className="flex min-w-0 justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">
             Phí phục vụ ({(serviceChargeRate * 100).toFixed(0)}%):
           </dt>
-          <dd className="shrink-0 text-foreground tabular-nums">{formatMoney(serviceCharge)}</dd>
+          <dd className="shrink-0 text-foreground tabular-nums">
+            {formatMoney(serviceCharge)}
+          </dd>
         </div>
         <div className="flex min-w-0 justify-between gap-3 border-t border-border pt-2 text-lg font-semibold">
           <dt className="text-foreground">Tổng cộng:</dt>
-          <dd className="shrink-0 text-primary tabular-nums">{formatMoney(finalTotal)}</dd>
+          <dd className="shrink-0 text-primary tabular-nums">
+            {formatMoney(finalTotal)}
+          </dd>
         </div>
       </dl>
     </div>

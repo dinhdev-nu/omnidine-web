@@ -1,67 +1,26 @@
 import { useCallback, useMemo, useReducer, useRef } from "react"
-import { useFetch } from "@/hooks/useFetch"
-import { usePosContext } from "@/features/pos/contexts/usePosContext"
+import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
 import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
 import { MainPosCartPanel } from "./components/MainPosCartPanel"
-import { MainPosMenuPanel } from "./components/MainPosMenuPanel"
 import { MobileCartFab } from "./components/MobileCartFab"
-import { useMainPosMenuData } from "./hooks/useMainPosMenuData"
+import { Link } from "react-router-dom"
+import { Button } from "@/components/ui/button"
+import { MenuCatalog } from "@/features/menu/MenuCatalog"
+import { posPath } from "@/routes/paths"
 import { useOrderCreation } from "./hooks/useOrderCreation"
-import {
-  createInitialMainPosState,
-  fetchAvailableActiveTables,
-  mainPosReducer,
-} from "./main-pos.state"
-import type {
-  PosOrderItemInput,
-  PosOrderSource,
-  PosOrderType,
-} from "./main-pos.state"
+import { createInitialMainPosState, mainPosReducer } from "./main-pos.state"
+import type { PosOrderSource, PosOrderType } from "./main-pos.state"
 
 function MainPosSection() {
-  const { data: posData } = usePosContext()
-  const restaurantId = posData?.restaurant.id
-  const staff = posData?.current_staff ?? null
-  const normalizedRestaurantId = restaurantId ?? ""
-
+  const data = useRequiredPosData()
+  const { restaurant, tables, receiving, capabilities } = data
+  const restaurantId = restaurant.id
   const [state, dispatch] = useReducer(
     mainPosReducer,
-    staff?.id ?? null,
+    undefined,
     createInitialMainPosState
   )
-
-  const availableTablesFetchArgs = useMemo<[string]>(
-    () => [normalizedRestaurantId],
-    [normalizedRestaurantId]
-  )
-
-  const {
-    data: availableTablesData,
-    isLoading: isLoadingTables,
-    error: tablesError,
-  } = useFetch(
-    fetchAvailableActiveTables,
-    availableTablesFetchArgs,
-    {
-      enabled: Boolean(restaurantId),
-    }
-  )
-
-  const {
-    uiCategories,
-    uiMenuItems,
-    isLoadingMenuData,
-    menuError,
-  } = useMainPosMenuData({
-    restaurantId,
-    activeCategory: state.activeCategory,
-    searchQuery: state.searchQuery,
-  })
   const mobileCartTriggerRef = useRef<HTMLButtonElement>(null)
-
-  const handleAddToCart = useCallback((item: PosOrderItemInput) => {
-    dispatch({ type: "addToCart", item })
-  }, [])
 
   const handleUpdateQuantity = useCallback((id: string, quantity: number) => {
     dispatch({ type: "updateQuantity", id, quantity })
@@ -79,10 +38,6 @@ function MainPosSection() {
     dispatch({ type: "setSelectedTable", tableId: value || null })
   }, [])
 
-  const onStaffChange = useCallback((value: string) => {
-    dispatch({ type: "setSelectedStaff", staffId: value || null })
-  }, [])
-
   const onOrderTypeChange = useCallback((value: string) => {
     dispatch({
       type: "setOrderType",
@@ -97,25 +52,16 @@ function MainPosSection() {
     })
   }, [])
 
-  const tableOptions = useMemo(() => {
-    const tables = availableTablesData?.data ?? []
-    return tables.flatMap((table) => {
-      const tableId = table.id
-      if (!tableId) return []
-      return [
-        {
-          value: tableId,
-          label: `${table.table_number}${table.name?.trim() ? ` - ${table.name.trim()}` : ""} (${table.capacity})`,
-        },
-      ]
-    })
-  }, [availableTablesData])
-
-  const staffOptions = useMemo(() => {
-    if (!staff) return []
-    return [{ value: staff.id, label: staff.full_name }]
-  }, [staff])
-
+  const tableOptions = useMemo(
+    () =>
+      tables
+        .filter((table) => table.is_active && table.status === "available")
+        .map((table) => ({
+          value: table.id,
+          label: `${table.table_number}${table.name?.trim() ? " - " + table.name.trim() : ""} (${table.capacity})`,
+        })),
+    [tables]
+  )
   const {
     isCreatingOrder,
     orderNumber: hookOrderNumber,
@@ -128,6 +74,7 @@ function MainPosSection() {
   })
 
   const onCreateOrder = () => {
+    if (!receiving.can_order) return
     createOrder({
       selectedOrderType: state.selectedOrderType,
       selectedOrderSource: state.selectedOrderSource,
@@ -147,28 +94,38 @@ function MainPosSection() {
   return (
     <>
       <div className="relative flex h-full min-h-0 flex-col lg:flex-row">
-        <MainPosMenuPanel
+        <MenuCatalog
+          catalog={data}
+          disabled={!receiving.can_order}
+          emptyAction={
+            capabilities.includes("manage_menu") && (
+              <Button asChild variant="outline">
+                <Link to={posPath(restaurant.slug) + "/menu"}>
+                  Quản lý thực đơn
+                </Link>
+              </Button>
+            )
+          }
           searchQuery={state.searchQuery}
           activeCategory={state.activeCategory}
-          uiCategories={uiCategories}
-          uiMenuItems={uiMenuItems}
-          isLoading={isLoadingMenuData}
-          error={menuError}
           onSearchQueryChange={(value) =>
             dispatch({ type: "setSearchQuery", value })
           }
           onActiveCategoryChange={(value) =>
             dispatch({ type: "setActiveCategory", value })
           }
-          onAddToCart={handleAddToCart}
+          onAddToCart={({ id, name, base_price }) =>
+            dispatch({
+              type: "addToCart",
+              item: { id, name, price: base_price },
+            })
+          }
         />
 
         <MainPosCartPanel
           state={state}
           tableOptions={tableOptions}
-          isLoadingTables={isLoadingTables}
-          tablesError={tablesError}
-          staffOptions={staffOptions}
+          canOrder={receiving.can_order}
           orderNumber={hookOrderNumber}
           isCreatingOrder={isCreatingOrder}
           onUpdateQuantity={handleUpdateQuantity}
@@ -178,7 +135,6 @@ function MainPosSection() {
             dispatch({ type: "setShowClearCartDialog", value: true })
           }
           onTableChange={onTableChange}
-          onStaffChange={onStaffChange}
           onOrderTypeChange={onOrderTypeChange}
           onOrderSourceChange={onOrderSourceChange}
           onCustomerNameChange={(value) =>

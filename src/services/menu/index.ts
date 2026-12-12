@@ -14,8 +14,6 @@ import type {
   CreateMenuItemPayload,
   UpdateMenuItemPayload,
   AddMenuItemImagePayload,
-  PublicMenuResponse,
-  PublicMenuSearchResponse,
   MenuImage,
 } from "@/types/domain/menu"
 
@@ -214,28 +212,5 @@ export async function deleteMenuItem(
   const response = await apiClient.delete<
     ApiSuccessResponse<{ deleted: boolean }>
   >(`/restaurants/${restaurantId}/menu/items/${itemId}`)
-  return unwrapResponseData(response)
-}
-
-// -----------------------------------------------------------------------------
-// Public Menu API
-// -----------------------------------------------------------------------------
-
-export async function getPublicMenu(slug: string): Promise<PublicMenuResponse> {
-  const response = await apiClient.get<ApiSuccessResponse<PublicMenuResponse>>(
-    `/public/restaurants/${slug}/menu`
-  )
-  return unwrapResponseData(response)
-}
-
-export async function searchPublicMenu(
-  slug: string,
-  q: string,
-  page: number = 1,
-  limit: number = 20
-): Promise<PublicMenuSearchResponse> {
-  const response = await apiClient.get<
-    ApiSuccessResponse<PublicMenuSearchResponse>
-  >(`/public/restaurants/${slug}/menu/search`, { params: { q, page, limit } })
   return unwrapResponseData(response)
 }

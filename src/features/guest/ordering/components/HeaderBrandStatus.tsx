@@ -1,5 +1,3 @@
-import Button from "@/components/ui/ordering-button"
-
 export interface RestaurantBrandButtonProps {
   displayStoreName: string
   restaurantLogo: string
@@ -45,29 +43,25 @@ export function RestaurantBrandButton({
   )
 }
 
-export function OperationalStatusButton({
+export function OperationalStatus({
   isOperational,
 }: {
   isOperational: boolean
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="hidden text-sm text-muted-foreground xl:inline">
-        Trạng thái:
-      </span>
-      <Button
-        variant={isOperational ? "success" : "secondary"}
-        size="sm"
-        iconName={isOperational ? "Play" : "Pause"}
-        iconPosition="left"
-        className="hover-scale min-h-11"
-        disabled
-      >
-        <span className="hidden sm:inline">
-          {isOperational ? "Mở cửa" : "Đóng cửa"}
-        </span>
-        <span className="sm:hidden">{isOperational ? "Mở" : "Đóng"}</span>
-      </Button>
-    </div>
+    <span
+      role="status"
+      className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-xs font-medium text-foreground sm:text-sm"
+    >
+      <span
+        aria-hidden="true"
+        className={
+          isOperational
+            ? "size-2 rounded-full bg-success"
+            : "size-2 rounded-full bg-muted-foreground"
+        }
+      />
+      {isOperational ? "Đang nhận đơn" : "Ngừng nhận đơn"}
+    </span>
   )
 }

@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { usePosContext } from "@/features/pos/contexts/usePosContext"
+import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
 
 import {
   CartItemsList,
@@ -34,15 +34,13 @@ const OrderCart = ({
   selectedTable = null,
   onTableChange,
   tableOptions = EMPTY_TABLE_OPTIONS,
-  isLoadingTables = false,
-  tablesError = null,
   discountType = "percent",
   discountValue = 0,
   hideDiscount = false,
 }: OrderCartProps) => {
-  const { data: posData } = usePosContext()
-  const taxRate = posData?.restaurant?.tax_rate ?? 0.1
-  const serviceChargeRate = posData?.restaurant?.service_charge_rate ?? 0
+  const { restaurant } = useRequiredPosData()
+  const { tax_rate: taxRate, service_charge_rate: serviceChargeRate } =
+    restaurant
 
   const { subtotal, discount, tax, serviceCharge, finalTotal } = useMemo(() => {
     const st =
@@ -85,8 +83,6 @@ const OrderCart = ({
           selectedTable={selectedTable}
           onTableChange={onTableChange}
           tableOptions={tableOptions}
-          isLoadingTables={isLoadingTables}
-          tablesError={tablesError}
         />
       </div>
 
