@@ -327,6 +327,14 @@ test("recover a lost creation, configure independently and archive the correct r
   guest.on("request", (req) => {
     if (req.url().startsWith(api)) requests.push(req.url())
   })
+  // Only public links with a restaurant slug are supported.
+  await guest.goto(new URL("/public/restaurants", url).href)
+  await expect(
+    guest.getByRole("heading", { name: "Không tìm thấy trang" })
+  ).toBeVisible()
+  expect(
+    requests.some((url) => url.split("?")[0] === api + "/public/restaurants")
+  ).toBe(false)
   await guest.goto(url)
   await expect(guest.getByText("Ngừng nhận đơn", { exact: true })).toBeVisible()
   await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
