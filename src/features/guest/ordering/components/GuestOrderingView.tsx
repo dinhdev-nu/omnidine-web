@@ -18,12 +18,11 @@ interface GuestOrderingViewProps {
 }
 
 function GuestOrderingHeader({ controller }: GuestOrderingViewProps) {
-  const { isOperational, user, menuData, resolvedSlug } = controller
+  const { isOperational, menuData, resolvedSlug } = controller
   return (
     <Header
       isOperational={isOperational}
       notifications={[]}
-      user={user}
       restaurantName={menuData?.restaurant?.name || "Nhà hàng"}
       restaurantLogo={menuData?.restaurant?.logo_url || null}
       restaurantSlug={resolvedSlug}
@@ -115,7 +114,6 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
     selectedTableId,
     handleTableChange,
     tableOptions,
-    user,
     customerName,
     customerContact,
     orderNotes,
@@ -167,7 +165,6 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
           selectedTableId={selectedTableId}
           onTableChange={handleTableChange}
           tableOptions={tableOptions}
-          user={user}
           customerName={customerName}
           onCustomerNameChange={(value) =>
             dispatchOrdering({ type: "setCustomerNameOverride", value })

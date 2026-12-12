@@ -1,5 +1,5 @@
-import { landingLink } from "./landing-link"
 import { MenuIcon } from "lucide-react"
+import { Link } from "react-router-dom"
 
 import {
   DropdownMenu,
@@ -9,7 +9,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ACCOUNT_SECTION_PATHS, AUTH_ROUTE_PATHS } from "@/routes/paths"
-import { useAuthStore } from "@/stores/auth-store"
+import { useSessionStore } from "@/stores/session-store"
+import { LandingEntryLink } from "./LandingEntryLink"
+import { landingLink } from "./landing-link"
 
 const navigationLinks = [
   { label: "Tính năng", href: "/#features" },
@@ -17,10 +19,12 @@ const navigationLinks = [
 ]
 
 export default function LandingHeader() {
-  const accessToken = useAuthStore((state) => state.accessToken)
-  const trialHref = accessToken
-    ? ACCOUNT_SECTION_PATHS.profile
-    : AUTH_ROUTE_PATHS.register
+  const isAuthenticated = useSessionStore(
+    (state) => state.status === "authenticated"
+  )
+  const accountLink = isAuthenticated
+    ? { to: ACCOUNT_SECTION_PATHS.profile, label: "Hồ sơ" }
+    : { to: AUTH_ROUTE_PATHS.login, label: "Đăng nhập" }
 
   return (
     <header className="sticky top-0 left-0 z-[110] flex w-full flex-col border-b border-border bg-background">
@@ -60,15 +64,15 @@ export default function LandingHeader() {
           </nav>
 
           <div className="hidden items-center gap-2 justify-self-end lg:flex">
-            <a
+            <Link
               className={landingLink({ variant: "secondary" })}
-              href={AUTH_ROUTE_PATHS.login}
+              to={accountLink.to}
             >
-              Đăng Nhập
-            </a>
-            <a className={landingLink()} href={trialHref}>
-              Dùng Thử Miễn Phí
-            </a>
+              {accountLink.label}
+            </Link>
+            <LandingEntryLink className={landingLink()}>
+              Dùng thử miễn phí
+            </LandingEntryLink>
           </div>
 
           <div className="lg:hidden">
@@ -98,13 +102,13 @@ export default function LandingHeader() {
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="min-h-11 px-3">
-                  <a href={AUTH_ROUTE_PATHS.login}>Đăng Nhập</a>
+                  <Link to={accountLink.to}>{accountLink.label}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   asChild
                   className="min-h-11 px-3 font-medium text-violet-700 dark:text-violet-400"
                 >
-                  <a href={trialHref}>Dùng Thử Miễn Phí</a>
+                  <LandingEntryLink>Dùng thử miễn phí</LandingEntryLink>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

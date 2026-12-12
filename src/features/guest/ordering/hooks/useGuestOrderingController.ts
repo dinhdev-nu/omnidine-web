@@ -5,15 +5,11 @@ import { useFetch } from "@/hooks/useFetch"
 import { searchPublicMenu, getPublicMenu } from "@/services/menu"
 import { createPublicOrder } from "@/services/orders"
 import { getPublicTableByQrCode, listTables } from "@/services/tables"
-import { useUserStore } from "@/stores/user-store"
+import { useSessionStore } from "@/stores/session-store"
 import type { OperatingHours } from "@/types/domain/restaurant"
 import type { CreatePublicOrderPayload } from "@/types/domain/order"
 import type { TableListResponse } from "@/types/domain/table"
-import type {
-  CartItem,
-  OrderingMenuItem,
-  OrderingUser,
-} from "@/features/guest/ordering"
+import type { CartItem, OrderingMenuItem } from "../types"
 
 export type PublicOrderType = CreatePublicOrderPayload["order_type"] | ""
 interface GuestOrderingState {
@@ -204,6 +200,17 @@ const isRestaurantCurrentlyOpen = (
   return currentMinutes >= openMinutes && currentMinutes < closeMinutes
 }
 
+const NO_ARGS: [] = []
+
+function usePublicRead<T>(read: (key: string) => Promise<T>, key?: string) {
+  // Share the same GET across StrictMode effect restarts, only for this mounted route.
+  const load = useMemo(() => {
+    let pending: Promise<T> | undefined
+    return () => (pending ??= read(key ?? ""))
+  }, [read, key])
+  return useFetch(load, NO_ARGS, { enabled: !!key })
+}
+
 export interface GuestOrderingProps {
   tableQrCode?: string
   restaurantSlug?: string
@@ -213,41 +220,23 @@ export function useGuestOrderingController({
   tableQrCode,
   restaurantSlug: propRestaurantSlug,
 }: GuestOrderingProps) {
-  const profile = useUserStore((state) => state.profile)
-  const user = profile as OrderingUser | null
-  const tableFetchArgs = useMemo<[string]>(
-    () => [tableQrCode ?? ""],
-    [tableQrCode]
+  const user = useSessionStore((state) =>
+    state.status === "authenticated" ? state.user : null
   )
-
-  // --- API Data Fetching ---
   const {
     data: tableData,
     error: tableError,
     isLoading: isTableLoading,
-  } = useFetch(
-    getPublicTableByQrCode,
-    tableFetchArgs,
-    { enabled: !!tableQrCode }
-  )
+  } = usePublicRead(getPublicTableByQrCode, tableQrCode)
 
   const isTableFixed = !!tableQrCode
   const resolvedSlug = tableData?.restaurant?.slug || propRestaurantSlug
   const initialTable = tableData?.table_id || null
-  const menuFetchArgs = useMemo<[string]>(
-    () => [resolvedSlug ?? ""],
-    [resolvedSlug]
-  )
-
   const {
     data: menuData,
     error: menuError,
     isLoading: isMenuLoading,
-  } = useFetch(
-    getPublicMenu,
-    menuFetchArgs,
-    { enabled: !!resolvedSlug }
-  )
+  } = usePublicRead(getPublicMenu, resolvedSlug)
 
   const restaurantId = menuData?.restaurant?.id ?? null
 
@@ -288,7 +277,7 @@ export function useGuestOrderingController({
   const { data: searchData } = useFetch(searchPublicMenu, searchFetchArgs, {
     enabled: !!resolvedSlug && !!debouncedQuery,
   })
-  const defaultCustomerName = user?.full_name || user?.user_name || ""
+  const defaultCustomerName = user?.full_name || ""
   const defaultCustomerContact = user?.phone || ""
   const selectedOrderType = isTableFixed ? "dine_in" : flexibleOrderType
   const selectedTableId = isTableFixed ? initialTable : manualSelectedTableId
@@ -404,7 +393,8 @@ export function useGuestOrderingController({
       const eventTarget = event.target
       if (
         showClearCartDialog ||
-        (eventTarget instanceof Element && eventTarget.closest('[role="dialog"]'))
+        (eventTarget instanceof Element &&
+          eventTarget.closest('[role="dialog"]'))
       ) {
         return
       }
@@ -560,8 +550,7 @@ export function useGuestOrderingController({
       order_type: orderType,
       table_id: tableId,
       source,
-      customer_name:
-        resolvedCustomerName || user?.full_name || user?.user_name || null,
+      customer_name: resolvedCustomerName || user?.full_name || null,
       customer_phone: resolvedCustomerContact || user?.phone || null,
       notes: resolvedNotes || null,
       items: cartItems.map((item) => ({
@@ -598,7 +587,6 @@ export function useGuestOrderingController({
       isMenuLoading ||
       Boolean(resolvedSlug && !menuData && !menuError),
     isOperational,
-    user,
     menuData,
     resolvedSlug,
     showMobileCart,

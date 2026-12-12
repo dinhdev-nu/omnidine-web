@@ -2,15 +2,28 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
 import "./index.css"
-import App from "./App.tsx"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
+import App from "./App"
+import { ThemeProvider } from "@/components/theme-provider"
+import { restoreSession } from "@/features/auth/session"
 
-// Older builds cached private menu and staff data across accounts.
+// Older clients stored account and restaurant data outside the current session.
 try {
-  localStorage.removeItem("pos_store")
+  for (const key of [
+    "pos_store",
+    "omnidine_access_token",
+    "omnidine_profile",
+    "omnidine_profile:v1",
+    "omnidine_preferences",
+    "omnidine_preferences:v1",
+  ]) {
+    localStorage.removeItem(key)
+  }
 } catch {
-  // Storage may be unavailable in private browsing.
+  // Storage can be unavailable in private browsing.
 }
+
+// Start once, outside StrictMode. Public pages can render during restoration.
+void restoreSession()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

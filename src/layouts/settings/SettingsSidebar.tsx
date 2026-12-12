@@ -1,92 +1,73 @@
-import { ChevronRight, CirclePlus, Store, type LucideIcon } from "lucide-react"
+import { ChevronRight, CirclePlus, Shield, Store, User } from "lucide-react"
 import { NavLink } from "react-router-dom"
 
 import { cn } from "@/lib/utils"
-import { RESTAURANT_ONBOARDING_ROUTE_PATH, WORKSPACE_PATH } from "@/routes/paths"
+import {
+  ACCOUNT_SECTION_PATHS,
+  RESTAURANT_ONBOARDING_ROUTE_PATH,
+  WORKSPACE_PATH,
+} from "@/routes/paths"
 
-interface SidebarNavItem {
-    id: string
-    label: string
-    icon: LucideIcon
-    href: string
-}
-
-const MANAGEMENT_NAV_ITEMS: SidebarNavItem[] = [
-    { id: "restaurants", label: "Nhà hàng", icon: Store, href: WORKSPACE_PATH },
-    { id: "add-restaurant", label: "Thêm nhà hàng", icon: CirclePlus, href: RESTAURANT_ONBOARDING_ROUTE_PATH },
+const sections = [
+  {
+    title: "Tài khoản",
+    items: [
+      { label: "Hồ sơ", icon: User, href: ACCOUNT_SECTION_PATHS.profile },
+      { label: "Bảo mật", icon: Shield, href: ACCOUNT_SECTION_PATHS.security },
+    ],
+  },
+  {
+    title: "Quản lý",
+    items: [
+      { label: "Nhà hàng", icon: Store, href: WORKSPACE_PATH },
+      {
+        label: "Thêm nhà hàng",
+        icon: CirclePlus,
+        href: RESTAURANT_ONBOARDING_ROUTE_PATH,
+      },
+    ],
+  },
 ]
 
-interface SettingsSidebarProps {
-    items: SidebarNavItem[]
-}
-
-function SettingsSidebarItem({ item }: { item: SidebarNavItem }) {
-    const Icon = item.icon
-
-    return (
-        <NavLink
-            key={item.id}
-            to={item.href}
-            className="group relative block shrink-0 rounded-xl touch-manipulation focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+export function SettingsSidebar() {
+  return (
+    <nav
+      aria-label="Điều hướng cài đặt"
+      className="space-y-3 rounded-2xl bg-card p-3 ring-1 ring-foreground/10 lg:sticky lg:top-24 lg:space-y-4"
+    >
+      {sections.map(({ title, items }) => (
+        <div
+          key={title}
+          className="space-y-2 not-first:border-t not-first:border-border/80 not-first:pt-3 lg:not-first:border-0 lg:not-first:pt-0"
         >
-            {({ isActive }) => (
-                <div
-                    className={cn(
-                        "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-medium transition-colors motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-4 sm:text-sm",
-                        isActive
-                            ? "bg-primary/10 text-foreground"
-                            : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-                    )}
-                >
-                    <Icon
-                        className={cn(
-                            "h-4 w-4 shrink-0 transition-colors motion-reduce:transition-none",
-                            isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                        )}
-                    />
-                    <span className="min-w-0 text-center leading-tight sm:flex-1 sm:text-left sm:whitespace-nowrap">{item.label}</span>
-                    <ChevronRight
-                        className={cn(
-                            "ml-auto hidden h-4 w-4 transition-[opacity,transform] motion-reduce:transition-none lg:block",
-                            isActive
-                                ? "translate-x-0 text-primary/80"
-                                : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100"
-                        )}
-                    />
-                </div>
-            )}
-        </NavLink>
-    )
-}
-
-export function SettingsSidebar({ items }: SettingsSidebarProps) {
-    return (
-        <div className="flex flex-col gap-4 lg:sticky lg:top-24">
-            <nav aria-label="Điều hướng cài đặt" className="overflow-hidden rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
-                <div className="flex flex-col gap-3 lg:gap-4">
-                    <p className="px-3 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground lg:border-b lg:border-border/80 lg:pb-2">
-                        Tài khoản
-                    </p>
-
-                    <div className="grid grid-cols-3 gap-1 sm:flex sm:overflow-x-auto sm:pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-                        {items.map((item) => (
-                            <SettingsSidebarItem key={item.id} item={item} />
-                        ))}
-                    </div>
-
-                    <div className="flex flex-col gap-2 border-t border-border/80 pt-3 lg:border-0 lg:pt-0">
-                        <p className="px-3 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground lg:border-b lg:border-border/80 lg:pb-2">
-                            Quản lý
-                        </p>
-
-                        <div className="grid grid-cols-2 gap-1 sm:flex sm:overflow-x-auto sm:pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-                            {MANAGEMENT_NAV_ITEMS.map((item) => (
-                                <SettingsSidebarItem key={item.id} item={item} />
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </nav>
+          <p className="px-3 text-xs font-bold tracking-[0.22em] text-muted-foreground uppercase lg:border-b lg:border-border/80 lg:pb-2">
+            {title}
+          </p>
+          <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+            {items.map(({ label, icon: Icon, href }) => (
+              <NavLink
+                key={href}
+                to={href}
+                className={({ isActive }) =>
+                  cn(
+                    "group flex min-h-14 min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl p-2 text-center text-xs leading-tight font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-4 sm:text-left sm:text-sm",
+                    isActive
+                      ? "bg-primary/10 text-foreground"
+                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {label}
+                <ChevronRight
+                  aria-hidden="true"
+                  className="ml-auto hidden size-4 opacity-0 transition-opacity group-hover:opacity-100 group-aria-[current=page]:opacity-100 motion-reduce:transition-none lg:block"
+                />
+              </NavLink>
+            ))}
+          </div>
         </div>
-    )
+      ))}
+    </nav>
+  )
 }

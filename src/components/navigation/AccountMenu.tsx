@@ -1,18 +1,18 @@
 import {
-  Bell,
+  CircleHelp,
   CirclePlus,
-  Compass,
+  LogIn,
   LogOut,
   Shield,
   Store,
+  UserPlus,
   UserRound,
   type LucideIcon,
 } from "lucide-react"
-import { type ReactNode } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import type { ReactNode } from "react"
+import { Link } from "react-router-dom"
 
-import { getInitials } from "@/lib/avatar"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,18 +22,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { getInitials } from "@/lib/avatar"
+import { cn } from "@/lib/utils"
 import {
   ACCOUNT_SECTION_PATHS,
   AUTH_ROUTE_PATHS,
-  GUEST_RESTAURANTS_ROUTE_PATH,
   RESTAURANT_ONBOARDING_ROUTE_PATH,
   WORKSPACE_PATH,
 } from "@/routes/paths"
-import { logout } from "@/services/auth"
-import { useAuthStore } from "@/stores/auth-store"
-import { useUserStore } from "@/stores/user-store"
+import type { UserProfile } from "@/services/core/types"
 
-const MENU_ITEM_CLASS = "min-h-11 cursor-pointer gap-2 rounded-md px-2 py-2 font-medium"
+const MENU_ITEM_CLASS =
+  "min-h-11 cursor-pointer gap-2 rounded-md px-2 py-2 font-medium"
 const MENU_LABEL_CLASS = "px-2 py-1 text-xs font-medium text-muted-foreground"
 
 interface AccountMenuLinkProps {
@@ -53,116 +53,130 @@ function AccountMenuLink({ children, icon: Icon, to }: AccountMenuLinkProps) {
   )
 }
 
-export function AccountMenu() {
-  const navigate = useNavigate()
-  const clearAuth = useAuthStore((state) => state.clearAuth)
-  const clearUser = useUserStore((state) => state.clear)
-  const profile = useUserStore((state) => state.profile)
-  const initials = getInitials(profile?.full_name)
+interface AccountMenuProps {
+  user: Pick<UserProfile, "full_name" | "email"> | null
+  showName?: boolean
+  onLogout: () => void
+}
 
-  const handleLogout = async () => {
-    try {
-      await logout()
-    } catch {
-      // Continue local logout even when API call fails.
-    }
+function AccountActions({ user, onLogout }: AccountMenuProps) {
+  if (!user)
+    return (
+      <DropdownMenuGroup>
+        <AccountMenuLink icon={LogIn} to={AUTH_ROUTE_PATHS.login}>
+          Đăng nhập
+        </AccountMenuLink>
+        <AccountMenuLink icon={UserPlus} to={AUTH_ROUTE_PATHS.register}>
+          Đăng ký
+        </AccountMenuLink>
+      </DropdownMenuGroup>
+    )
+  return (
+    <>
+      <DropdownMenuLabel className="flex items-center gap-3 rounded-md px-2 py-2 text-foreground">
+        <Avatar className="size-9">
+          <AvatarFallback className="bg-secondary text-xs font-semibold text-foreground">
+            {getInitials(user.full_name)}
+          </AvatarFallback>
+        </Avatar>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold">
+            {user.full_name}
+          </span>
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            {user.email}
+          </span>
+        </span>
+      </DropdownMenuLabel>
 
-    clearAuth()
-    clearUser()
-    navigate(AUTH_ROUTE_PATHS.login, { replace: true })
-  }
+      <DropdownMenuSeparator />
 
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className={MENU_LABEL_CLASS}>
+          Nhà hàng
+        </DropdownMenuLabel>
+        <AccountMenuLink icon={Store} to={WORKSPACE_PATH}>
+          Nhà hàng của bạn
+        </AccountMenuLink>
+        <AccountMenuLink
+          icon={CirclePlus}
+          to={RESTAURANT_ONBOARDING_ROUTE_PATH}
+        >
+          Đăng ký đối tác
+        </AccountMenuLink>
+      </DropdownMenuGroup>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className={MENU_LABEL_CLASS}>
+          Tài khoản
+        </DropdownMenuLabel>
+        <AccountMenuLink icon={UserRound} to={ACCOUNT_SECTION_PATHS.profile}>
+          Hồ sơ
+        </AccountMenuLink>
+        <AccountMenuLink icon={Shield} to={ACCOUNT_SECTION_PATHS.security}>
+          Bảo mật
+        </AccountMenuLink>
+        <AccountMenuLink icon={CircleHelp} to="/#support">
+          Trợ giúp
+        </AccountMenuLink>
+      </DropdownMenuGroup>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuItem
+        className={MENU_ITEM_CLASS}
+        variant="destructive"
+        onSelect={onLogout}
+      >
+        <LogOut />
+        Đăng xuất
+      </DropdownMenuItem>
+    </>
+  )
+}
+
+export function AccountMenu({
+  user,
+  showName = false,
+  onLogout,
+}: AccountMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex size-11 touch-manipulation items-center justify-center rounded-full bg-secondary text-foreground ring-1 ring-border/60 transition-[background-color,box-shadow,color] duration-200 motion-reduce:transition-none hover:bg-secondary/80 hover:ring-border focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-secondary data-[state=open]:ring-border"
+          className={cn(
+            "flex size-11 touch-manipulation items-center justify-center rounded-full bg-secondary text-foreground ring-1 ring-border/60 transition-[background-color,box-shadow,color] duration-200 hover:bg-secondary/80 hover:ring-border focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-secondary data-[state=open]:ring-border motion-reduce:transition-none",
+            showName &&
+              "gap-2 bg-transparent hover:bg-muted md:w-auto md:max-w-44 md:px-2"
+          )}
           aria-label="Mở menu tài khoản"
         >
           <Avatar className="size-8">
-            <AvatarImage
-              src={profile?.avatar_url ?? undefined}
-              alt={profile?.full_name ?? "Người dùng"}
-            />
-            <AvatarFallback className="bg-secondary text-xs font-semibold text-foreground">
-              {initials}
+            <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">
+              {user ? (
+                getInitials(user.full_name)
+              ) : (
+                <UserRound className="size-4" />
+              )}
             </AvatarFallback>
           </Avatar>
+          {showName && (
+            <span className="hidden min-w-0 truncate text-sm font-medium md:block">
+              {user?.full_name ?? "Khách"}
+            </span>
+          )}
         </button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-64 rounded-lg border-border bg-popover p-1.5 shadow-md"
+        className="z-[1200] w-64 max-w-[calc(100vw-1rem)] rounded-lg border-border bg-popover p-1.5 shadow-md"
       >
-        <DropdownMenuLabel className="flex items-center gap-3 rounded-md px-2 py-2 text-foreground">
-          <Avatar className="size-9">
-            <AvatarImage
-              src={profile?.avatar_url ?? undefined}
-              alt={profile?.full_name ?? "Người dùng"}
-            />
-            <AvatarFallback className="bg-secondary text-xs font-semibold text-foreground">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-sm font-semibold text-foreground">
-              {profile?.full_name ?? "Tài khoản"}
-            </span>
-            <span className="truncate text-xs font-normal text-muted-foreground">
-              {profile?.email ?? "Chưa có email"}
-            </span>
-          </span>
-        </DropdownMenuLabel>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className={MENU_LABEL_CLASS}>
-            Nhà hàng
-          </DropdownMenuLabel>
-          <AccountMenuLink icon={Compass} to={GUEST_RESTAURANTS_ROUTE_PATH}>
-            Khám phá nhà hàng
-          </AccountMenuLink>
-          <AccountMenuLink icon={Store} to={WORKSPACE_PATH}>
-            Nhà hàng của bạn
-          </AccountMenuLink>
-          <AccountMenuLink icon={CirclePlus} to={RESTAURANT_ONBOARDING_ROUTE_PATH}>
-            Đăng ký đối tác
-          </AccountMenuLink>
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className={MENU_LABEL_CLASS}>
-            Tài khoản
-          </DropdownMenuLabel>
-          <AccountMenuLink icon={UserRound} to={ACCOUNT_SECTION_PATHS.profile}>
-            Hồ sơ
-          </AccountMenuLink>
-          <AccountMenuLink icon={Bell} to={ACCOUNT_SECTION_PATHS.notifications}>
-            Thông báo
-          </AccountMenuLink>
-          <AccountMenuLink icon={Shield} to={ACCOUNT_SECTION_PATHS.security}>
-            Bảo mật
-          </AccountMenuLink>
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            className={MENU_ITEM_CLASS}
-            variant="destructive"
-            onSelect={() => void handleLogout()}
-          >
-            <LogOut />
-            Đăng xuất
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <AccountActions user={user} onLogout={onLogout} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

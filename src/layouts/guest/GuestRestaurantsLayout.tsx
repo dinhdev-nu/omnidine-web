@@ -2,25 +2,19 @@ import type { PropsWithChildren } from "react"
 import { CircleUserRound, Heart, Home, Plus, Search, Store } from "lucide-react"
 import { Link } from "react-router-dom"
 
-import type {
-  FeedLocationSelection,
-  FeedUser,
-} from "@/features/guest/restaurants"
+import type { FeedLocationSelection } from "@/features/guest/restaurants"
+import { ACCOUNT_SECTION_PATHS } from "@/routes/paths"
 import { FeedHeader } from "@/features/guest/restaurants"
 import { cn } from "@/lib/utils"
 
 interface GuestRestaurantsLayoutProps extends PropsWithChildren {
-  user: FeedUser | null
   onLocationChange?: (location: FeedLocationSelection) => void
-  onLogout: () => Promise<void> | void
   showCreateFab: boolean
   onOpenAttentionModal: () => void
 }
 
 export function GuestRestaurantsLayout({
-  user,
   onLocationChange,
-  onLogout,
   showCreateFab,
   onOpenAttentionModal,
   children,
@@ -34,11 +28,7 @@ export function GuestRestaurantsLayout({
         Chuyển đến nội dung chính
       </a>
 
-      <FeedHeader
-        user={user}
-        onLocationChange={onLocationChange}
-        onLogout={onLogout}
-      />
+      <FeedHeader onLocationChange={onLocationChange} />
 
       <main
         id="guest-restaurants-content"
@@ -98,7 +88,7 @@ export function GuestRestaurantsLayout({
             </span>
           </button>
           <Link
-            to="/profile"
+            to={ACCOUNT_SECTION_PATHS.profile}
             className="flex min-h-14 min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none"
           >
             <div className="flex size-9 items-center justify-center rounded-full bg-secondary sm:size-10">

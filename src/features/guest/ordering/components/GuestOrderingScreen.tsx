@@ -1,5 +1,7 @@
+import { useState } from "react"
 import { RouteLoadError } from "@/components/navigation/RouteLoadError"
 import { Spinner } from "@/components/ui/spinner"
+import { useSessionStore } from "@/stores/session-store"
 
 import "@/styles/ordering.css"
 
@@ -9,7 +11,7 @@ import {
   type GuestOrderingProps,
 } from "../hooks/useGuestOrderingController"
 
-const GuestOrderingScreen = (props: GuestOrderingProps) => {
+function GuestOrderingContent(props: GuestOrderingProps) {
   const controller = useGuestOrderingController(props)
 
   if (controller.isLoading) {
@@ -31,4 +33,26 @@ const GuestOrderingScreen = (props: GuestOrderingProps) => {
   return <GuestOrderingView controller={controller} />
 }
 
-export default GuestOrderingScreen
+export default function GuestOrderingScreen(props: GuestOrderingProps) {
+  const generation = useSessionStore((state) => state.sessionGeneration)
+  const restoring = useSessionStore(
+    (state) =>
+      !state.user &&
+      (state.status === "initializing" || state.status === "unavailable")
+  )
+  // Bind the existing public draft on first resolution. Later session changes reset it.
+  const [firstSession, setFirstSession] = useState(
+    restoring ? undefined : generation
+  )
+  if (firstSession === undefined && !restoring) setFirstSession(generation)
+
+  const scope = JSON.stringify([
+    firstSession === undefined || generation === firstSession
+      ? null
+      : generation,
+    props.restaurantSlug,
+    props.tableQrCode,
+  ])
+
+  return <GuestOrderingContent key={scope} {...props} />
+}

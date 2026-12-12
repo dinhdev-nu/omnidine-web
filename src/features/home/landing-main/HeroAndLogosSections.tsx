@@ -1,4 +1,4 @@
-import { AUTH_ROUTE_PATHS, GUEST_RESTAURANTS_ROUTE_PATH } from "@/routes/paths"
+import { LandingEntryLink } from "../LandingEntryLink"
 import { COMPANY_LOGOS, HERO_AVATAR_SRCS } from "./landing-main.data"
 
 export function LandingHeroSection() {
@@ -48,17 +48,14 @@ export function LandingHeroSection() {
         </div>
         <div className="flex items-start justify-center px-8 sm:px-24">
           <div className="flex w-full max-w-[80vw] flex-col items-center justify-start md:!max-w-[392px]">
-            <a
-              className="inline-flex h-14 w-full items-center justify-center border-x border-border text-base backdrop-blur-xl transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-              href={AUTH_ROUTE_PATHS.register}
-            >
-              Dùng Thử Ngay
-            </a>
+            <LandingEntryLink className="inline-flex h-14 w-full items-center justify-center border-x border-border text-base backdrop-blur-xl transition-colors hover:bg-black/5 dark:hover:bg-white/5">
+              Dùng thử ngay
+            </LandingEntryLink>
             <a
               className="inline-flex h-14 w-full items-center justify-center bg-primary text-base text-primary-foreground hover:bg-(--primary-hover)"
-              href={GUEST_RESTAURANTS_ROUTE_PATH}
+              href="#features"
             >
-              Trải Nghiệm Hệ Thống
+              Khám phá tính năng
             </a>
           </div>
         </div>
