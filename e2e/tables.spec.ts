@@ -32,11 +32,14 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
     name: "Cơm gà",
     base_price: 45000,
   })
-  for (const [path, data] of [
-    ["/publish", { is_published: true }],
-    ["/online-orders", { accepts_orders: true }],
-  ] as const) {
-    const response = await request.patch(restaurant + path, { headers, data })
+  // A second saleable item keeps ordering open when the chosen dish is disabled.
+  await create(restaurant + "/menu/items", {
+    category_id: category,
+    name: "Cơm sườn",
+    base_price: 50000,
+  })
+  async function patch(url: string, data: object) {
+    const response = await request.patch(url, { headers, data })
     expect(response.status()).toBe(200)
   }
 
@@ -68,12 +71,61 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   await expect(card).toContainText("4 chỗ")
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await button("Sửa bàn A1").click()
-  await dialog.locator('[name="name"]').fill("Cửa sổ")
-  const editing = page.waitForResponse(resource)
-  await button("Lưu thay đổi").click()
-  expect((await editing).request().postDataJSON()).toEqual({ name: "Cửa sổ" })
-  await expect(card).toContainText("Cửa sổ")
+  await test.step("warn before sharing an unpublished menu", async () => {
+    await button("Mã QR bàn A1").click()
+    await expect(dialog).toContainText("Thực đơn chưa công khai")
+    await expect(link).toHaveValue(qr)
+    expect((await request.get(api + new URL(qr).pathname)).status()).toBe(404)
+    await page.keyboard.press("Escape")
+    await patch(restaurant + "/publish", { is_published: true })
+    await patch(restaurant + "/online-orders", { accepts_orders: true })
+    await page.reload()
+  })
+
+  await test.step("keep an edit when the table leaves the available filter", async () => {
+    await button("Trống").click()
+    await button("Sửa bàn A1").click()
+    const name = dialog.locator('[name="name"]')
+    await name.fill("Cửa sổ")
+    await patch(resource + "/toggle", { is_active: false })
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(dialog).toContainText("Bàn không còn trong danh sách hiện tại")
+    await expect(name).toHaveValue("Cửa sổ")
+    const editing = page.waitForResponse(
+      (res) => res.url() === resource && res.request().method() === "PATCH"
+    )
+    await button("Lưu thay đổi").click()
+    expect((await editing).request().postDataJSON()).toEqual({ name: "Cửa sổ" })
+    await expect(dialog).toHaveCount(0)
+    await button("Tất cả").click()
+    await expect(card).toContainText("Cửa sổ")
+    await toggle("Bật lại")
+    await expect(button("Ngừng dùng bàn A1")).toBeEnabled()
+  })
+
+  await test.step("allow cancel but block confirmation during a rate limit", async () => {
+    await page.route(
+      resource + "/toggle",
+      (route) =>
+        route.fulfill({
+          status: 429,
+          headers: {
+            "Retry-After": "2",
+            "Access-Control-Expose-Headers": "Retry-After",
+          },
+          json: { status: 429, message: "Too many requests" },
+        }),
+      { times: 1 }
+    )
+    await toggle("Ngừng dùng")
+    await expect(dialog).toContainText("Thử lại sau")
+    await expect(
+      dialog.getByRole("button", { name: "Ngừng dùng", exact: true })
+    ).toBeDisabled()
+    await dialog.getByRole("button", { name: "Hủy", exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(button("Ngừng dùng bàn A1")).toBeEnabled()
+  })
 
   const guest = await browser.newPage({ viewport: page.viewportSize() })
   await toggle("Ngừng dùng")
@@ -85,6 +137,7 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   await toggle("Bật lại")
   await expect(button("Ngừng dùng bàn A1")).toBeEnabled()
   await button("Mã QR bàn A1").click()
+  await expect(dialog).not.toContainText("Thực đơn chưa công khai")
   await expect(link).toHaveValue(qr)
   await button("Đổi mã QR").click()
   const rotating = page.waitForResponse(resource + "/qr")
@@ -116,6 +169,34 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   await expect(
     guest.getByRole("status").filter({ hasText: "chưa được gửi" })
   ).toBeVisible()
+
+  await test.step("keep notes and reconcile the QR cart with the current menu", async () => {
+    const dish = restaurant + "/menu/items/" + item
+    const note = guest.getByLabel("Ghi chú cho Cơm gà")
+    await note.fill("Ít cay")
+    await patch(dish, { base_price: 55000 })
+    await guest.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(guest.getByText(/Giá đã đổi từ 45\.000/)).toBeVisible()
+    await guest.getByRole("button", { name: "Đóng giỏ hàng" }).click()
+    await add.click()
+    await guest.getByRole("button", { name: "Mở giỏ hàng, 2 món" }).click()
+    await expect(
+      guest.getByRole("heading", { name: "Món đã chọn (2)" })
+    ).toBeVisible()
+    await expect(guest.getByText(/110\.000\s*₫/)).toBeVisible()
+    await expect(note).toHaveValue("Ít cay")
+    await patch(dish + "/availability", { is_available: false })
+    await guest.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(guest.getByText("Món này đã ngừng bán.")).toBeVisible()
+    await expect(
+      guest.getByRole("button", { name: "Tăng số lượng Cơm gà" })
+    ).toBeDisabled()
+    await guest.getByRole("button", { name: "Giảm số lượng Cơm gà" }).click()
+    await expect(
+      guest.getByRole("heading", { name: "Món đã chọn (1)" })
+    ).toBeVisible()
+    await patch(dish + "/availability", { is_available: true })
+  })
 
   // An order claims the table after confirmation but before the PATCH reaches the API.
   const gate = await holdNext(page, resource + "/toggle")

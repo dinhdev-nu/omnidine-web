@@ -61,6 +61,41 @@ test("only the current invitation grants POS access and the workspace follows th
         "không thể mời chính mình"
       )
       await email.fill(recipient.email)
+      await test.step("keep the invite draft across a failed refresh and a rate limit", async () => {
+        const dialog = manager.getByRole("dialog")
+        const send = ownerButton("Gửi lời mời")
+        await manager.route(
+          staff + "?*",
+          (route) => route.fulfill({ status: 503, json: {} }),
+          { times: 1 }
+        )
+        await manager.evaluate("window.dispatchEvent(new Event('focus'))")
+        await expect(dialog).toContainText("Không thể tải danh sách nhân viên")
+        await expect(send).toBeDisabled()
+        await dialog
+          .getByRole("button", { name: "Thử lại", exact: true })
+          .click()
+        await expect(send).toBeEnabled()
+        await expect(email).toHaveValue(recipient.email)
+        await manager.route(
+          staff,
+          (route) =>
+            route.fulfill({
+              status: 429,
+              headers: {
+                "Retry-After": "2",
+                "Access-Control-Expose-Headers": "Retry-After",
+              },
+              json: {},
+            }),
+          { times: 1 }
+        )
+        await send.click()
+        await expect(dialog).toContainText("Thử lại sau")
+        await expect(send).toBeDisabled()
+        await expect(send).toBeEnabled()
+        await expect(email).toHaveValue(recipient.email)
+      })
     }
     const pending = manager.waitForResponse(
       (r) => r.url() === staff && r.request().method() === "POST"
@@ -111,6 +146,20 @@ test("only the current invitation grants POS access and the workspace follows th
   await login(manager, owner)
   const initial = await invite()
   await expect(manager.getByText("Lê Quang", { exact: true })).toBeVisible()
+  await test.step("let the owner dismiss a confirmation during a list refresh", async () => {
+    await ownerButton("Rút lời mời").click()
+    const read = await holdNext(manager, staff + "?*")
+    try {
+      await manager.evaluate("window.dispatchEvent(new Event('focus'))")
+      await read.sent
+      await expect(ownerButton("Xác nhận")).toBeDisabled()
+      await manager.keyboard.press("Escape")
+      await expect(manager.getByRole("dialog")).toHaveCount(0)
+    } finally {
+      read.release()
+    }
+    await expect(ownerButton("Rút lời mời")).toBeEnabled()
+  })
   await page.goto(workspace)
   await login(page, recipient)
   await expect(noAccess).toBeVisible()
