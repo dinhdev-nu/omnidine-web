@@ -13,6 +13,7 @@ import type { DiningTable } from "../table.types"
 
 interface Props {
   table: DiningTable
+  isPublished: boolean
   onRotate: (expectedCode: string) => Promise<void> | undefined
   saving: boolean
   disabled: boolean
@@ -21,6 +22,7 @@ interface Props {
 
 export function TableQrDialog({
   table,
+  isPublished,
   onRotate,
   saving,
   disabled,
@@ -51,9 +53,11 @@ export function TableQrDialog({
         <DialogDescription>
           {expectedCode
             ? "Mã cũ sẽ hết hiệu lực. Hãy thay mã đã in tại bàn. Đơn đang mở vẫn được giữ nguyên."
-            : !table.is_active
-              ? "Bàn đã ngừng dùng. Bật lại bàn trước khi nhận đơn."
-              : "Khách quét mã này để mở thực đơn tại bàn."}
+            : !isPublished
+              ? "Thực đơn chưa công khai. Bạn có thể chuẩn bị mã QR trước, nhưng cần công khai thực đơn để khách quét được mã."
+              : !table.is_active
+                ? "Bàn đã ngừng dùng. Bật lại bàn trước khi nhận đơn."
+                : "Khách quét mã này để mở thực đơn tại bàn."}
         </DialogDescription>
       </DialogHeader>
       {!expectedCode && !issue && (

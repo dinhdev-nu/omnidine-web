@@ -17,9 +17,19 @@ interface Props {
   saving: boolean
   disabled: boolean
   issue: string
+  outsidePage: boolean
+  retry?: () => void
 }
 
-export function TableForm({ table, onSave, saving, disabled, issue }: Props) {
+export function TableForm({
+  table,
+  onSave,
+  saving,
+  disabled,
+  issue,
+  outsidePage,
+  retry,
+}: Props) {
   const [errors, setErrors] = useState<
     Partial<Record<keyof TableFields, string>>
   >({})
@@ -71,6 +81,12 @@ export function TableForm({ table, onSave, saving, disabled, issue }: Props) {
             : "Mã QR sẽ được tạo tự động khi thêm bàn."}
         </DialogDescription>
       </DialogHeader>
+      {outsidePage && (
+        <p role="status" className="rounded-md border bg-card p-3 text-sm">
+          Bàn không còn trong danh sách hiện tại. Bạn vẫn có thể lưu thông tin
+          bàn.
+        </p>
+      )}
       <fieldset disabled={saving} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <TextField
           label="Số bàn"
@@ -123,6 +139,11 @@ export function TableForm({ table, onSave, saving, disabled, issue }: Props) {
         <p role="alert" className="text-red-700">
           {issue}
         </p>
+      )}
+      {retry && (
+        <Button type="button" variant="outline" onClick={retry}>
+          Thử lại
+        </Button>
       )}
       <DialogFooter>
         <DialogClose asChild>

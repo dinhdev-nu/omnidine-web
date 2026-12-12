@@ -30,6 +30,8 @@ export default function TableSection(props: TableSectionProps) {
     saving,
     disabled,
     issue,
+    outsidePage,
+    retry,
     saveFields,
     toggle,
     rotate,
@@ -270,13 +272,13 @@ export default function TableSection(props: TableSectionProps) {
       )}
       {props.canManage &&
         dialog &&
-        data &&
         (dialog.kind === "toggle" ? (
           <ConfirmationDialog
             isOpen
             className="pos wrap-anywhere"
             returnFocusRef={trigger}
             isLoading={saving}
+            confirmDisabled={disabled}
             title={dialog.table.is_active ? "Ngừng dùng bàn?" : "Bật lại bàn?"}
             message={`Bàn ${dialog.table.table_number} ${dialog.table.is_active ? "sẽ không nhận đơn mới" : "sẽ dùng lại mã QR hiện tại"}.`}
             confirmText={dialog.table.is_active ? "Ngừng dùng" : "Bật lại"}
@@ -315,6 +317,7 @@ export default function TableSection(props: TableSectionProps) {
                   <TableQrDialog
                     key={current.qr_code}
                     table={current}
+                    isPublished={props.isPublished}
                     onRotate={rotate}
                     saving={saving}
                     disabled={disabled}
@@ -325,6 +328,8 @@ export default function TableSection(props: TableSectionProps) {
                 <TableForm
                   table={dialog.kind === "edit" ? dialog.table : undefined}
                   onSave={saveFields}
+                  outsidePage={outsidePage}
+                  retry={retry}
                   saving={saving}
                   disabled={disabled}
                   issue={issue}

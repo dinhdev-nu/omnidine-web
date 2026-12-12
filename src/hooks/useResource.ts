@@ -6,6 +6,15 @@ import { useCooldown } from "./useCooldown"
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>
 
+interface ReadOptions<T> {
+  pollIntervalMs?: number
+  poll?: (current: T) => { rateKey: string; load: Loader<T> }
+  rateKey?: string
+}
+
+// Keep a rate limit across filters and remounts, but never share private data.
+const retryDeadlines = new Map<string, number>()
+
 function inSession(generation: number | null) {
   return generation === null || isCurrentSession(generation)
 }
@@ -29,15 +38,18 @@ export function useResource<T>(
   load: Loader<T> | null,
   retainOnError = false,
   access: "session" | "public" = "session",
-  pollIntervalMs = 0
+  { pollIntervalMs = 0, poll, rateKey }: ReadOptions<T> = {}
 ) {
   const generation = useSessionStore((state) =>
     access === "public" ? null : state.sessionGeneration
   )
+  const endpoint = rateKey && generation + "/" + rateKey
   const [result, setResult] = useState<Snapshot<T>>()
   const active = useRef<{
     load: Loader<T>
     pending: AbortController | null
+    polling: boolean
+    queued: boolean
     retryAt: number
   } | null>(null)
   const { seconds, start } = useCooldown()
@@ -45,18 +57,24 @@ export function useResource<T>(
     result?.load === load && result.generation === generation ? result : null
 
   const read = useCallback(
-    async (force: boolean, background = false) => {
+    async (force: boolean, background?: Loader<T>, key = endpoint) => {
       const scope = active.current
       if (
         !load ||
         !scope ||
         scope.load !== load ||
         !inSession(generation) ||
-        (scope.pending && !force) ||
         Date.now() < scope.retryAt
       )
         return null
+      if (scope.pending && !force && !scope.polling) {
+        // A focus or reconnect can arrive after the server took its snapshot.
+        // Collapse these events into one trailing read, never a parallel one.
+        if (!background) scope.queued = true
+        return null
+      }
       scope.pending?.abort()
+      scope.polling = !!background
       const request = new AbortController()
       scope.pending = request
       const valid = () => !request.signal.aborted && inSession(generation)
@@ -67,8 +85,20 @@ export function useResource<T>(
             : prev
         )
       try {
-        const data = await load(request.signal)
-        if (!valid()) return null
+        const fetchData = background ?? load
+        let data: T
+        for (;;) {
+          scope.queued = false
+          try {
+            data = await fetchData(request.signal)
+            if (!valid()) return null
+            if (!scope.queued || document.hidden || !navigator.onLine) break
+          } catch (cause) {
+            if (!valid()) return null
+            if (!scope.queued || !isOutcomeUnknown(toAppError(cause)))
+              throw cause
+          }
+        }
         setResult({
           load,
           generation,
@@ -84,6 +114,11 @@ export function useResource<T>(
         if (error.status === 429) {
           const delay = error.retryAfter ?? 60
           scope.retryAt = Date.now() + delay * 1000
+          if (key) {
+            for (const [id, until] of retryDeadlines)
+              if (until <= Date.now()) retryDeadlines.delete(id)
+            retryDeadlines.set(key, scope.retryAt)
+          }
           start(delay)
         }
         setResult((prev) => ({
@@ -108,7 +143,7 @@ export function useResource<T>(
         if (scope.pending === request) scope.pending = null
       }
     },
-    [generation, load, retainOnError, start]
+    [generation, load, retainOnError, start, endpoint]
   )
 
   useEffect(() => {
@@ -116,7 +151,9 @@ export function useResource<T>(
     const scope: NonNullable<typeof active.current> = {
       load,
       pending: null,
-      retryAt: 0,
+      polling: false,
+      queued: false,
+      retryAt: (endpoint && retryDeadlines.get(endpoint)) || 0,
     }
     active.current = scope
     const reload = () => {
@@ -125,7 +162,22 @@ export function useResource<T>(
     }
     // A StrictMode effect that has already been cleaned up must not dispatch.
     queueMicrotask(() => {
-      if (active.current === scope) void read(false)
+      if (active.current !== scope) return
+      const remaining = Math.ceil((scope.retryAt - Date.now()) / 1000)
+      if (remaining <= 0) return void read(false)
+      start(remaining)
+      setResult({
+        load,
+        generation,
+        loading: false,
+        failures: 1,
+        data: null,
+        error: {
+          status: 429,
+          retryAfter: remaining,
+          message: "Vui lòng chờ trước khi thử lại.",
+        },
+      })
     })
     document.addEventListener("visibilitychange", reload)
     window.addEventListener("focus", reload)
@@ -137,24 +189,35 @@ export function useResource<T>(
       window.removeEventListener("focus", reload)
       window.removeEventListener("online", reload)
     }
-  }, [load, read])
+  }, [load, read, generation, endpoint, start])
 
   // Schedule from the last settled read so a slow response cannot overlap
   // the next poll. Returning to the tab or network triggers a fresh read.
   useEffect(() => {
     if (!pollIntervalMs || !current || current.loading) return
     if (current.error && !canRetry(current.error)) return
+    const scope = active.current
+    const partial =
+      poll && current.data && !current.error ? poll(current.data) : null
+    const key = partial ? generation + "/" + partial.rateKey : endpoint
+    const deadline = key && retryDeadlines.get(key)
     const delay = Math.max(
+      deadline ? deadline - Date.now() : 0,
       current.error?.status === 429
         ? (current.error.retryAfter ?? 60) * 1000
         : 0,
       Math.min(30_000, pollIntervalMs * 2 ** current.failures)
     )
     const timer = window.setTimeout(() => {
-      if (!document.hidden && navigator.onLine) void read(false, true)
+      if (document.hidden || !navigator.onLine || !load) return
+      void read(false, partial?.load ?? load, key)
     }, delay)
-    return () => window.clearTimeout(timer)
-  }, [pollIntervalMs, current, read])
+    return () => {
+      window.clearTimeout(timer)
+      // Leaving a polling screen must not cancel a newer foreground refresh.
+      if (scope?.polling) scope.pending?.abort()
+    }
+  }, [pollIntervalMs, current, read, load, poll, generation, endpoint])
 
   const revalidate = useCallback(() => read(false), [read])
   const refresh = useCallback(() => read(true), [read])
@@ -165,7 +228,6 @@ export function useResource<T>(
         return
       scope.pending?.abort()
       scope.pending = null
-      scope.retryAt = 0
       setResult({
         load,
         generation,

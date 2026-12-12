@@ -22,5 +22,6 @@ export interface TableSectionProps {
   restaurantId: string
   slug: string
   canManage: boolean
+  isPublished: boolean
   onTablesChanged: () => void
 }

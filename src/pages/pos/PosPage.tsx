@@ -105,6 +105,7 @@ function PosWorkspace({ slug }: { slug: string }) {
       <TableSection
         restaurantId={restaurantId}
         slug={slug}
+        isPublished={data.restaurant.is_published}
         canManage={data.capabilities.includes("manage_tables")}
         onTablesChanged={refresh}
       />

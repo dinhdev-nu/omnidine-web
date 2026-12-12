@@ -24,6 +24,7 @@ export interface ConfirmationDialogProps {
   variant?: "default" | "danger" | "warning" | "success"
   icon?: string
   isLoading?: boolean
+  confirmDisabled?: boolean
   children?: ReactNode
   className?: string
   returnFocusRef?: RefObject<HTMLElement | null>
@@ -59,6 +60,7 @@ const ConfirmationDialog = ({
   variant = "default",
   icon = "AlertCircle",
   isLoading = false,
+  confirmDisabled = false,
   children,
   className,
   returnFocusRef,
@@ -152,7 +154,7 @@ const ConfirmationDialog = ({
           <Button
             variant={styles.confirmButton}
             onClick={onConfirm}
-            disabled={isLoading}
+            disabled={isLoading || confirmDisabled}
             aria-busy={isLoading}
             className="w-full sm:w-auto"
           >

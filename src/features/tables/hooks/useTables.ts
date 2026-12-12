@@ -9,7 +9,9 @@ import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
 import {
   createTable,
+  getTable,
   listTables,
+  tablesPath,
   rotateTableQr,
   setTableActive,
   updateTable,
@@ -46,32 +48,64 @@ export function useTables({
     },
     [restaurantId, slug, page, filter]
   )
-  const list = useResource(load, true, "session", 5000)
+  const list = useResource(load, true, "session", {
+    pollIntervalMs: 5000,
+    rateKey: tablesPath(restaurantId),
+  })
   useEffect(() => {
     if (list.error?.status === 403 || list.error?.status === 404)
       onTablesChanged()
   }, [list.error?.status, onTablesChanged])
 
   const tables = list.data?.data
-  const current =
+  const listed =
     dialog && dialog.kind !== "create"
       ? tables?.find((item) => item.id === dialog.table.id)
       : undefined
-  // A poll can move the selected table off this page or out of the filter.
+
+  // A poll can move a table out of the filter without making it uneditable.
+  // Only fetch a separate snapshot while this draft is outside the list.
+  const missingId =
+    dialog?.kind === "edit" && tables && !listed ? dialog.table.id : null
+  const loadDetail = useCallback(
+    async (signal: AbortSignal) => {
+      if (!missingId) return null
+      await waitForRestaurantChanges(signal, slug)
+      return getTable(restaurantId, missingId, signal)
+    },
+    [restaurantId, slug, missingId]
+  )
+  const detail = useResource(missingId ? loadDetail : null, false, "session", {
+    pollIntervalMs: 5000,
+  })
+  const current = listed ?? detail.data
+  const failed = list.error ? list : detail.error ? detail : null
   if (
     dialog &&
-    (!canManage || !tables || (dialog.kind !== "create" && !current))
+    (!canManage ||
+      (list.error && !list.retryable) ||
+      (detail.error && !detail.retryable) ||
+      ((dialog.kind === "toggle" || dialog.kind === "qr") && !listed))
   )
     setDialog(undefined)
+
   const lastPage = Math.max(1, list.data?.pagination.total_pages ?? page)
   if (page > lastPage) setPage(lastPage)
-  const unavailable = !!list.error || !tables
-  const issue = unavailable
-    ? "Dữ liệu bàn đã thay đổi hoặc chưa tải được. Đóng hộp thoại và kiểm tra lại danh sách."
-    : seconds
-      ? `Thao tác quá nhanh. Thử lại sau ${seconds}s.`
+  const delay = Math.max(seconds, list.retryIn, detail.retryIn)
+  const issue = delay
+    ? `Thao tác quá nhanh. Thử lại sau ${delay}s.`
+    : failed
+      ? "Chưa thể cập nhật dữ liệu bàn. Vui lòng thử lại."
       : problem
-  const disabled = !!(saving || unavailable || seconds || !canManage)
+  const disabled = !!(
+    saving ||
+    delay ||
+    failed ||
+    !tables ||
+    list.loading ||
+    (missingId && (!current || detail.loading)) ||
+    !canManage
+  )
 
   function chooseFilter(value: TableFilter) {
     setPage(1)
@@ -156,6 +190,11 @@ export function useTables({
     saving,
     disabled,
     issue,
+    outsidePage: !!missingId && !!detail.data && !failed,
+    retry:
+      failed?.retryable && !failed.loading && !delay
+        ? failed.refresh
+        : undefined,
     saveFields(fields: TableFields) {
       if (dialog?.kind === "create")
         return save(() => createTable(restaurantId, fields), "Đã thêm bàn.")

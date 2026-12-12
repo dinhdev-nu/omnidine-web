@@ -8,7 +8,27 @@ import { explainFailure } from "@/features/restaurants/restaurant-errors"
 import { useCooldown } from "@/hooks/useCooldown"
 import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
+import { listActiveTables, tablesPath } from "@/features/tables/table.api"
+import type { PosInitData } from "../pos.types"
 import { fetchPosInit } from "../pos.api"
+
+// Keep the initial full catalog. Only the active table list needs a timer.
+function pollTables(current: PosInitData) {
+  return {
+    rateKey: tablesPath(current.restaurant.id),
+    async load(signal: AbortSignal) {
+      try {
+        const tables = await listActiveTables(current.restaurant.id, signal)
+        return { ...current, tables }
+      } catch (cause) {
+        const { status } = toAppError(cause)
+        if (!signal.aborted && (status === 403 || status === 404))
+          return fetchPosInit(current.restaurant.slug, signal)
+        throw cause
+      }
+    },
+  }
+}
 
 export function usePosInit(slug: string, onSalesScreen: boolean) {
   const toast = usePageToast()
@@ -16,7 +36,11 @@ export function usePosInit(slug: string, onSalesScreen: boolean) {
     (signal: AbortSignal) => fetchPosInit(slug, signal),
     [slug]
   )
-  const resource = useResource(load, true, "session", onSalesScreen ? 5000 : 0)
+  const resource = useResource(load, true, "session", {
+    pollIntervalMs: onSalesScreen ? 5000 : 0,
+    poll: pollTables,
+    rateKey: "pos/" + slug,
+  })
   const { data, isCurrent, refresh, revalidate } = resource
   const wasSelling = useRef(onSalesScreen)
 
