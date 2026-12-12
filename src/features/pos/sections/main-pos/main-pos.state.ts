@@ -1,20 +1,12 @@
+import {
+  addSelection,
+  type CartSelection,
+} from "@/features/menu/cart-selection"
+import type { CatalogItem } from "@/features/menu/menu.types"
+
 export type PosOrderType = "" | "dine_in" | "takeaway" | "delivery"
 
 export type PosOrderSource = "pos" | "phone"
-
-export type PosCartItem = {
-  id: string
-  name: string
-  price: number
-  quantity: number
-  note?: string
-}
-
-export type PosOrderItemInput = {
-  id: string
-  name: string
-  price: number
-}
 
 export type PosOption = {
   value: string
@@ -22,7 +14,7 @@ export type PosOption = {
 }
 
 export type MainPosState = {
-  cartItems: PosCartItem[]
+  cartItems: CartSelection[]
   selectedTable: string | null
   selectedOrderType: PosOrderType
   selectedOrderSource: PosOrderSource
@@ -35,7 +27,7 @@ export type MainPosState = {
 }
 
 export type MainPosAction =
-  | { type: "addToCart"; item: PosOrderItemInput }
+  | { type: "addToCart"; item: CatalogItem }
   | { type: "updateQuantity"; id: string; quantity: number }
   | { type: "removeItem"; id: string }
   | { type: "updateNote"; id: string; note: string }
@@ -69,29 +61,8 @@ export function mainPosReducer(
   action: MainPosAction
 ): MainPosState {
   switch (action.type) {
-    case "addToCart": {
-      const existing = state.cartItems.find(
-        (item) => item.id === action.item.id
-      )
-      if (existing) {
-        return {
-          ...state,
-          cartItems: state.cartItems.map((item) =>
-            item.id === action.item.id
-              ? { ...item, quantity: item.quantity + 1 }
-              : item
-          ),
-        }
-      }
-
-      return {
-        ...state,
-        cartItems: [
-          ...state.cartItems,
-          { ...action.item, quantity: 1, note: "" },
-        ],
-      }
-    }
+    case "addToCart":
+      return { ...state, cartItems: addSelection(state.cartItems, action.item) }
     case "updateQuantity":
       return {
         ...state,

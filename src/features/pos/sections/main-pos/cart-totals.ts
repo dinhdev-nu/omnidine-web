@@ -1,4 +1,4 @@
-import type { PosCartItem } from "./main-pos.state"
+import type { CartSelection } from "@/features/menu/cart-selection"
 
 // BE rates have six decimal places. Round each charge half-up in VND.
 function charge(base: bigint, rate: number) {
@@ -7,7 +7,7 @@ function charge(base: bigint, rate: number) {
 }
 
 export function previewCart(
-  items: PosCartItem[],
+  items: CartSelection[],
   taxRate: number,
   serviceRate: number
 ) {

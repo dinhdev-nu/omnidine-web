@@ -10,11 +10,3 @@ export interface PublicTableContext {
   table: { id: string; table_number: string; name: string | null }
   ordering: PublicRestaurantDetail["ordering"]
 }
-
-export interface CartItem {
-  id: string
-  name: string
-  price: number
-  quantity: number
-  note?: string
-}

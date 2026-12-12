@@ -1,3 +1,4 @@
+import type { CartLine } from "@/features/menu/cart-selection"
 import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
 import type { MainPosState, PosOption } from "../main-pos.state"
 import type { CartPreview } from "../cart-totals"
@@ -11,7 +12,7 @@ import {
 } from "./OrderCartSections"
 
 export interface OrderCartProps {
-  state: MainPosState
+  state: Omit<MainPosState, "cartItems"> & { cartItems: CartLine[] }
   tableOptions: PosOption[]
   orderNumber?: string | null
   onUpdateQuantity: (id: string, quantity: number) => void

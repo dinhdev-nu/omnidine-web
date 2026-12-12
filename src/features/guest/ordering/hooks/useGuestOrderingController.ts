@@ -4,11 +4,16 @@ import { toast } from "sonner"
 import { useResource } from "@/hooks/useResource"
 import { getPublicMenu, getPublicTable } from "../../guest.api"
 import type { CatalogItem } from "@/features/menu/menu.types"
-import type { CartItem } from "../types"
+import {
+  addSelection,
+  resolveSelection,
+  canSetQuantity,
+  type CartSelection,
+} from "@/features/menu/cart-selection"
 
 interface GuestOrderingState {
   activeCategory: string
-  cartItems: CartItem[]
+  cartItems: CartSelection[]
   showMobileCart: boolean
   showClearCartDialog: boolean
   searchQuery: string
@@ -52,36 +57,8 @@ function guestOrderingReducer(
       return { ...state, showClearCartDialog: true }
     case "closeClearCartDialog":
       return { ...state, showClearCartDialog: false }
-    case "addCartItem": {
-      const existingItem = state.cartItems.find(
-        (cartItem) => cartItem.id === action.item.id
-      )
-
-      if (existingItem) {
-        return {
-          ...state,
-          cartItems: state.cartItems.map((cartItem) =>
-            cartItem.id === action.item.id
-              ? { ...cartItem, quantity: cartItem.quantity + 1 }
-              : cartItem
-          ),
-        }
-      }
-
-      return {
-        ...state,
-        cartItems: [
-          ...state.cartItems,
-          {
-            id: action.item.id,
-            name: action.item.name,
-            price: action.item.base_price,
-            quantity: 1,
-            note: "",
-          },
-        ],
-      }
-    }
+    case "addCartItem":
+      return { ...state, cartItems: addSelection(state.cartItems, action.item) }
     case "updateCartQuantity":
       if (action.quantity <= 0) {
         return {
@@ -154,23 +131,16 @@ export function useGuestOrderingController({
   )
   const {
     activeCategory,
-    cartItems,
+    cartItems: selection,
     showMobileCart,
     showClearCartDialog,
     searchQuery,
   } = orderingState
 
   const categories = menuData?.categories
-  const availableIds = useMemo(
-    () =>
-      new Set(
-        isTableFixed
-          ? menuData?.items
-              .filter((item) => item.is_available)
-              .map((item) => item.id)
-          : []
-      ),
-    [menuData, isTableFixed]
+  const cartItems = useMemo(
+    () => resolveSelection(selection, menuData?.items ?? [], isOperational),
+    [selection, menuData?.items, isOperational]
   )
 
   useEffect(() => {
@@ -247,12 +217,7 @@ export function useGuestOrderingController({
   }
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
-    if (
-      (!isOperational || !availableIds.has(itemId)) &&
-      newQuantity >
-        (cartItems.find((item) => item.id === itemId)?.quantity ?? 0)
-    )
-      return
+    if (!canSetQuantity(cartItems, itemId, newQuantity)) return
     dispatchOrdering({
       type: "updateCartQuantity",
       itemId,
@@ -294,7 +259,6 @@ export function useGuestOrderingController({
   return {
     resource: isTableFixed && !tableData ? table : menu,
     isOperational,
-    availableIds,
     menuData,
     showMobileCart,
     searchQuery,

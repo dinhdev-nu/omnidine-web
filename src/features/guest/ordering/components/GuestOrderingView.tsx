@@ -101,7 +101,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
     handleUpdateNote,
     handleOpenClearCartDialog,
     tableNumber,
-    isOperational,
+    totalItems,
   } = controller
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const wasMobileCartOpenRef = useRef(false)
@@ -142,8 +142,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
           onUpdateNote={handleUpdateNote}
           onClearCart={handleOpenClearCartDialog}
           tableNumber={tableNumber}
-          canAdd={isOperational}
-          availableIds={controller.availableIds}
+          totalItems={totalItems}
         />
       </div>
 
