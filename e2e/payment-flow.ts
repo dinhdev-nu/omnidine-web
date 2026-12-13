@@ -7,6 +7,7 @@ import {
 } from "@playwright/test"
 import { api, apiLogin, createAccount, rateLimit } from "./helpers"
 import { loseWrite } from "./order-flow"
+import { inviteStaff } from "./sales-fixture"
 import { exercisePaymentRecovery } from "./payment-recovery"
 import { businessDate, exerciseDailyReport } from "./report-flow"
 
@@ -248,21 +249,13 @@ export async function exerciseCheckoutConflicts(
   }
   const staff = await test.step("review competing payments", async () => {
     const cashier = await createAccount(request, "Lê An")
-    const invite = await request.post(restaurant + "/staff", {
-      headers,
-      data: { email: cashier.email },
-    })
-    expect(invite.status()).toBe(201)
-    const { data: member } = await invite.json()
     const staffHeaders = await apiLogin(request, cashier)
-    const accepted = await request.post(
-      api + "/users/me/invitations/" + member.id + "/respond",
-      {
-        headers: staffHeaders,
-        data: { action: "accept", expected_version: member.version },
-      }
+    const member = await inviteStaff(
+      request,
+      { restaurant, headers },
+      cashier.email,
+      staffHeaders
     )
-    expect(accepted.status()).toBe(200)
     const { url, order } = await readyOrder()
     const endpoint = url + "/payments"
     await page.route(

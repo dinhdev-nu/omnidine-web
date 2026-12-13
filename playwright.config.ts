@@ -7,12 +7,14 @@ export default defineConfig({
   timeout: 75_000,
   expect: { timeout: 10_000 },
   workers: 1,
+  testIgnore: "**/acceptance/**",
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
     {
       name: "mobile",
       // These flows exercise both viewports in a single session.
       testIgnore: [
+        "**/acceptance/**",
         "**/admin.spec.ts",
         "**/workspace-switch.spec.ts",
         "**/tables-orders.spec.ts",
