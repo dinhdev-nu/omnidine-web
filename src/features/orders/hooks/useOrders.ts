@@ -24,7 +24,8 @@ function mergePage(previous: Page<Order>, incoming: Page<Order>) {
 export function useOrders(
   restaurantId: string | undefined,
   slug: string,
-  query: ListOrdersQuery
+  query: ListOrdersQuery,
+  mode: "pos" | "history" = "pos"
 ) {
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -35,7 +36,7 @@ export function useOrders(
     [restaurantId, query, slug]
   )
   return useResource(restaurantId ? load : null, true, "session", {
-    pollIntervalMs: 5000,
+    pollIntervalMs: mode === "pos" ? 5000 : 0,
     rateKey: "orders/" + restaurantId,
     reconcile: mergePage,
   })

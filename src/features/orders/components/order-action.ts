@@ -1,4 +1,4 @@
-import { charge } from "@/features/menu/cart-totals"
+import { charge } from "@/lib/money"
 import { parseRate } from "@/lib/format"
 import type { OrderChange, OrderItem } from "../order.types"
 

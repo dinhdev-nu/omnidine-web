@@ -64,6 +64,8 @@ jobs:
       - name: Run browser tests against the test API
         working-directory: api
         run: |
+          export E2E_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          OMNIDINE_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" OMNIDINE_SEED_PASSWORD="$(openssl rand -hex 24)" pnpm env:seed --test
           NODE_ENV=test node dist/main.js &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT

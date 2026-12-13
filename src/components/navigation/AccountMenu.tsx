@@ -4,6 +4,7 @@ import {
   LogIn,
   LogOut,
   Shield,
+  ShieldCheck,
   Store,
   UserPlus,
   UserRound,
@@ -26,6 +27,7 @@ import { getInitials } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
 import {
   ACCOUNT_SECTION_PATHS,
+  ADMIN_PATHS,
   AUTH_ROUTE_PATHS,
   RESTAURANT_ONBOARDING_ROUTE_PATH,
   WORKSPACE_PATH,
@@ -54,7 +56,7 @@ function AccountMenuLink({ children, icon: Icon, to }: AccountMenuLinkProps) {
 }
 
 interface AccountMenuProps {
-  user: Pick<UserProfile, "full_name" | "email"> | null
+  user: Pick<UserProfile, "full_name" | "email" | "system_role"> | null
   showName?: boolean
   pos?: boolean
   onLogout: () => void
@@ -119,6 +121,11 @@ function AccountActions({ user, onLogout }: AccountMenuProps) {
         <AccountMenuLink icon={Shield} to={ACCOUNT_SECTION_PATHS.security}>
           Bảo mật
         </AccountMenuLink>
+        {user.system_role === "admin" && (
+          <AccountMenuLink icon={ShieldCheck} to={ADMIN_PATHS.users}>
+            Quản trị nền tảng
+          </AccountMenuLink>
+        )}
         <AccountMenuLink icon={CircleHelp} to="/#support">
           Trợ giúp
         </AccountMenuLink>

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  needsImageRefresh,
+  uploadRestaurantImage,
+} from "@/features/media/media.api"
 import { usePageToast } from "@/hooks/usePageToast"
 import { useCooldown } from "@/hooks/useCooldown"
 import { useResource } from "@/hooks/useResource"
@@ -15,7 +19,7 @@ import {
 import { matchesPatch } from "./restaurant-form"
 import type { Restaurant, RestaurantPatch } from "./restaurant.types"
 
-type Action = "profile" | "publish" | "receiving" | "archive"
+type Action = "image" | "profile" | "publish" | "receiving" | "archive"
 
 export function useRestaurant(id: string) {
   const toast = usePageToast()
@@ -58,7 +62,7 @@ export function useRestaurant(id: string) {
     key: Action,
     write: () => Promise<Restaurant>,
     success: string,
-    confirmed: (updated: Restaurant) => boolean
+    confirmed?: (updated: Restaurant) => boolean
   ) {
     if (!data || blocked || busy.current || !isCurrent()) return false
     busy.current = true
@@ -74,6 +78,11 @@ export function useRestaurant(id: string) {
       if (!isCurrent()) return false
       const failure = toAppError(cause)
       onRateLimit(failure)
+      if (key === "image") {
+        if (failure.status === 429) return false
+        if (needsImageRefresh(failure)) await refresh()
+        throw failure
+      }
       const uncertain = isOutcomeUnknown(failure)
       // A failed flag request must not roll back a separate, confirmed change.
       if (failure.status === 429) {
@@ -81,7 +90,7 @@ export function useRestaurant(id: string) {
       } else if (key !== "profile" || failure.status !== 400) {
         const current = await refresh()
         if (!isCurrent()) return false
-        if (uncertain && current && confirmed(current)) {
+        if (uncertain && current && confirmed?.(current)) {
           toast.success(success)
           return true
         }
@@ -105,7 +114,13 @@ export function useRestaurant(id: string) {
     seconds,
     blocked,
     action,
-    message,
+    message: message || (seconds ? "Bạn đã gửi quá nhiều yêu cầu." : ""),
+    uploadImage: (file: File) =>
+      change(
+        "image",
+        () => uploadRestaurantImage(id, file),
+        "Đã cập nhật ảnh nhà hàng."
+      ),
     save: (patch: RestaurantPatch) =>
       change(
         "profile",

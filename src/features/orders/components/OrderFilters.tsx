@@ -1,5 +1,6 @@
 import { NativeSelect, TextField } from "@/components/ui/form-field"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { statusLabels } from "../order-query"
 import type { ListOrdersQuery } from "../order.types"
 
@@ -17,7 +18,7 @@ export function OrderFilters({
   reset,
 }: {
   query: ListOrdersQuery
-  tables: TableOption[]
+  tables?: TableOption[]
   disabled: boolean
   update: (key: string, value: string) => void
   reset: () => void
@@ -31,7 +32,12 @@ export function OrderFilters({
   return (
     <fieldset
       disabled={disabled}
-      className="grid min-w-0 grid-cols-2 items-end gap-3 rounded-lg border bg-card p-3 sm:p-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
+      className={cn(
+        "grid min-w-0 grid-cols-2 items-end gap-3 rounded-lg border bg-card p-3 sm:p-4",
+        tables
+          ? "lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
+          : "max-sm:grid-cols-1 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] [&_input]:border-muted-foreground [&_select]:border-muted-foreground"
+      )}
     >
       <legend className="sr-only">Bộ lọc đơn hàng</legend>
       <NativeSelect
@@ -57,24 +63,26 @@ export function OrderFilters({
         <option value="dine_in">Tại bàn</option>
         <option value="takeaway">Mang về</option>
       </NativeSelect>
-      <NativeSelect
-        label="Bàn"
-        name="table_id"
-        disabled={query.order_type === "takeaway"}
-        value={query.table_id ?? ""}
-        onChange={(e) => update("table_id", e.target.value)}
-      >
-        <option value="">Tất cả</option>
-        {query.table_id && !tables.some((t) => t.id === query.table_id) && (
-          <option value={query.table_id}>Bàn đã chọn</option>
-        )}
-        {tables.map((t) => (
-          <option value={t.id} key={t.id}>
-            {t.table_number}
-            {t.name && " · " + t.name}
-          </option>
-        ))}
-      </NativeSelect>
+      {tables && (
+        <NativeSelect
+          label="Bàn"
+          name="table_id"
+          disabled={query.order_type === "takeaway"}
+          value={query.table_id ?? ""}
+          onChange={(e) => update("table_id", e.target.value)}
+        >
+          <option value="">Tất cả</option>
+          {query.table_id && !tables.some((t) => t.id === query.table_id) && (
+            <option value={query.table_id}>Bàn đã chọn</option>
+          )}
+          {tables.map((t) => (
+            <option value={t.id} key={t.id}>
+              {t.table_number}
+              {t.name && " · " + t.name}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
       <TextField
         label="Ngày tạo"
         name="date"
@@ -88,7 +96,7 @@ export function OrderFilters({
         variant="ghost"
         disabled={!hasFilter}
         onClick={reset}
-        className="col-span-full lg:col-auto"
+        className={tables ? "col-span-full lg:col-auto" : "min-h-11"}
       >
         Xóa bộ lọc
       </Button>

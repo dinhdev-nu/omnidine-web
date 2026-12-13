@@ -1,15 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { loseWrite } from "./order-flow"
 
-export const rateLimit = (seconds: number) => (route: Route) =>
-  route.fulfill({
-    status: 429,
-    headers: {
-      "Retry-After": String(seconds),
-      "Access-Control-Expose-Headers": "Retry-After",
-    },
-    json: { details: { reason: "RATE_LIMITED" } },
-  })
+import { rateLimit } from "./helpers"
 
 export async function exercisePaymentRecovery(page: Page, endpoint: string) {
   const button = (name: string) =>

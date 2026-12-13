@@ -7,6 +7,10 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  ImageUploadField,
+  type ImageSelection,
+} from "@/features/media/ImageUploadField"
 import { Textarea } from "@/components/ui/textarea"
 import { formatMoney } from "@/lib/format"
 import { menuFieldLabels, useMenuDraft } from "../hooks/useMenuDraft"
@@ -36,23 +40,25 @@ export function MenuForm({ editor, menu, close }: Props) {
   const original = editor.original
   const prefix = item ? "menu-item" : "category"
   const noun = item ? "món ăn" : "danh mục"
+  const [image, setImage] = useState<ImageSelection>()
   const [errors, setErrors] = useState<Errors>({})
   const trigger = useRef<Element | null>(null)
-  const { categories, items, save, saving, blocked } = menu
-  const currentItem = item
-    ? items.find((i) => i.id === original?.id)
-    : undefined
+  const { categories, save, saving, blocked, editingItem: currentItem } = menu
+  const imageItem =
+    currentItem ?? (editor.kind === "item" ? editor.original : undefined)
   const currentCategory = !item
     ? categories.find((c) => c.id === original?.id)
     : undefined
   const latest = currentItem ?? currentCategory
-  const missing = !!original && !latest && !menu.loading && !menu.error
+  const missing =
+    !!currentItem?.deleted_at ||
+    (!!original && !latest && !menu.loading && !menu.error)
   const { bind, field, conflicts, resolve, description } = useMenuDraft(
     latest ?? original,
     menu.query.category === "all" ? "" : menu.query.category
   )
   const category = bind("category")
-  const cannotSave = blocked || missing || conflicts.length > 0
+  const cannotSave = blocked || missing || !!image || conflicts.length > 0
   const Icon = original ? Pencil : Plus
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -282,6 +288,17 @@ export function MenuForm({ editor, menu, close }: Props) {
                   </NativeSelect>
                 )}
               </div>
+              {menu.canManage && imageItem && !imageItem.deleted_at && (
+                <ImageUploadField
+                  label="Ảnh món ăn"
+                  src={imageItem.image_url}
+                  disabled={blocked || !currentItem}
+                  selection={image}
+                  onSelect={setImage}
+                  onUpload={(file) => menu.uploadImage(imageItem, file)}
+                  onRefresh={menu.refreshImage}
+                />
+              )}
               <MenuFeedback menu={menu} />
               {missing ? (
                 <p role="alert">
@@ -328,7 +345,7 @@ export function MenuForm({ editor, menu, close }: Props) {
               disabled={cannotSave}
               iconName={saving ? undefined : original ? "Save" : "Plus"}
             >
-              {saving
+              {saving && !image
                 ? "Đang lưu…"
                 : original
                   ? "Cập nhật"

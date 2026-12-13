@@ -1,5 +1,5 @@
-import { Archive, Utensils } from "lucide-react"
-import Image from "@/components/AppImage"
+import { Archive } from "lucide-react"
+import { MenuItemImage } from "./MenuItemImage"
 import Button from "@/components/ui/ordering-button"
 import { formatMoney } from "@/lib/format"
 import type { MenuController } from "../hooks/useMenu"
@@ -16,19 +16,7 @@ function Name({ item }: { item: MenuItem }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
-        {item.image_url ? (
-          <Image
-            src={item.image_url}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        ) : (
-          <Utensils
-            className="size-5 text-muted-foreground"
-            aria-hidden="true"
-          />
-        )}
+        <MenuItemImage item={item} thumbnail />
       </div>
       <div className="min-w-0">
         <p className="line-clamp-2 font-medium wrap-anywhere" title={item.name}>

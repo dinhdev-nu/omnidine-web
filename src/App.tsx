@@ -1,10 +1,14 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 
-import { RouteErrorBoundary } from "@/components/navigation/RouteLoadError"
+import {
+  RouteErrorBoundary,
+  RouteLoadError,
+} from "@/components/navigation/RouteLoadError"
 import { Toaster } from "@/components/ui/sonner"
 import { Spinner } from "@/components/ui/spinner"
 import { SessionBootstrap } from "@/features/auth/SessionBootstrap"
+import { adminRoutes } from "@/routes/admin-routes"
 import { authRoutes } from "@/routes/auth-routes"
 import { RequireSession, SignedOutOnly } from "@/routes/guards/RequireSession"
 import { guestRoutes } from "@/routes/guest-routes"
@@ -22,7 +26,7 @@ const NotFoundPage = lazy(() => import("@/pages/not-found/NotFoundPage"))
 function AppRoutes() {
   const { pathname } = useLocation()
   return (
-    <RouteErrorBoundary pathname={pathname}>
+    <RouteErrorBoundary resetKey={pathname} fallback={<RouteLoadError />}>
       <Suspense
         fallback={
           <output
@@ -39,6 +43,7 @@ function AppRoutes() {
           <Route element={<SessionBootstrap />}>
             <Route element={<SignedOutOnly />}>{authRoutes}</Route>
             <Route element={<RequireSession />}>
+              {adminRoutes}
               {settingsRoutes}
               {restaurantRoutes}
               {posRoutes}

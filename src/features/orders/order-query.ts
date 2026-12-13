@@ -18,7 +18,10 @@ export function isPendingPage(query: ListOrdersQuery) {
   )
 }
 
-export function parseFilters(params: URLSearchParams): ListOrdersQuery {
+export function parseFilters(
+  params: URLSearchParams,
+  mode: "pos" | "history" = "pos"
+): ListOrdersQuery {
   const status = params.get("status")
   const orderType = params.get("order_type")
   return {
@@ -36,9 +39,19 @@ export function parseFilters(params: URLSearchParams): ListOrdersQuery {
         ? orderType
         : undefined,
     table_id:
-      orderType === "takeaway"
+      mode === "history" || orderType === "takeaway"
         ? undefined
         : parseObjectId(params.get("table_id")),
     date: parseDate(params.get("date")),
   }
+}
+
+export function orderHistoryPath(query: ListOrdersQuery, orderId?: string) {
+  const params = new URLSearchParams({ view: "orders" })
+  if (query.status) params.set("status", query.status)
+  if (query.order_type) params.set("order_type", query.order_type)
+  if (query.date) params.set("date", query.date)
+  if (query.page && query.page > 1) params.set("page", String(query.page))
+  if (orderId) params.set("orderId", orderId)
+  return "?" + params
 }

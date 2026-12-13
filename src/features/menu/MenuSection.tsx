@@ -101,10 +101,13 @@ function Filters({ menu }: { menu: MenuController }) {
 }
 
 export default function MenuSection(props: MenuProps) {
-  const menu = useMenu(props)
   const desktop = useDesktop()
   const [grid, setGrid] = useState(false)
   const [editor, setEditor] = useState<Editor>()
+  const menu = useMenu(
+    props,
+    editor?.kind === "item" ? editor.original?.id : undefined
+  )
   const [archive, setArchive] = useState<MenuItem>()
   const {
     categories,

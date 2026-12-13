@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeftRight, Settings, Store } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { SessionMenu } from "@/features/auth/SessionMenu"
 import { usePosContext } from "@/features/pos/contexts/usePosContext"
@@ -30,19 +31,16 @@ export default function PosHeader({ navigation }: { navigation: ReactNode }) {
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 p-2 sm:flex-nowrap sm:px-4">
         {navigation}
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {restaurant.logo_url ? (
-            <img
-              src={restaurant.logo_url}
-              width="32"
-              height="32"
+          <Avatar className="hidden rounded-lg after:rounded-lg sm:flex">
+            <AvatarImage
+              src={restaurant.logo_url ?? undefined}
               alt=""
-              className="hidden size-8 shrink-0 rounded-lg object-cover sm:block"
+              className="rounded-lg"
             />
-          ) : (
-            <span className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:flex">
+            <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
               <Store className="size-5" aria-hidden="true" />
-            </span>
-          )}
+            </AvatarFallback>
+          </Avatar>
           <div className="min-w-0">
             <h1
               className="truncate text-base font-semibold text-foreground lg:text-lg"

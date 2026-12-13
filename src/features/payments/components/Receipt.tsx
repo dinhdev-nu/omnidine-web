@@ -21,7 +21,7 @@ export function Receipt({
       aria-label="Biên nhận thanh toán"
       tabIndex={-1}
       ref={focusOnMount ? focusReceipt : undefined}
-      className="min-w-0 rounded-lg border bg-card text-sm wrap-anywhere focus:outline-none"
+      className="min-w-0 scroll-mt-24 rounded-lg border bg-card text-sm wrap-anywhere focus:outline-none"
     >
       <header className="space-y-1 border-b border-dashed p-3 text-center">
         <p className="text-base font-semibold">{restaurant.name}</p>

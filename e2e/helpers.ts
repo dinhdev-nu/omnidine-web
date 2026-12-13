@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { expect, type APIRequestContext, type Page } from "@playwright/test"
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type Route,
+} from "@playwright/test"
 import { deliveredOtp } from "./mailpit"
 
 export const api = "http://localhost:3002"
@@ -60,3 +65,13 @@ export async function holdNext(page: Page, url: string) {
   )
   return { release, sent: page.waitForRequest(url) }
 }
+
+export const rateLimit = (seconds: number) => (route: Route) =>
+  route.fulfill({
+    status: 429,
+    headers: {
+      "Retry-After": String(seconds),
+      "Access-Control-Expose-Headers": "Retry-After",
+    },
+    json: { details: { reason: "RATE_LIMITED" } },
+  })

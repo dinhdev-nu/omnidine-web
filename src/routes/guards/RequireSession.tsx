@@ -15,7 +15,7 @@ function returnDestination(state: unknown) {
       const url = new URL(target, window.location.origin)
       if (
         url.origin === window.location.origin &&
-        /^\/(settings|profile|restaurants|dashboard|pos)(\/|$)/i.test(
+        /^\/(settings|profile|restaurants|dashboard|pos|admin)(\/|$)/i.test(
           url.pathname
         )
       ) {

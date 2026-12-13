@@ -21,7 +21,10 @@ export async function listOrders(
     ordersPath(restaurantId),
     { params: query, signal }
   )
-  return unwrapResponseData(response)
+  const page = unwrapResponseData(response)
+  if (page.data.some((order) => order.restaurant_id !== restaurantId))
+    throw new Error("Danh sách có đơn không thuộc nhà hàng này.")
+  return page
 }
 
 export async function getOrderDetail(

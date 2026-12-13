@@ -32,6 +32,7 @@
 }
 
 .dark .analysis-reporting {
+  color-scheme: dark;
   --background: #09090b;
   --foreground: #fafafa;
   --card: #0a0a0c;
