@@ -43,15 +43,16 @@ export function MenuForm({ editor, menu, close }: Props) {
   const [image, setImage] = useState<ImageSelection>()
   const [errors, setErrors] = useState<Errors>({})
   const trigger = useRef<Element | null>(null)
-  const { categories, items, save, saving, blocked } = menu
-  const currentItem = item
-    ? items.find((i) => i.id === original?.id)
-    : undefined
+  const { categories, save, saving, blocked, editingItem: currentItem } = menu
+  const imageItem =
+    currentItem ?? (editor.kind === "item" ? editor.original : undefined)
   const currentCategory = !item
     ? categories.find((c) => c.id === original?.id)
     : undefined
   const latest = currentItem ?? currentCategory
-  const missing = !!original && !latest && !menu.loading && !menu.error
+  const missing =
+    !!currentItem?.deleted_at ||
+    (!!original && !latest && !menu.loading && !menu.error)
   const { bind, field, conflicts, resolve, description } = useMenuDraft(
     latest ?? original,
     menu.query.category === "all" ? "" : menu.query.category
@@ -287,14 +288,15 @@ export function MenuForm({ editor, menu, close }: Props) {
                   </NativeSelect>
                 )}
               </div>
-              {menu.canManage && currentItem && !currentItem.deleted_at && (
+              {menu.canManage && imageItem && !imageItem.deleted_at && (
                 <ImageUploadField
                   label="Ảnh món ăn"
-                  src={currentItem.image_url}
-                  disabled={blocked}
+                  src={imageItem.image_url}
+                  disabled={blocked || !currentItem}
                   selection={image}
                   onSelect={setImage}
-                  onUpload={(file) => menu.uploadImage(currentItem, file)}
+                  onUpload={(file) => menu.uploadImage(imageItem, file)}
+                  onRefresh={menu.refreshImage}
                 />
               )}
               <MenuFeedback menu={menu} />

@@ -29,6 +29,7 @@ interface Props {
   disabled: boolean
   saving: boolean
   onUpload: (file: File) => Promise<boolean>
+  onRefresh: () => void
   onSave: (changes: RestaurantPatch) => Promise<boolean>
 }
 
@@ -38,6 +39,7 @@ export function RestaurantSettings({
   saving,
   onSave,
   onUpload,
+  onRefresh,
 }: Props) {
   const [image, setImage] = useState<ImageSelection>()
   const [edits, setEdits] = useState<SettingsEdits>()
@@ -101,6 +103,7 @@ export function RestaurantSettings({
               selection={image}
               onSelect={setImage}
               onUpload={onUpload}
+              onRefresh={onRefresh}
             />
           )}
         </RestaurantProfileFields>

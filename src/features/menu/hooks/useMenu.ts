@@ -17,6 +17,7 @@ import {
   createMenuCategory,
   createMenuItem,
   deleteMenuCategory,
+  getMenuItem,
   listMenuCategories,
   listMenuItems,
   toggleMenuItemAvailability,
@@ -76,12 +77,10 @@ function explainError(error: AppError) {
   return "Không thể lưu thay đổi. Hãy kiểm tra lại thực đơn."
 }
 
-export function useMenu({
-  restaurantId,
-  slug,
-  canManage,
-  onMenuChanged,
-}: MenuProps) {
+export function useMenu(
+  { restaurantId, slug, canManage, onMenuChanged }: MenuProps,
+  editingId?: string
+) {
   const [query, setQuery] = useState(defaultQuery)
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
@@ -130,6 +129,33 @@ export function useMenu({
     { rateKey: `items/${restaurantId}` }
   )
 
+  // An upload can return a concurrent edit that moves the dish off this page.
+  // Keep the draft attached to its ID and fall back to the detail API only then.
+  const listed =
+    editingId && items.data?.data.find((entry) => entry.id === editingId)
+  const offPage = items.data && !listed ? editingId : undefined
+  const loadItem = useCallback(
+    async (signal: AbortSignal) => {
+      if (!offPage) throw new Error("Thiếu mã món ăn.")
+      await waitForRestaurantChanges(signal, slug)
+      return getMenuItem(restaurantId, offPage, signal)
+    },
+    [offPage, restaurantId, slug]
+  )
+  const detail = useResource(offPage ? loadItem : null, true, "session", {
+    rateKey: "item/" + restaurantId + "/" + offPage,
+  })
+
+  async function refreshImage() {
+    onMenuChanged()
+    if (items.isCurrent())
+      await Promise.all([
+        items.refresh(),
+        detail.refresh(),
+        categories.refresh(),
+      ])
+  }
+
   function filter(changes: Partial<MenuQuery>) {
     setQuery({ ...query, page: 1, ...changes })
   }
@@ -144,13 +170,13 @@ export function useMenu({
     filter({ category: "all" })
   else if (page > lastPage) filter({ page: lastPage })
 
-  const error = categories.error ?? items.error
+  const error = categories.error ?? items.error ?? detail.error
   useEffect(() => {
     if (error?.status === 403 || error?.status === 404) onMenuChanged()
   }, [error?.status, onMenuChanged])
 
-  const loading = categories.loading || items.loading
-  const retryIn = Math.max(categories.retryIn, items.retryIn)
+  const loading = categories.loading || items.loading || detail.loading
+  const retryIn = Math.max(categories.retryIn, items.retryIn, detail.retryIn)
   const blocked = saving || loading || !!error || seconds > 0 || retryIn > 0
 
   async function write(
@@ -173,10 +199,7 @@ export function useMenu({
         if (categories.isCurrent()) onRateLimit(failure)
         if (failure.status === 429) return false
         if (target === "image") {
-          if (needsImageRefresh(failure)) {
-            onMenuChanged()
-            if (items.isCurrent()) await items.refresh()
-          }
+          if (needsImageRefresh(failure)) await refreshImage()
           throw failure
         }
         const uncertain = isOutcomeUnknown(failure)
@@ -224,19 +247,37 @@ export function useMenu({
       !items.isCurrent()
     )
       return false
-    return write(
+    let moved = false
+    let categoryChanged = false
+    const uploaded = await write(
       "image",
       async () => {
         const saved = await uploadMenuItemImage(restaurantId, item.id, file)
-        items.replace({
-          ...page,
-          data: page.data.map((entry) =>
-            entry.id === saved.id ? saved : entry
-          ),
-        })
+        categoryChanged = saved.category_id !== item.category_id
+        moved =
+          categoryChanged ||
+          saved.sort_order !== item.sort_order ||
+          (status !== "all" && saved.is_available !== item.is_available) ||
+          (!!q && saved.name !== item.name)
+        if (offPage) detail.replace(saved)
+        else if (!moved)
+          items.replace({
+            ...page,
+            data: page.data.map((entry) =>
+              entry.id === saved.id ? saved : entry
+            ),
+          })
       },
       "Đã cập nhật ảnh món ăn."
     )
+    // Wait for trackRestaurantChange to settle before reading the affected page.
+    if (uploaded && moved && items.isCurrent()) {
+      await Promise.all([
+        items.refresh(),
+        categoryChanged && categories.refresh(),
+      ])
+    }
+    return uploaded
   }
 
   const save: SaveMenu = async (change) => {
@@ -316,6 +357,8 @@ export function useMenu({
     filter,
     save,
     uploadImage,
+    refreshImage,
+    editingItem: listed || detail.data || undefined,
     saving,
     loading,
     blocked,
@@ -330,6 +373,7 @@ export function useMenu({
       if (categories.error || items.error?.status === 404)
         void categories.refresh()
       if (items.error) void items.refresh()
+      if (detail.error) void detail.refresh()
     },
   }
 }

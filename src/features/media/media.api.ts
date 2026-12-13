@@ -7,8 +7,11 @@ async function upload<T>(path: string, file: File) {
   const form = new FormData()
   form.append("file", file)
   // Override the shared JSON default. The browser supplies the multipart boundary.
+  // Allow time for a 5 MiB transfer and the provider's response.
   return unwrapResponseData(
-    await apiClient.postForm<ApiSuccessResponse<T>>(path, form)
+    await apiClient.postForm<ApiSuccessResponse<T>>(path, form, {
+      timeout: 60_000,
+    })
   )
 }
 

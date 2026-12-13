@@ -143,6 +143,7 @@ function RestaurantDashboard({ id }: { id: string }) {
                 restaurant={restaurant}
                 disabled={blocked}
                 saving={action === "profile"}
+                onRefresh={refresh}
                 onUpload={uploadImage}
                 onSave={save}
               />

@@ -26,11 +26,22 @@ export async function exerciseImageUpload(
         }),
       }
 
-      // Exercise both outcomes without sending files to an external provider.
+      // Simulate the provider without sending files outside the test process.
       const src = new URL("/" + field + ".png", page.url()).href
-      await page.route(src, (route) =>
+      await page.route(src + "*", (route) =>
         route.fulfill({ contentType: png.mimeType, body: png.buffer })
       )
+      const updated = { success: true, data: { ...saved, [field]: src } }
+      // The edited dish left the filtered page. Its detail must include the saved image.
+      if (!logo)
+        await page.route(
+          resource,
+          (route) => {
+            expect(route.request().method()).toBe("GET")
+            return route.fulfill({ json: updated })
+          },
+          { times: 1 }
+        )
       let attempts = 0
       await page.route(resource + "/image", async (route) => {
         const request = route.request()
@@ -44,15 +55,15 @@ export async function exerciseImageUpload(
         expect(file.type).toBe(png.mimeType)
         expect(Buffer.from(await file.arrayBuffer())).toEqual(png.buffer)
         attempts++
-        if (attempts === 1)
-          return route.fulfill({
-            json: { success: true, data: { ...saved, [field]: src } },
-          })
+        if (attempts === 1) return route.fulfill({ json: updated })
         await route.fulfill({
           status: 503,
           json: {
             success: false,
-            details: { reason: "DEPENDENCY_UNAVAILABLE" },
+            details: {
+              reason:
+                attempts === 2 ? "DEPENDENCY_UNAVAILABLE" : "RESULT_UNKNOWN",
+            },
           },
         })
       })
@@ -85,6 +96,34 @@ export async function exerciseImageUpload(
       ).toBeVisible()
       await expect(current).toHaveAttribute("src", src)
       await expect(save).toBeEnabled()
+      if (logo) {
+        const next = src + "?v=2"
+        let reads = 0
+        await page.route(
+          resource,
+          (route) => {
+            expect(route.request().method()).toBe("GET")
+            // The automatic check still returns the old image. A later read sees a change.
+            const logo_url = ++reads === 1 ? src : next
+            return route.fulfill({
+              json: { success: true, data: { ...saved, logo_url } },
+            })
+          },
+          { times: 2 }
+        )
+        await input.setInputFiles(png)
+        await upload.click()
+        const check = page.getByRole("button", { name: "Kiểm tra lại ảnh" })
+        await expect(check).toBeEnabled()
+        await expect(current).toHaveAttribute("src", src)
+        await check.click()
+        await expect(current).toHaveAttribute("src", next)
+        await expect(check).toHaveCount(0)
+        await expect(page.getByText(/Chưa xác nhận được kết quả/)).toHaveCount(
+          0
+        )
+        await expect(save).toBeEnabled()
+      }
       // A failed upload is independent of the profile draft. Selecting a new
       // file clears the error and cancelling it must not issue another POST.
       const choose = page.getByRole("button", { name: "Đổi ảnh", exact: true })
@@ -92,12 +131,14 @@ export async function exerciseImageUpload(
       await input.setInputFiles(png)
       await expect(upload).toBeFocused()
       await expect(
-        page.getByText(/Dịch vụ tải ảnh hiện không khả dụng/)
+        page.getByText(
+          /Dịch vụ tải ảnh hiện không khả dụng|Chưa xác nhận được kết quả/
+        )
       ).toHaveCount(0)
       await page.getByRole("button", { name: "Hủy chọn", exact: true }).click()
       await expect(choose).toBeFocused()
       await expect(save).toBeEnabled()
-      expect(attempts).toBe(2)
+      expect(attempts).toBe(logo ? 3 : 2)
     }
   )
 }

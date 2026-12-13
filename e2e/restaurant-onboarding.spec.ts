@@ -169,13 +169,47 @@ test("recover a lost creation, configure independently and archive the correct r
     const item = (await response.json()).data
     itemUrl = resource + "/menu/items/" + item.id
     await expect(dialog).toHaveCount(0)
+    await field("availabilityFilter").selectOption("available")
     await button("Chỉnh sửa món Bún bò").click()
     const description = dialog.locator("#menu-item-description")
     await description.fill("Mô tả chưa lưu")
-    await exerciseImageUpload(page, itemUrl, item, "image_url")
+    const setAvailable = (is_available: boolean) =>
+      request.patch(itemUrl + "/availability", {
+        headers,
+        data: { is_available },
+      })
+    // A second device moves the dish while the original editor is open.
+    const categories = resource + "/menu/categories"
+    const createdCategory = await request.post(categories, {
+      headers,
+      data: { name: "Món trong ngày" },
+    })
+    expect(createdCategory.status()).toBe(201)
+    const newCategory = (await createdCategory.json()).data.id
+    const moveTo = (category_id: string) =>
+      request.patch(itemUrl, { headers, data: { category_id } })
+    expect((await moveTo(newCategory)).status()).toBe(200)
+    const stopped = await setAvailable(false)
+    expect(stopped.status()).toBe(200)
+    await exerciseImageUpload(
+      page,
+      itemUrl,
+      (await stopped.json()).data,
+      "image_url"
+    )
+    await expect(dialog.locator("#menu-item-status")).toHaveValue("unavailable")
+    await expect(dialog.locator("#menu-item-category")).toHaveValue(newCategory)
     await expect(description).toHaveValue("Mô tả chưa lưu")
     await button("Hủy").click()
     await expect(dialog).toHaveCount(0)
+    await expect(page.getByText("0 món", { exact: true })).toBeVisible()
+    await expect(button("Kích hoạt món Bún bò")).toHaveCount(0)
+    expect((await moveTo(item.category_id)).status()).toBe(200)
+    const removed = await request.delete(categories + "/" + newCategory, {
+      headers,
+    })
+    expect(removed.status()).toBe(200)
+    expect((await setAvailable(true)).status()).toBe(200)
     await link("Cài đặt nhà hàng").click()
   })
   await field("tax_rate").fill("8,5")

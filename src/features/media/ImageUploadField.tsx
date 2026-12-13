@@ -17,13 +17,16 @@ interface Props {
   onSelect: (selection?: ImageSelection) => void
   disabled: boolean
   onUpload: (file: File) => Promise<boolean>
+  onRefresh: () => void
 }
 
+const uncertain =
+  "Chưa xác nhận được kết quả. Hãy kiểm tra ảnh hiện tại trước khi thử lại."
 const accepted = ["image/jpeg", "image/png", "image/webp"]
 const invalidImage = "Chọn ảnh JPEG, PNG hoặc WebP hợp lệ."
 const tooLarge = "Ảnh quá lớn. Vui lòng chọn ảnh tối đa 5 MiB."
 
-function uploadError(cause: unknown) {
+function uploadError(cause: unknown, previous: string | null) {
   const { status, reason } = toAppError(cause)
   if (status === 413) return tooLarge
   if (status === 400) return invalidImage
@@ -33,7 +36,7 @@ function uploadError(cause: unknown) {
     return "Ảnh đã thay đổi. Hãy kiểm tra ảnh hiện tại trước khi chọn lại."
   if (reason === "DEPENDENCY_UNAVAILABLE")
     return "Dịch vụ tải ảnh hiện không khả dụng. Vui lòng thử lại sau."
-  return "Chưa xác nhận được kết quả. Hãy kiểm tra ảnh hiện tại trước khi thử lại."
+  return { previous }
 }
 
 export function ImageUploadField({
@@ -43,13 +46,16 @@ export function ImageUploadField({
   onSelect,
   disabled,
   onUpload,
+  onRefresh,
 }: Props) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const action = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
   const preview = useRef<HTMLImageElement>(null)
-  const [error, setError] = useState("")
+  const [issue, setIssue] = useState<string | { previous: string | null }>("")
+  const recheck = typeof issue !== "string" && issue.previous === src
+  const error = typeof issue === "string" ? issue : recheck ? uncertain : ""
   const [ready, setReady] = useState(false)
   const [sending, setSending] = useState(false)
   const changed = !sending && selection && selection.replaces !== src
@@ -84,9 +90,9 @@ export function ImageUploadField({
   function choose(file?: File) {
     setReady(false)
     if (file && (!file.size || !accepted.includes(file.type)))
-      return setError(invalidImage)
-    if (file && file.size > 5 * 1024 * 1024) return setError(tooLarge)
-    setError("")
+      return setIssue(invalidImage)
+    if (file && file.size > 5 * 1024 * 1024) return setIssue(tooLarge)
+    setIssue("")
     restoreFocus.current = true
     onSelect(file ? { file, replaces: src } : undefined)
   }
@@ -98,7 +104,7 @@ export function ImageUploadField({
       if (await onUpload(selection.file)) choose()
     } catch (cause) {
       choose()
-      setError(uploadError(cause))
+      setIssue(uploadError(cause, selection.replaces))
     } finally {
       setSending(false)
     }
@@ -165,7 +171,7 @@ export function ImageUploadField({
               onLoad={() => setReady(true)}
               onError={() => {
                 choose()
-                setError(invalidImage)
+                setIssue(invalidImage)
               }}
             />
             <div className="min-w-0">
@@ -204,6 +210,25 @@ export function ImageUploadField({
             ? "Ảnh hiện tại đã thay đổi. Hãy hủy chọn và kiểm tra lại ảnh."
             : error}
         </p>
+      )}
+      {typeof issue !== "string" && !recheck && (
+        <p role="status" className="text-muted-foreground">
+          Ảnh hiện tại đã thay đổi. Hãy kiểm tra trước khi tải ảnh khác.
+        </p>
+      )}
+      {recheck && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => {
+            restoreFocus.current = true
+            onRefresh()
+          }}
+        >
+          Kiểm tra lại ảnh
+        </Button>
       )}
     </div>
   )

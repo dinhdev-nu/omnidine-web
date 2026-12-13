@@ -72,6 +72,21 @@ export async function listMenuItems(
   return unwrapResponseData(response)
 }
 
+export async function getMenuItem(
+  restaurantId: string,
+  itemId: string,
+  signal: AbortSignal
+) {
+  const response = await apiClient.get<ApiSuccessResponse<MenuItem>>(
+    `/restaurants/${restaurantId}/menu/items/${itemId}`,
+    { signal }
+  )
+  const item = unwrapResponseData(response)
+  if (item.id !== itemId || item.restaurant_id !== restaurantId)
+    throw new Error("Món ăn không khớp với thực đơn.")
+  return item
+}
+
 export async function createMenuItem(
   restaurantId: string,
   payload: MenuItemInput
