@@ -24,7 +24,7 @@ export function RouteLoadError() {
   )
 }
 
-type Props = { children: ReactNode; pathname: string }
+type Props = { children: ReactNode; resetKey: string; fallback: ReactNode }
 
 export class RouteErrorBoundary extends Component<Props> {
   state = { failed: false }
@@ -34,12 +34,12 @@ export class RouteErrorBoundary extends Component<Props> {
   }
 
   componentDidUpdate(previous: Props, previousState: { failed: boolean }) {
-    if (previousState.failed && previous.pathname !== this.props.pathname) {
+    if (previousState.failed && previous.resetKey !== this.props.resetKey) {
       this.setState({ failed: false })
     }
   }
 
   render() {
-    return this.state.failed ? <RouteLoadError /> : this.props.children
+    return this.state.failed ? this.props.fallback : this.props.children
   }
 }

@@ -462,4 +462,29 @@ test("finish a pending create after leaving the form and reconcile competing own
   expect((await checked).status()).toBe(200)
   await expect(button("Bật nhận đơn")).toBeEnabled()
   expect(writes).toBe(1)
+  await test.step("keep the draft when loading dashboard history fails", async () => {
+    await page.route("**/*DashboardHistory*", (route) => route.abort(), {
+      times: 1,
+    })
+    await link("Báo cáo ngày").click()
+    const back = link("Về hồ sơ nhà hàng")
+    await expect(back).toBeVisible()
+    await page.goBack()
+    await expect(field("description")).toBeVisible()
+    await expect(field("description")).toHaveValue("Bản nháp")
+    await link("Lịch sử đơn hàng").click()
+    await back.click()
+    await expect(field("description")).toHaveValue("Bản nháp")
+    await expect(page.locator("#restaurant-profile")).toBeFocused()
+    const save = page.waitForResponse(
+      (r) => r.url() === resource && r.request().method() === "PATCH"
+    )
+    await button("Lưu thay đổi").click()
+    expect((await save).status()).toBe(200)
+    await expect(button("Lưu thay đổi")).toBeDisabled()
+    await page.reload()
+    await expect(field("description")).toHaveValue("Bản nháp")
+    await link("Báo cáo ngày").click()
+    await expect(page.getByText("Thực thu", { exact: true })).toBeVisible()
+  })
 })

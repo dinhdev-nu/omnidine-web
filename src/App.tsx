@@ -1,7 +1,10 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 
-import { RouteErrorBoundary } from "@/components/navigation/RouteLoadError"
+import {
+  RouteErrorBoundary,
+  RouteLoadError,
+} from "@/components/navigation/RouteLoadError"
 import { Toaster } from "@/components/ui/sonner"
 import { Spinner } from "@/components/ui/spinner"
 import { SessionBootstrap } from "@/features/auth/SessionBootstrap"
@@ -23,7 +26,7 @@ const NotFoundPage = lazy(() => import("@/pages/not-found/NotFoundPage"))
 function AppRoutes() {
   const { pathname } = useLocation()
   return (
-    <RouteErrorBoundary pathname={pathname}>
+    <RouteErrorBoundary resetKey={pathname} fallback={<RouteLoadError />}>
       <Suspense
         fallback={
           <output
