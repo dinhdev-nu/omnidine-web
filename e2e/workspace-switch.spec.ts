@@ -270,6 +270,16 @@ test("only the current invitation grants POS access and the workspace follows th
       page.getByRole("button", { name: "Kích hoạt món Trà sen", exact: true })
     ).toBeVisible()
 
+    const navigation = page.getByRole("navigation", { name: "Các khu vực POS" })
+    const menu = navigation.getByRole("link", { name: "Thực đơn", exact: true })
+    const tables = navigation.getByRole("link", { name: "Bàn ăn", exact: true })
+    await expect(menu).toHaveAttribute("aria-current", "page")
+    await tables.click()
+    await expect(page).toHaveURL(pos + "/tables")
+    await expect(tables).toHaveAttribute("aria-current", "page")
+    await expect(menu).not.toHaveAttribute("aria-current", "page")
+    await page.goBack()
+    await expect(menu).toHaveAttribute("aria-current", "page")
     await page.goto(pos + "/tables")
     await expect(
       page.getByRole("article", { name: "Bàn A1", exact: true })
@@ -279,6 +289,8 @@ test("only the current invitation grants POS access and the workspace follows th
         name: /^(Thêm bàn|Sửa bàn|Ngừng dùng bàn|Mã QR bàn)/,
       })
     ).toHaveCount(0)
+    await page.goto(pos + "/unknown/nested")
+    await expect(page).toHaveURL(pos)
     await page.goto(pos + "/staff")
     await expect(page).toHaveURL(pos)
     await expect(
@@ -358,6 +370,34 @@ test("finish a pending create after leaving the form and reconcile competing own
     data: { id },
   } = await result.json()
   await expect(page.getByRole("article", { name: profile.name })).toBeVisible()
+  await test.step("share a read limit across owner filters, but keep workspaces available", async () => {
+    const reads: string[] = []
+    await page.route(path + "?*", (route) => {
+      reads.push(
+        new URL(route.request().url()).searchParams.get("archived") ?? ""
+      )
+      if (reads.length > 1) return route.continue()
+      return route.fulfill({
+        status: 429,
+        headers: {
+          "Retry-After": "3",
+          "Access-Control-Expose-Headers": "Retry-After",
+        },
+        json: {},
+      })
+    })
+    const waiting = page.getByRole("button", { name: /Thử lại sau/ })
+    await link("Sở hữu").click()
+    await expect(waiting).toBeDisabled()
+    await link("Đã lưu trữ").click()
+    await expect(page).toHaveURL(workspace + "?view=archived")
+    await expect(waiting).toBeDisabled()
+    expect(reads).toEqual(["exclude"])
+    await button("Thử lại").click()
+    await expect(page.getByText("Bạn chưa lưu trữ nhà hàng nào.")).toBeVisible()
+    expect(reads).toEqual(["exclude", "only"])
+    await link("Nơi làm việc").click()
+  })
   await link("Tạo nhà hàng").click()
   await expect(field("slug")).toHaveValue("")
   await expect(page).toHaveURL("/restaurants/new")

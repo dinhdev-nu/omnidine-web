@@ -288,7 +288,7 @@ test("recover a lost creation, configure independently and archive the correct r
       }
       await update(itemUrl, { base_price: 55000 })
       await expect(cart).toContainText(/55\.000\s*₫/)
-      await add.click()
+      await button("Tăng số lượng Bún bò").click()
       await expect(cart).toContainText(/110\.000\s*₫/)
       await expect(note).toHaveValue("Ít cay")
       await update(itemUrl + "/availability", { is_available: false })
@@ -327,6 +327,14 @@ test("recover a lost creation, configure independently and archive the correct r
   guest.on("request", (req) => {
     if (req.url().startsWith(api)) requests.push(req.url())
   })
+  // Only public links with a restaurant slug are supported.
+  await guest.goto(new URL("/public/restaurants", url).href)
+  await expect(
+    guest.getByRole("heading", { name: "Không tìm thấy trang" })
+  ).toBeVisible()
+  expect(
+    requests.some((url) => url.split("?")[0] === api + "/public/restaurants")
+  ).toBe(false)
   await guest.goto(url)
   await expect(guest.getByText("Ngừng nhận đơn", { exact: true })).toBeVisible()
   await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
@@ -335,7 +343,7 @@ test("recover a lost creation, configure independently and archive the correct r
   await guest.getByRole("searchbox").fill("bun bo")
   await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
   await expect(
-    guest.getByRole("button", { name: /Thêm .* vào giỏ|Mở giỏ hàng/ })
+    guest.getByRole("button", { name: /Thêm .* vào giỏ|Mở giỏ hàng|Đặt món/ })
   ).toHaveCount(0)
   expect(requests.filter((url) => url.includes("/menu"))).toEqual([
     api + "/public/restaurants/" + slug + "/menu",

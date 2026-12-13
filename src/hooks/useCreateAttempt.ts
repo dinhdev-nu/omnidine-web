@@ -1,0 +1,213 @@
+import { useLayoutEffect, useRef, useState } from "react"
+import {
+  finishAttempt,
+  markForReview,
+  readAttempt,
+  startAttempt,
+  type ReviewReason,
+} from "@/lib/pending-attempt"
+import { isOutcomeUnknown, toAppError } from "@/services/core/error"
+import type { AppError } from "@/services/core/types"
+import { isCurrentSession } from "@/stores/session-store"
+import { useCooldown } from "./useCooldown"
+
+interface Options<Draft, Payload, Result> {
+  scope: string | null
+  generation?: number
+  build: (draft: Draft, requestId: string) => Payload
+  validate: (value: unknown) => value is Payload
+  send: (payload: Payload) => Promise<Result>
+  find?: (requestId: string, signal: AbortSignal) => Promise<Result | null>
+  explain: (error: AppError) => string
+  onConflict?: () => void
+}
+
+// A failed refresh or permission check can reject a replay before the
+// original key is inspected. Only a definite business rejection settles it.
+function rejected(error: AppError, retrying: boolean) {
+  if (
+    isOutcomeUnknown(error) ||
+    error.reason === "RESULT_UNKNOWN" ||
+    error.reason === "REFRESH_CONFLICT"
+  )
+    return false
+  return (
+    !retrying ||
+    error.reason === "OWNER_CLOSED" ||
+    error.reason === "RESTAURANT_SUSPENDED" ||
+    (error.status === 409 && !!error.reason)
+  )
+}
+
+function reviewReason(
+  error: AppError,
+  retrying: boolean
+): ReviewReason | undefined {
+  if (error.reason === "IDEMPOTENCY_KEY_REUSED") return "conflict"
+  if (error.reason === "QR_INVALID") return "invalidQr"
+  if (retrying && error.status === 404) return "unavailable"
+}
+
+// The screen is keyed by restaurant and session, or by the scanned QR code.
+export function useCreateAttempt<
+  Draft,
+  Payload extends { request_id: string },
+  Result,
+>({
+  scope,
+  generation,
+  build,
+  validate,
+  send,
+  find,
+  explain,
+  onConflict,
+}: Options<Draft, Payload, Result>) {
+  const [pending, setPending] = useState(() => readAttempt(scope, validate))
+  const [error, setError] = useState<AppError | null>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  // undefined = no lookup yet, null = no matching order yet.
+  const [lookup, setLookup] = useState<Result | null>()
+  const [submitting, setSubmitting] = useState(false)
+  const { seconds, onRateLimit } = useCooldown()
+  const active = useRef<AbortController | null>(null)
+  const mounted = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    mounted.current = scope
+    return () => {
+      mounted.current = null
+      active.current?.abort()
+    }
+  }, [scope])
+
+  function current() {
+    return (
+      mounted.current === scope &&
+      (generation === undefined || isCurrentSession(generation))
+    )
+  }
+
+  const canEndReview =
+    !!pending && (!!pending.review || (!pending.payload && lookup === null))
+
+  function endReview() {
+    if (!scope || !pending || !canEndReview || !current() || active.current)
+      return false
+    if (!finishAttempt(scope, pending.requestId)) {
+      setError({ message: "Chưa thể xóa bản lưu. Hãy tải lại để kiểm tra." })
+      return false
+    }
+    setPending(null)
+    setError(null)
+    setLookup(undefined)
+    return true
+  }
+
+  async function run(
+    action: { draft: Draft } | "retry" | "check"
+  ): Promise<Result | null> {
+    if (!scope || !current() || active.current || seconds || result) return null
+    let attempt = pending
+    if (typeof action === "object") {
+      if (pending) return null
+      try {
+        const payload = build(
+          structuredClone(action.draft),
+          crypto.randomUUID()
+        )
+        if (!validate(payload)) {
+          setError({
+            message: "Vui lòng kiểm tra lại thông tin đơn và số lượng món.",
+          })
+          return null
+        }
+        attempt = startAttempt(scope, payload)
+        setPending(attempt)
+      } catch {
+        setPending(readAttempt(scope, validate))
+        setError({
+          message:
+            "Chưa thể lưu lần gửi an toàn. Hãy kiểm tra bộ nhớ trình duyệt trước khi gửi đơn.",
+        })
+        return null
+      }
+    }
+    if (!attempt?.requestId) return null
+    const { requestId, payload, review } = attempt
+    const check = action === "check"
+    const controller = new AbortController()
+    active.current = controller
+    setSubmitting(true)
+    setError(null)
+    setLookup(undefined)
+    try {
+      let response: Result | null
+      if (check && find) response = await find(requestId, controller.signal)
+      else if (!check && payload && !review) response = await send(payload)
+      else return null
+      if (!current()) return null
+      if (!response) {
+        // An empty read can race an earlier write, even after an HTTP timeout.
+        setLookup(null)
+        setError({
+          message:
+            "Chưa tìm thấy đơn. Yêu cầu cũ có thể vẫn đang được xử lý. Hãy kiểm tra lại.",
+        })
+        return null
+      }
+      // A lookup identifies an existing order, not the conflicting intent.
+      // A write started on another screen may have settled during the lookup.
+      const stored = check ? readAttempt(scope, validate) : null
+      if (review || (stored?.requestId === requestId && stored.review)) {
+        if (stored?.requestId === requestId && stored.review) setPending(stored)
+        setLookup(response)
+        return null
+      }
+      finishAttempt(scope, requestId)
+      setPending(null)
+      setResult(response)
+      return response
+    } catch (cause) {
+      const failure = toAppError(cause)
+      const reason = reviewReason(failure, action === "retry")
+      if (reason) markForReview(scope, requestId, reason)
+      if (!current()) return null
+      onRateLimit(failure)
+      if (reason) {
+        setPending({ ...attempt, review: reason })
+      } else if (!check && rejected(failure, action === "retry")) {
+        finishAttempt(scope, requestId)
+        setPending(null)
+      }
+      if (!reason) setError({ ...failure, message: explain(failure) })
+      if (
+        [403, 404, 409].includes(failure.status ?? 0) &&
+        !reason &&
+        failure.reason !== "REFRESH_CONFLICT"
+      )
+        onConflict?.()
+      return null
+    } finally {
+      active.current = null
+      if (current()) setSubmitting(false)
+    }
+  }
+
+  return {
+    pending,
+    submitting,
+    error,
+    result,
+    related: lookup,
+    canEndReview,
+    endReview,
+    retryIn: seconds,
+    submit: (draft: Draft) => run({ draft }),
+    retry: () => run("retry"),
+    check: () => run("check"),
+    reset() {
+      setError(null)
+      setResult(null)
+    },
+  }
+}

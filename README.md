@@ -123,7 +123,7 @@ Mở `http://localhost:4028`. Nếu Vite chọn cổng khác, kiểm tra origin 
 
 ### Browser tests
 
-Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/2baea546c953cf67993f853031250da73ad5bcab). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
+Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/51c057089442fe1ae1e90721a59f537c2e2c63f9). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -140,6 +140,12 @@ pnpm test:e2e
 ```
 
 Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
+
+Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ đủ món, đơn hiển thị **Sẵn sàng thanh toán**. Thu tiền và biên nhận thuộc F5.
+
+Chọn **Thêm** để tạo dòng riêng cho cùng một món có ghi chú khác. Dùng **+** hoặc **−** để đổi số lượng trên một dòng. Nếu mất phản hồi, kiểm tra hoặc thử lại yêu cầu cũ. Khi có cảnh báo trùng mã, xác minh đơn với khách và nhân viên trước khi xóa bản lưu trên máy.
+
+Chạy riêng nhóm bàn, POS và QR bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Nhóm này mở cả màn hình máy tính và điện thoại.
 
 ---
 
@@ -164,4 +170,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run lint` | Chạy ESLint để phân tích, tìm lỗi code và đảm bảo code style |
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
-| `pnpm test:e2e` | Kiểm thử tài khoản, tạo và cấu hình nhà hàng, lời mời và đổi nơi làm việc với API test trên các cỡ màn hình |
+| `pnpm test:e2e` | Kiểm thử tài khoản, nhà hàng, lời mời, bàn, POS và đặt món qua QR trên desktop và mobile |

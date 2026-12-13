@@ -16,13 +16,6 @@ export const POS_SECTIONS = [
     description: "Trạng thái bàn",
   },
   {
-    path: "payments",
-    label: "Thanh toán",
-    icon: "CreditCard",
-    capability: "checkout",
-    description: "Xử lý thanh toán",
-  },
-  {
     path: "orders",
     label: "Đơn hàng",
     icon: "History",

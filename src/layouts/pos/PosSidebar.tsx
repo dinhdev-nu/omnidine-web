@@ -1,26 +1,20 @@
 import { useState } from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import { Link } from "react-router-dom"
+import { NavLink } from "react-router-dom"
 import Icon from "@/components/AppIcon"
 import Button from "@/components/ui/ordering-button"
-import { useRequiredPosData } from "@/features/pos/contexts/usePosContext"
 import { cn } from "@/lib/utils"
-import { posPath } from "@/routes/paths"
 import type { PosSection } from "./pos-sections"
 
 interface NavigationProps {
   sections: PosSection[]
-  activeSection: string
 }
 
 function Links({
   sections,
-  activeSection,
   collapsed,
   mobile,
 }: NavigationProps & { collapsed?: boolean; mobile?: boolean }) {
-  const { restaurant } = useRequiredPosData()
-  const base = posPath(restaurant.slug)
   return (
     <nav
       aria-label="Các khu vực POS"
@@ -30,44 +24,49 @@ function Links({
       )}
     >
       {sections.map((item) => {
-        const active = item.path === activeSection
         const link = (
-          <Link
+          <NavLink
             key={item.path}
-            to={item.path ? base + "/" + item.path : base}
+            to={item.path || "."}
+            end={!item.path}
             aria-label={item.label}
-            aria-current={active ? "page" : undefined}
             title={collapsed ? item.label : undefined}
-            className={cn(
-              "flex min-h-11 w-full touch-manipulation items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none",
-              collapsed ? "size-11 shrink-0 justify-center" : "gap-3 px-4",
-              active
-                ? "bg-primary text-primary-foreground"
-                : "text-foreground hover:bg-muted"
-            )}
+            className={({ isActive }) =>
+              cn(
+                "flex min-h-11 w-full touch-manipulation items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none",
+                collapsed ? "size-11 shrink-0 justify-center" : "gap-3 px-4",
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "text-foreground hover:bg-muted"
+              )
+            }
           >
-            <Icon
-              name={item.icon}
-              size={20}
-              aria-hidden="true"
-              className="shrink-0"
-            />
-            {!collapsed && (
-              <span className="min-w-0 flex-1 py-2 text-left">
-                <span className="block truncate text-sm font-medium">
-                  {item.label}
-                </span>
-                <span
-                  className={cn(
-                    "block truncate text-xs",
-                    !active && "text-muted-foreground"
-                  )}
-                >
-                  {item.description}
-                </span>
-              </span>
+            {({ isActive }) => (
+              <>
+                <Icon
+                  name={item.icon}
+                  size={20}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+                {!collapsed && (
+                  <span className="min-w-0 flex-1 py-2 text-left">
+                    <span className="block truncate text-sm font-medium">
+                      {item.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "block truncate text-xs",
+                        !isActive && "text-muted-foreground"
+                      )}
+                    >
+                      {item.description}
+                    </span>
+                  </span>
+                )}
+              </>
             )}
-          </Link>
+          </NavLink>
         )
         return mobile ? (
           <DialogPrimitive.Close key={item.path} asChild>

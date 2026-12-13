@@ -1,21 +1,11 @@
-import { useCallback } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  getOwnerRestaurants,
-  waitForRestaurantChanges,
-} from "@/features/restaurants/restaurant.api"
 import { InvitationList } from "@/features/workspace/InvitationList"
-import { useInvitationResponse } from "@/features/workspace/useInvitationResponse"
 import { ListRestaurantsSection } from "@/features/workspace/ListRestaurantsSection"
-import {
-  getInvitations,
-  getWorkspaces,
-} from "@/features/workspace/workspace.api"
-import { useResource } from "@/hooks/useResource"
+import { useWorkspace } from "@/features/workspace/useWorkspace"
 import { WORKSPACE_PATH } from "@/routes/paths"
 
 const views = [
@@ -41,40 +31,14 @@ function workspaceUrl(view: View, page = 1) {
   return query.size ? `${WORKSPACE_PATH}?${query}` : WORKSPACE_PATH
 }
 
-async function loadPage(view: View, page: number, signal: AbortSignal) {
-  const query = { page, limit: 10 }
-  if (view === "invitations") {
-    return {
-      kind: "invitations" as const,
-      ...(await getInvitations(query, signal)),
-    }
-  }
-  await waitForRestaurantChanges(signal)
-  const result =
-    view === "all"
-      ? await getWorkspaces(query, signal)
-      : await getOwnerRestaurants(
-          {
-            ...query,
-            archived: view === "archived" ? "only" : "exclude",
-          },
-          signal
-        )
-  return { kind: "restaurants" as const, ...result }
-}
-
 export default function WorkspacePage() {
   const [params] = useSearchParams()
   const view = views.find(({ id }) => id === params.get("view")) ?? views[0]
   const requested = Number(params.get("page"))
   const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1
-  const load = useCallback(
-    (signal: AbortSignal) => loadPage(view.id, page, signal),
-    [view.id, page]
-  )
-  const { data, loading, error, refresh, retryIn } = useResource(load)
-  const response = useInvitationResponse(
-    view.id === "all" || view.id === "invitations" ? refresh : null
+  const { data, loading, error, refresh, retryIn, response } = useWorkspace(
+    view.id,
+    page
   )
   const last = Math.max(1, data?.pagination.total_pages ?? 1)
 

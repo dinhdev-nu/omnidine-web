@@ -103,7 +103,7 @@ export function usePaymentSectionController(orderId?: string | null) {
   const discountAmount = orderData?.discount_amount ?? 0
   const taxAmount = orderData?.tax_amount ?? 0
   const totalAmount = orderData?.total_amount ?? 0
-  const tableNumber = orderData?.table_id ?? null
+  const tableNumber = orderData?.table_snapshot?.table_number ?? null
 
   const cashPaidAmount = amountDigits ? Number(amountDigits) : 0
   const cashChange = Math.max(cashPaidAmount - totalAmount, 0)

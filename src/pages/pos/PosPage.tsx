@@ -1,5 +1,11 @@
-import { Suspense, lazy } from "react"
-import { Link, Navigate, useMatch, useParams } from "react-router-dom"
+import { Suspense, useEffect } from "react"
+import {
+  Link,
+  Outlet,
+  useMatch,
+  useParams,
+  useSearchParams,
+} from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -9,24 +15,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
+import { isPendingPage, parseFilters } from "@/features/orders/order-query"
+import {
+  pendingCountQuery,
+  pendingQuery,
+  useOrders,
+} from "@/features/orders/hooks/useOrders"
 import { PosContext } from "@/features/pos/contexts/usePosContext"
 import { usePosInit } from "@/features/pos/hooks/usePosInit"
 import PosLayout from "@/layouts/pos/PosLayout"
 import { POS_SECTIONS } from "@/layouts/pos/pos-sections"
-import { POS_BASE_PATH, WORKSPACE_PATH, posPath } from "@/routes/paths"
-
-const MainPosSection = lazy(
-  () => import("@/features/pos/sections/main-pos/MainPosSection")
-)
-const TableSection = lazy(() => import("@/features/tables/TableSection"))
-const PaymentSection = lazy(
-  () => import("@/features/pos/sections/payment/PaymentSection")
-)
-const OrderSection = lazy(
-  () => import("@/features/pos/sections/order/OrderSection")
-)
-const MenuSection = lazy(() => import("@/features/menu/MenuSection"))
-const StaffSection = lazy(() => import("@/features/staff/StaffSection"))
+import { POS_BASE_PATH, WORKSPACE_PATH } from "@/routes/paths"
 
 function Loading() {
   return (
@@ -45,10 +44,27 @@ export default function PosPage() {
 }
 
 function PosWorkspace({ slug }: { slug: string }) {
-  const { "*": section = "" } = useParams()
-  const payment = useMatch(`${POS_BASE_PATH}/:slug/payments/:orderId`)
+  const sales = useMatch(`${POS_BASE_PATH}/:slug`)
+  const tables = useMatch(`${POS_BASE_PATH}/:slug/tables`)
   const { data, loading, error, refresh, retryIn, retryable, receivingAction } =
-    usePosInit(slug, !section)
+    usePosInit(slug, !!sales, !tables)
+  const canOperate =
+    data?.restaurant.slug === slug &&
+    data.capabilities.includes("operate_orders")
+  const orders = useMatch(`${POS_BASE_PATH}/:slug/orders`)
+  const [params] = useSearchParams()
+  const showQueue =
+    orders && !params.has("orderId") && isPendingPage(parseFilters(params))
+  const queue = useOrders(
+    canOperate ? data.restaurant.id : undefined,
+    slug,
+    showQueue ? pendingQuery : pendingCountQuery
+  )
+  // A revoked membership can surface first in the background QR read.
+  const denied = queue.error?.status === 403 || queue.error?.status === 404
+  useEffect(() => {
+    if (denied) void refresh()
+  }, [denied, refresh])
 
   if (!data && loading) return <Loading />
   const actions = (
@@ -72,11 +88,7 @@ function PosWorkspace({ slug }: { slug: string }) {
     </>
   )
 
-  if (
-    !data ||
-    data.restaurant.slug !== slug ||
-    !data.capabilities.includes("operate_orders")
-  ) {
+  if (!canOperate) {
     return (
       <main
         role="alert"
@@ -94,42 +106,16 @@ function PosWorkspace({ slug }: { slug: string }) {
   const sections = POS_SECTIONS.filter((item) =>
     data.capabilities.includes(item.capability)
   )
-  const path = payment ? "payments" : section.replace(/\/$/, "")
-  const active = sections.find((item) => item.path === path)
-  if (!active) return <Navigate to={posPath(slug)} replace />
-
-  const restaurantId = data.restaurant.id
-  const screens = {
-    "": <MainPosSection />,
-    tables: (
-      <TableSection
-        restaurantId={restaurantId}
-        slug={slug}
-        isPublished={data.restaurant.is_published}
-        canManage={data.capabilities.includes("manage_tables")}
-        onTablesChanged={refresh}
-      />
-    ),
-    payments: <PaymentSection orderId={payment?.params.orderId ?? null} />,
-    orders: <OrderSection />,
-    menu: (
-      <MenuSection
-        restaurantId={restaurantId}
-        slug={slug}
-        canManage={data.capabilities.includes("manage_menu")}
-        onMenuChanged={refresh}
-      />
-    ),
-    staff: <StaffSection restaurantId={restaurantId} slug={slug} />,
-  }
 
   return (
     <PosContext
       key={data.restaurant.id}
-      value={{ data, refreshing: loading, receivingAction }}
+      value={{ data, refresh, refreshing: loading, receivingAction, queue }}
     >
-      <PosLayout sections={sections} activeSection={active.path}>
-        <Suspense fallback={<Loading />}>{screens[active.path]}</Suspense>
+      <PosLayout sections={sections}>
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </PosLayout>
       {error && (
         <Dialog open>

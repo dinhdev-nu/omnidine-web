@@ -1,100 +1,22 @@
-import { useCallback, useEffect, useMemo, useReducer } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { useResource } from "@/hooks/useResource"
-import { getPublicMenu, getPublicTable } from "../../guest.api"
-import type { CatalogItem } from "@/features/menu/menu.types"
 import {
   addSelection,
-  resolveSelection,
   canSetQuantity,
+  resolveSelection,
+  restoreSelection,
+  selectionLimit,
+  toNewOrderItems,
+  updateSelection,
   type CartSelection,
+  type LineChange,
 } from "@/features/menu/cart-selection"
-
-interface GuestOrderingState {
-  activeCategory: string
-  cartItems: CartSelection[]
-  showMobileCart: boolean
-  showClearCartDialog: boolean
-  searchQuery: string
-}
-
-type GuestOrderingAction =
-  | { type: "setActiveCategory"; value: string }
-  | { type: "setSearchQuery"; value: string }
-  | { type: "openMobileCart" }
-  | { type: "closeMobileCart" }
-  | { type: "openClearCartDialog" }
-  | { type: "closeClearCartDialog" }
-  | { type: "addCartItem"; item: CatalogItem }
-  | { type: "updateCartQuantity"; itemId: string; quantity: number }
-  | { type: "removeCartItem"; itemId: string }
-  | { type: "updateCartNote"; itemId: string; note: string }
-  | { type: "clearCart" }
-
-const initialGuestOrderingState: GuestOrderingState = {
-  activeCategory: "all",
-  cartItems: [],
-  showMobileCart: false,
-  showClearCartDialog: false,
-  searchQuery: "",
-}
-
-function guestOrderingReducer(
-  state: GuestOrderingState,
-  action: GuestOrderingAction
-): GuestOrderingState {
-  switch (action.type) {
-    case "setActiveCategory":
-      return { ...state, activeCategory: action.value }
-    case "setSearchQuery":
-      return { ...state, searchQuery: action.value }
-    case "openMobileCart":
-      return { ...state, showMobileCart: true }
-    case "closeMobileCart":
-      return { ...state, showMobileCart: false }
-    case "openClearCartDialog":
-      return { ...state, showClearCartDialog: true }
-    case "closeClearCartDialog":
-      return { ...state, showClearCartDialog: false }
-    case "addCartItem":
-      return { ...state, cartItems: addSelection(state.cartItems, action.item) }
-    case "updateCartQuantity":
-      if (action.quantity <= 0) {
-        return {
-          ...state,
-          cartItems: state.cartItems.filter(
-            (item) => item.id !== action.itemId
-          ),
-        }
-      }
-
-      return {
-        ...state,
-        cartItems: state.cartItems.map((item) =>
-          item.id === action.itemId
-            ? { ...item, quantity: action.quantity }
-            : item
-        ),
-      }
-    case "removeCartItem":
-      return {
-        ...state,
-        cartItems: state.cartItems.filter((item) => item.id !== action.itemId),
-      }
-    case "updateCartNote":
-      return {
-        ...state,
-        cartItems: state.cartItems.map((item) =>
-          item.id === action.itemId ? { ...item, note: action.note } : item
-        ),
-      }
-    case "clearCart":
-      return { ...state, cartItems: [] }
-    default:
-      return state
-  }
-}
+import { previewCart } from "@/features/menu/cart-totals"
+import type { CatalogItem } from "@/features/menu/menu.types"
+import { useResource } from "@/hooks/useResource"
+import { getPublicMenu, getPublicTable } from "../../guest.api"
+import { useQrOrder } from "../../hooks/useQrOrder"
 
 export interface GuestOrderingProps {
   tableQrCode?: string
@@ -106,11 +28,17 @@ export function useGuestOrderingController({
   restaurantSlug = "",
 }: GuestOrderingProps) {
   const isTableFixed = !!tableQrCode
+  const order = useQrOrder(tableQrCode)
+  // An unresolved POST can still be replayed after QR rotation or a table claim.
+  // Re-read the table and the menu only when returning to the editable draft.
+  const showOrder =
+    isTableFixed && !!(order.pending || order.submitting || order.result)
+  const scan = showOrder ? "" : tableQrCode
   const loadTable = useCallback(
-    (signal: AbortSignal) => getPublicTable(tableQrCode, signal),
-    [tableQrCode]
+    (signal: AbortSignal) => getPublicTable(scan, signal),
+    [scan]
   )
-  const table = useResource(isTableFixed ? loadTable : null, false, "public")
+  const table = useResource(scan ? loadTable : null, false, "public")
   const tableData = table.data
   const slug = tableData?.restaurant.slug ?? restaurantSlug
   const loadMenu = useCallback(
@@ -119,151 +47,143 @@ export function useGuestOrderingController({
   )
   const menu = useResource(slug ? loadMenu : null, false, "public")
   const menuData = menu.data
-
   const ordering =
     tableData?.ordering.can_order === false
       ? tableData.ordering
       : menuData?.restaurant.ordering
-  const isOperational = !!ordering?.can_order && !table.loading && !menu.loading
-  const [orderingState, dispatchOrdering] = useReducer(
-    guestOrderingReducer,
-    initialGuestOrderingState
-  )
-  const {
-    activeCategory,
-    cartItems: selection,
-    showMobileCart,
-    showClearCartDialog,
-    searchQuery,
-  } = orderingState
+  const loading = table.loading || menu.loading
+  const isOperational =
+    !!tableData?.ordering.can_order && !!ordering?.can_order && !loading
 
-  const categories = menuData?.categories
+  const [activeCategory, setActiveCategory] = useState("all")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [selection, setSelection] = useState<CartSelection[]>([])
+  // A replay can be definitively rejected after reload. Recover the user's
+  // intent against the newly read catalog without inventing an old price.
+  const [recovered, setRecovered] = useState(() => order.pending?.payload)
+  const [notes, setNotes] = useState(recovered?.notes ?? "")
+  const [showMobileCart, setMobileCart] = useState(!!recovered)
+  if (recovered && menuData && !showOrder) {
+    setSelection(restoreSelection(menuData.items, recovered.items))
+    setRecovered(undefined)
+  }
+  const [showClearCartDialog, setClearCartDialog] = useState(false)
   const cartItems = useMemo(
     () => resolveSelection(selection, menuData?.items ?? [], isOperational),
     [selection, menuData?.items, isOperational]
   )
+  const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0)
+  const unavailable = cartItems.some((item) => !item.available)
+  const preview =
+    menuData && totalItems && !unavailable
+      ? previewCart(
+          cartItems,
+          menuData.restaurant.tax_rate,
+          menuData.restaurant.service_charge_rate
+        )
+      : null
+  const guidance =
+    ordering?.reason === "table_busy"
+      ? "Bàn đã có đơn. Vui lòng gọi nhân viên nếu cần thêm món."
+      : ordering && !ordering.can_order
+        ? "Hiện chưa thể đặt món. Vui lòng liên hệ nhân viên."
+        : null
+  const canSubmit = isOperational && !!preview && !order.retryIn
 
+  const categories = menuData?.categories
   useEffect(() => {
-    if (!isTableFixed) return
-    const handleClearCartShortcut = (event: KeyboardEvent) => {
-      if (event.key === "F4") {
-        event.preventDefault()
-        if (cartItems.length > 0) {
-          dispatchOrdering({ type: "openClearCartDialog" })
-        }
-      }
-    }
-
-    window.addEventListener("keydown", handleClearCartShortcut)
-    return () => window.removeEventListener("keydown", handleClearCartShortcut)
-  }, [cartItems.length, isTableFixed])
-
-  useEffect(() => {
-    if (!isTableFixed) return
-    const handleMobileCartShortcut = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-
-      const eventTarget = event.target
+    if (showOrder || showClearCartDialog) return
+    function onKeyDown(event: KeyboardEvent) {
       if (
-        showClearCartDialog ||
-        (eventTarget instanceof Element &&
-          eventTarget.closest('[role="dialog"]'))
-      ) {
-        return
-      }
-
-      dispatchOrdering({ type: "closeMobileCart" })
-    }
-
-    window.addEventListener("keydown", handleMobileCartShortcut)
-    return () => window.removeEventListener("keydown", handleMobileCartShortcut)
-  }, [showClearCartDialog, isTableFixed])
-
-  useEffect(() => {
-    const handleCategoryShortcut = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest("input, textarea, select, [contenteditable]")
+        event.defaultPrevented ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"],[role="alertdialog"]'))
       )
         return
-      if (
-        event.key >= "1" &&
-        event.key <= "5" &&
+      if (isTableFixed && event.key === "Escape") {
+        setMobileCart(false)
+      } else if (isTableFixed && event.key === "F4" && selection.length) {
+        event.preventDefault()
+        setClearCartDialog(true)
+      } else if (
         !event.ctrlKey &&
-        !event.altKey
+        !event.altKey &&
+        !event.metaKey &&
+        /^[1-5]$/.test(event.key)
       ) {
-        const categoryIndex = Number(event.key) - 1
-        if (categories?.[categoryIndex]) {
-          dispatchOrdering({
-            type: "setActiveCategory",
-            value: categories[categoryIndex].id,
-          })
-        }
+        if (
+          event.target instanceof Element &&
+          event.target.closest("input, textarea, select, [contenteditable]")
+        )
+          return
+        const category = categories?.[Number(event.key) - 1]
+        if (category) setActiveCategory(category.id)
       }
     }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [
+    categories,
+    isTableFixed,
+    selection.length,
+    showClearCartDialog,
+    showOrder,
+  ])
 
-    window.addEventListener("keydown", handleCategoryShortcut)
-    return () => window.removeEventListener("keydown", handleCategoryShortcut)
-  }, [categories])
-
-  const handleAddToCart = (item: CatalogItem) => {
-    if (!isOperational) return
-    if (!item.is_available) {
-      toast.error(`${item.name} hiện đã hết hàng`)
+  function handleAddToCart(item: CatalogItem) {
+    if (!isOperational || !item.is_available) return
+    const limit = selectionLimit(selection)
+    if (limit) {
+      toast.error(limit)
       return
     }
-
-    dispatchOrdering({ type: "addCartItem", item })
+    order.reset()
+    setSelection((previous) => addSelection(previous, item))
   }
 
-  const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
-    if (!canSetQuantity(cartItems, itemId, newQuantity)) return
-    dispatchOrdering({
-      type: "updateCartQuantity",
-      itemId,
-      quantity: newQuantity,
-    })
+  function updateLine(lineId: number, patch: LineChange) {
+    if (
+      "quantity" in patch &&
+      !canSetQuantity(cartItems, lineId, patch.quantity)
+    )
+      return
+    order.reset()
+    setSelection((previous) => updateSelection(previous, lineId, patch))
   }
 
-  const handleRemoveItem = (itemId: string) => {
-    dispatchOrdering({ type: "removeCartItem", itemId })
+  function handleRemoveItem(lineId: number) {
+    order.reset()
+    setSelection((previous) =>
+      previous.filter((item) => item.lineId !== lineId)
+    )
+    if (selection.length === 1) setNotes("")
   }
 
-  const handleUpdateNote = (itemId: string, note: string) => {
-    dispatchOrdering({ type: "updateCartNote", itemId, note })
+  function clearSelection() {
+    setSelection([])
+    setNotes("")
+    setClearCartDialog(false)
   }
 
-  const handleClearCart = useCallback(() => {
-    dispatchOrdering({ type: "clearCart" })
-    toast.success("Đã xóa toàn bộ món trong giỏ hàng")
-  }, [])
-
-  const handleOpenClearCartDialog = useCallback(() => {
-    dispatchOrdering({ type: "openClearCartDialog" })
-  }, [])
-
-  const handleCloseClearCartDialog = useCallback(() => {
-    dispatchOrdering({ type: "closeClearCartDialog" })
-  }, [])
-
-  const handleConfirmClearCart = useCallback(() => {
-    handleClearCart()
-    dispatchOrdering({ type: "closeClearCartDialog" })
-  }, [handleClearCart])
-
-  const totalItems = useMemo(
-    () => cartItems.reduce((total, item) => total + item.quantity, 0),
-    [cartItems]
-  )
+  async function submit() {
+    if (!canSubmit) return
+    const text = notes.trim()
+    if (
+      await order.submit({
+        items: toNewOrderItems(cartItems),
+        ...(text && { notes: text }),
+      })
+    )
+      clearSelection()
+  }
 
   const resource = isTableFixed && !tableData ? table : menu
   return {
     resource: {
       error: resource.error,
       retryIn: resource.retryIn,
-      loading: table.loading || menu.loading,
+      loading,
       async refresh() {
-        // The owner may have disabled the table or rotated its QR since the menu failed.
         if (isTableFixed && tableData) {
           const current = await table.refresh()
           if (current?.restaurant.slug !== slug) return
@@ -273,23 +193,49 @@ export function useGuestOrderingController({
     },
     isOperational,
     menuData,
-    showMobileCart,
-    searchQuery,
-    dispatchOrdering,
-    activeCategory,
-    handleAddToCart,
-    cartItems,
-    handleUpdateQuantity,
-    handleRemoveItem,
-    handleUpdateNote,
-    handleOpenClearCartDialog,
     tableNumber: tableData?.table.table_number,
     ordering,
     isTableFixed,
+    showMobileCart,
+    setMobileCart,
+    searchQuery,
+    setSearchQuery,
+    activeCategory,
+    setActiveCategory,
+    handleAddToCart,
+    cartItems,
+    updateLine,
+    handleRemoveItem,
+    notes,
+    handleNotes(value: string) {
+      order.reset()
+      setNotes(value)
+    },
     totalItems,
     showClearCartDialog,
-    handleCloseClearCartDialog,
-    handleConfirmClearCart,
+    setClearCartDialog,
+    handleConfirmClearCart() {
+      order.reset()
+      clearSelection()
+      toast.success("Đã xóa toàn bộ món trong giỏ hàng")
+    },
+    order,
+    showOrder,
+    canSubmit,
+    preview,
+    unavailable,
+    guidance,
+    submit,
+    endReview() {
+      if (order.endReview()) {
+        clearSelection()
+        setRecovered(undefined)
+        setMobileCart(false)
+      }
+    },
+    async retry() {
+      if (await order.retry()) clearSelection()
+    },
   }
 }
 

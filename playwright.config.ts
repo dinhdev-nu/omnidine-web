@@ -12,7 +12,7 @@ export default defineConfig({
     {
       name: "mobile",
       // These flows exercise both viewports in a single session.
-      testIgnore: ["**/workspace-switch.spec.ts", "**/tables.spec.ts"],
+      testIgnore: ["**/workspace-switch.spec.ts", "**/tables-orders.spec.ts"],
       use: {
         viewport: { width: 390, height: 844 },
         isMobile: true,

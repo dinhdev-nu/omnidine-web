@@ -8,16 +8,10 @@ import type { PosSection } from "./pos-sections"
 interface LayoutProps {
   children: ReactNode
   sections: PosSection[]
-  activeSection: string
 }
 
-export default function PosLayout({
-  children,
-  sections,
-  activeSection,
-}: LayoutProps) {
+export default function PosLayout({ children, sections }: LayoutProps) {
   const desktop = useDesktop()
-  const navigation = { sections, activeSection }
 
   return (
     <div className="pos isolate flex h-dvh min-h-0 w-full flex-col bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
@@ -28,10 +22,10 @@ export default function PosLayout({
         Bỏ qua điều hướng POS
       </a>
       <PosHeader
-        navigation={!desktop && <MobileNavigation {...navigation} />}
+        navigation={!desktop && <MobileNavigation sections={sections} />}
       />
       <div className="flex min-h-0 min-w-0 flex-1">
-        {desktop && <PosSidebar {...navigation} />}
+        {desktop && <PosSidebar sections={sections} />}
         <main
           id="pos-main-content"
           tabIndex={-1}
