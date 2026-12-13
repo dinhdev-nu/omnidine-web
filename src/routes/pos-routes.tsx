@@ -6,7 +6,7 @@ import {
   PosMenu,
   PosTables,
   PosStaff,
-  PosPaymentRedirect,
+  PosPayments,
 } from "@/pages/pos/PosSections"
 import { RequirePosCapability } from "./guards/RequirePosCapability"
 import { POS_BASE_PATH, WORKSPACE_PATH } from "./paths"
@@ -18,6 +18,7 @@ const screens = {
   "": <MainPosSection />,
   tables: <PosTables />,
   orders: <PosOrders />,
+  payments: <PosPayments />,
   menu: <PosMenu />,
   staff: <PosStaff />,
 } satisfies Record<PosSection["path"], ReactElement>
@@ -33,9 +34,9 @@ export const posRoutes = (
           </RequirePosCapability>
         )
         if (!path) return <Route key="sales" index element={element} />
-        return <Route key={path} path={path} element={element} />
+        const route = path === "payments" ? "payments/:orderId?" : path
+        return <Route key={path} path={route} element={element} />
       })}
-      <Route path="payments/:orderId?" element={<PosPaymentRedirect />} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Route>
   </Route>

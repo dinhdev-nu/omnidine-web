@@ -52,7 +52,19 @@ export interface OrderItem extends NewOrderItem, Cancellation {
   status: OrderItemStatus
 }
 
-export interface Order extends Cancellation {
+export interface OrderTotals {
+  subtotal: number
+  discount_type: DiscountType
+  discount_value: number
+  discount_amount: number
+  tax_rate: number
+  service_charge_rate: number
+  tax_amount: number
+  service_charge_amount: number
+  total_amount: number
+}
+
+export interface Order extends Cancellation, OrderTotals {
   id: string
   restaurant_id: string
   order_number: string
@@ -69,15 +81,6 @@ export interface Order extends Cancellation {
   version: number
   payment_id: string | null
   items: OrderItem[]
-  subtotal: number
-  discount_type: DiscountType
-  discount_value: number
-  discount_amount: number
-  tax_rate: number
-  service_charge_rate: number
-  tax_amount: number
-  service_charge_amount: number
-  total_amount: number
   currency: "VND"
   created_by_user_id: string | null
   confirmed_by_user_id: string | null

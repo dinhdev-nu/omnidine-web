@@ -1,8 +1,11 @@
 import { useState, type MouseEvent } from "react"
 import { Calculator, ShoppingBag } from "lucide-react"
+import { Link } from "react-router-dom"
+import { Button as LinkButton } from "@/components/ui/button"
 import Button from "@/components/ui/ordering-button"
-import { formatMoney, formatRate } from "@/lib/format"
-import type { Order, OrderItem, OrderItemStatus } from "../order.types"
+import { formatMoney } from "@/lib/format"
+import { OrderTotals } from "./OrderTotals"
+import type { OrderItem, OrderItemStatus } from "../order.types"
 import {
   OrderActionDialog,
   type DialogState,
@@ -11,7 +14,7 @@ import {
 import type { OrderAction } from "./order-action"
 
 interface Props extends OrderControls {
-  canCheckout: boolean
+  paymentPath?: string
 }
 
 const itemStates = {
@@ -34,40 +37,6 @@ function nextStep(status: OrderItemStatus, takeaway: boolean) {
         label: takeaway ? "Đã giao khách" : "Đã phục vụ",
       } as const
   }
-}
-
-function Totals({ order }: { order: Order }) {
-  const discount =
-    order.discount_type === "percent"
-      ? "Giảm giá (" + formatRate(order.discount_value) + "%)"
-      : "Giảm giá"
-  const rows = [
-    ["Tạm tính", order.subtotal],
-    [discount, -order.discount_amount],
-    ["Thuế (" + formatRate(order.tax_rate) + "%)", order.tax_amount],
-    [
-      "Phí dịch vụ (" + formatRate(order.service_charge_rate) + "%)",
-      order.service_charge_amount,
-    ],
-  ] as const
-  return (
-    <dl className="space-y-2 p-3 tabular-nums">
-      {rows.map(([label, amount]) => (
-        <div className="flex flex-wrap justify-between gap-x-3" key={label}>
-          <dt>{label}</dt>
-          <dd>{formatMoney(amount || 0)}</dd>
-        </div>
-      ))}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t pt-2 font-semibold">
-        <dt>
-          {order.status === "cancelled" ? "Tổng trước khi hủy" : "Tổng cộng"}
-        </dt>
-        <dd className="text-lg text-primary">
-          {formatMoney(order.total_amount)}
-        </dd>
-      </div>
-    </dl>
-  )
 }
 
 function ItemInfo({
@@ -112,7 +81,7 @@ function ItemInfo({
   )
 }
 
-export function OrderDetail({ canCheckout, ...controls }: Props) {
+export function OrderDetail({ paymentPath, ...controls }: Props) {
   const { order, role, items, suspended, saving, blocked, onChange } = controls
   const [dialog, setDialog] = useState<DialogState>()
   const owner = role === "owner"
@@ -128,12 +97,6 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
     nameCounts.set(item_name, (nameCounts.get(item_name) ?? 0) + 1)
   const active = order.items.filter((item) => item.status !== "cancelled")
   const served = active.some((item) => item.status === "served")
-  const readyToPay =
-    canCheckout &&
-    confirmed &&
-    order.total_amount > 0 &&
-    active.length > 0 &&
-    active.every((item) => item.status === "served")
   const canAdd =
     confirmed &&
     !suspended &&
@@ -301,7 +264,7 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
               <Calculator size={16} aria-hidden="true" />
               Tổng kết
             </h3>
-            <Totals order={order} />
+            <OrderTotals order={order} />
             {order.discount_reason && (
               <p className="px-3 pb-3 text-sm">
                 {order.discount_type === "none"
@@ -323,13 +286,14 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
               </div>
             )}
           </div>
-          {readyToPay && (
-            <p
-              role="status"
-              className="rounded-lg border bg-card p-3 text-center font-medium"
-            >
-              Sẵn sàng thanh toán
-            </p>
+          {paymentPath && !locked && (
+            <LinkButton asChild className="min-h-11 w-full">
+              <Link to={paymentPath}>
+                {order.payment_status === "paid"
+                  ? "Xem biên nhận"
+                  : "Thanh toán"}
+              </Link>
+            </LinkButton>
           )}
           {confirmed && owner && !served && (
             <Button

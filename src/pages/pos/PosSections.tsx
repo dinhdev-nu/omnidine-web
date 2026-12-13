@@ -4,8 +4,11 @@ import {
   usePosContext,
   useRequiredPosData,
 } from "@/features/pos/contexts/usePosContext"
-import { posOrderPath, posOrdersPath } from "@/routes/paths"
+import { useOrderDetail } from "@/features/orders/hooks/useOrderDetail"
+import { parseObjectId } from "@/lib/query"
+import { posPaymentsPath } from "@/routes/paths"
 
+const PaymentSection = lazy(() => import("@/features/payments/PaymentSection"))
 const OrderSection = lazy(() => import("@/features/orders/OrderSection"))
 const TableSection = lazy(() => import("@/features/tables/TableSection"))
 const MenuSection = lazy(() => import("@/features/menu/MenuSection"))
@@ -47,16 +50,26 @@ export function PosStaff() {
   return <StaffSection restaurantId={restaurant.id} slug={restaurant.slug} />
 }
 
-// Route old checkout links to the corresponding order until F5.
-export function PosPaymentRedirect() {
+export function PosPayments() {
   const { orderId } = useParams()
   const {
-    restaurant: { slug },
-  } = useRequiredPosData()
+    data: { restaurant },
+    refresh,
+    refreshing,
+  } = usePosContext()
+  const id = parseObjectId(orderId ?? null)
+  const detail = useOrderDetail(restaurant.id, restaurant.slug, id)
+  if (orderId && !id)
+    return <Navigate replace to={posPaymentsPath(restaurant.slug)} />
   return (
-    <Navigate
-      replace
-      to={orderId ? posOrderPath(slug, orderId) : posOrdersPath(slug)}
+    <PaymentSection
+      key={id}
+      restaurantId={restaurant.id}
+      slug={restaurant.slug}
+      orderId={id}
+      detail={detail}
+      refreshPos={refresh}
+      refreshing={refreshing}
     />
   )
 }

@@ -90,19 +90,10 @@
   .shadow-modal {
     box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
   }
-
-  /* Custom transitions */
-  .transition-smooth {
-    transition-property:
-      color, background-color, border-color, box-shadow, opacity, transform;
-    transition-duration: 150ms;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pos .hover-scale,
-  .pos .transition-smooth {
+  .pos .hover-scale {
     transition-duration: 0.01ms !important;
   }
 

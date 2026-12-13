@@ -2,18 +2,13 @@ import { useCallback } from "react"
 import { waitForRestaurantChanges } from "@/features/restaurants/restaurant.api"
 import { useResource } from "@/hooks/useResource"
 import type { Page } from "@/services/core/types"
+import { newerOrder } from "../order-policy"
 import { listOrders } from "../order.api"
 import type { ListOrdersQuery, Order } from "../order.types"
 
 export const pendingQuery = { status: "pending", page: 1, limit: 20 } as const
 
 export const pendingCountQuery = { ...pendingQuery, limit: 1 } as const
-
-export function newerOrder(previous: Order, incoming: Order) {
-  return previous.id === incoming.id && previous.version > incoming.version
-    ? previous
-    : incoming
-}
 
 function mergePage(previous: Page<Order>, incoming: Page<Order>) {
   const known = new Map(previous.data.map((order) => [order.id, order]))

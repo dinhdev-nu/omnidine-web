@@ -23,6 +23,13 @@ export const POS_SECTIONS = [
     description: "Danh sách đơn hàng",
   },
   {
+    path: "payments",
+    label: "Giao dịch",
+    icon: "CreditCard",
+    capability: "checkout",
+    description: "Lịch sử thanh toán",
+  },
+  {
     path: "menu",
     label: "Thực đơn",
     icon: "Utensils",

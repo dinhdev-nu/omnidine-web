@@ -23,9 +23,38 @@ export const dashboardPath = (id: string) =>
 export const posPath = (slug: string) =>
   `${POS_BASE_PATH}/${encodeURIComponent(slug)}`
 
-export const posOrdersPath = (slug: string) => posPath(slug) + "/orders"
-export const posOrderPath = (slug: string, orderId: string) =>
-  posOrdersPath(slug) + "?orderId=" + encodeURIComponent(orderId)
+// Only carry order-list filters through checkout. History has its own query.
+function orderSearch(params?: URLSearchParams, orderId?: string) {
+  if (!params && !orderId) return ""
+  const query = new URLSearchParams()
+  if (params) {
+    for (const key of ["status", "order_type", "table_id", "date", "page"]) {
+      const value = params.get(key)
+      if (value && !(key === "page" && value === "1")) query.set(key, value)
+    }
+  }
+  if (orderId) query.set("orderId", orderId)
+  return query.size ? "?" + query : ""
+}
+
+export const posOrdersPath = (slug: string, params?: URLSearchParams) =>
+  posPath(slug) + "/orders" + orderSearch(params)
+export const posOrderPath = (
+  slug: string,
+  orderId: string,
+  params?: URLSearchParams
+) => posOrdersPath(slug) + orderSearch(params, orderId)
+
+export const posPaymentsPath = (slug: string) => posPath(slug) + "/payments"
+export const posPaymentPath = (
+  slug: string,
+  orderId: string,
+  params?: URLSearchParams
+) =>
+  posPaymentsPath(slug) +
+  "/" +
+  encodeURIComponent(orderId) +
+  orderSearch(params)
 
 export const publicRestaurantPath = (slug: string) =>
   GUEST_RESTAURANTS_ROUTE_PATH + "/" + encodeURIComponent(slug)

@@ -1,15 +1,11 @@
-import { useCallback, useRef, useState } from "react"
-import {
-  trackRestaurantChange,
-  waitForRestaurantChanges,
-} from "@/features/restaurants/restaurant.api"
+import { useRef, useState } from "react"
+import { trackRestaurantChange } from "@/features/restaurants/restaurant.api"
 import { useCooldown } from "@/hooks/useCooldown"
-import { useResource } from "@/hooks/useResource"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
-import { changeOrder, getOrderDetail } from "../order.api"
+import { changeOrder } from "../order.api"
 import { explainOrderError } from "../order-errors"
 import type { OrderChange } from "../order.types"
-import { newerOrder } from "./useOrders"
+import { useOrderDetail } from "./useOrderDetail"
 
 export function useOrderActions(
   restaurantId: string,
@@ -17,18 +13,7 @@ export function useOrderActions(
   orderId: string,
   onChanged: (reloadPos: boolean) => void
 ) {
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      await waitForRestaurantChanges(signal, slug)
-      return getOrderDetail(restaurantId, orderId, signal)
-    },
-    [restaurantId, slug, orderId]
-  )
-  const detail = useResource(load, true, "session", {
-    pollIntervalMs: 5000,
-    rateKey: "order/" + restaurantId + "/" + orderId,
-    reconcile: newerOrder,
-  })
+  const detail = useOrderDetail(restaurantId, slug, orderId)
   const { seconds, onRateLimit } = useCooldown()
   const busy = useRef(false)
   const [saving, setSaving] = useState(false)

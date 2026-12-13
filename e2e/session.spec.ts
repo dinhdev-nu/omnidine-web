@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { expect, test, type Page } from "@playwright/test"
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test"
 import { createAccount, login } from "./helpers"
 import { deliveredOtp } from "./mailpit"
 
@@ -7,6 +12,13 @@ const profile = "/settings/account/profile"
 const refreshPath = "**/auths/refresh-token"
 const mePath = "**/users/me"
 const expired = { status: 401, json: { success: false, errorCode: "AUTH_003" } }
+
+// Registration and password recovery share the same IP quota. Only the
+// untouched secondary identity is reused. Each test signs in independently.
+let secondary: ReturnType<typeof createAccount> | undefined
+function secondaryAccount(request: APIRequestContext) {
+  return (secondary ??= createAccount(request, "Bình"))
+}
 
 function deferred() {
   let release!: () => void
@@ -77,7 +89,7 @@ test("share one refresh and discard a late 401 after switching accounts", async 
   request,
 }) => {
   const alice = await createAccount(request, "An")
-  const bob = await createAccount(request, "Bình")
+  const bob = await secondaryAccount(request)
   const name = page.locator('input[name="full_name"]')
   await page.goto("/auth/login")
   await login(page, alice)
@@ -126,7 +138,7 @@ test("a late password reset cannot erase a newer login cookie", async ({
   request,
 }) => {
   const first = await createAccount(request, "An")
-  const second = await createAccount(request, "Bình")
+  const second = await secondaryAccount(request)
   const field = (name: string) => page.locator(`input[name="${name}"]`)
   const submit = (name: string) =>
     page.locator("form").getByRole("button", { name, exact: true }).click()
