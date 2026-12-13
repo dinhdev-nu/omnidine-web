@@ -5,11 +5,11 @@ import type { Checkout } from "../hooks/useCheckout"
 import { methodLabel } from "../payment-format"
 
 export function CheckoutRecovery({ checkout }: { checkout: Checkout }) {
-  const { pending, submitting, retryIn, error, blocked } = checkout
+  const { pending, submitting, retryIn, checkIn, error, blocked } = checkout
   const [verified, setVerified] = useState(false)
   if (!pending) return null
   const { payload, review } = pending
-  const disabled = submitting || !!retryIn || blocked
+  const disabled = submitting || blocked
   return (
     <section className="mx-auto max-w-xl space-y-3 rounded-lg border bg-card p-4 text-sm wrap-anywhere">
       <h2 className="text-lg font-semibold" role="status">
@@ -33,13 +33,16 @@ export function CheckoutRecovery({ checkout }: { checkout: Checkout }) {
               : "Chưa rõ kết quả. Không thu thêm tiền. Kiểm tra giao dịch hoặc gửi lại đúng yêu cầu đã lưu."}
         </p>
       )}
-      {error && <p role="alert">{error.message}</p>}
-      {retryIn > 0 && <p>Thử lại sau {retryIn} giây.</p>}
+      {error && error.status !== 429 && error.reason !== "RESULT_UNKNOWN" && (
+        <p role="alert">{error.message}</p>
+      )}
+      {checkIn > 0 && <p>Kiểm tra lại sau {checkIn} giây.</p>}
+      {retryIn > 0 && payload && !review && <p>Gửi lại sau {retryIn} giây.</p>}
       {pending.requestId && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={disabled}
+            disabled={disabled || !!checkIn}
             onClick={() => void checkout.check()}
           >
             Kiểm tra giao dịch
@@ -48,10 +51,10 @@ export function CheckoutRecovery({ checkout }: { checkout: Checkout }) {
             <Button
               type="button"
               variant="outline"
-              disabled={disabled}
+              disabled={disabled || !!retryIn}
               onClick={() => void checkout.retry()}
             >
-              Thử lại
+              Gửi lại yêu cầu
             </Button>
           )}
         </div>

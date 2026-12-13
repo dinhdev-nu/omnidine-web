@@ -1,5 +1,13 @@
 import type { CheckoutInput } from "./payment.types"
 
+// HTML maxlength counts UTF-16 code units. Checkout counts Unicode code points.
+const limits = { reference_number: 120, notes: 2000 }
+
+export function exceedsPaymentLimit(field: keyof typeof limits, text: string) {
+  const max = limits[field]
+  return text.length > max && (text.length > max * 2 || [...text].length > max)
+}
+
 const uuidV4 =
   /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
 const commonFields = [
@@ -30,7 +38,8 @@ export function isCheckoutInput(value: unknown): value is CheckoutInput {
     !uuidV4.test(idempotency_key) ||
     !isInteger(expected_version, 0) ||
     !isInteger(expected_total, 1) ||
-    (notes != null && (typeof notes !== "string" || [...notes].length > 2000))
+    (notes != null &&
+      (typeof notes !== "string" || exceedsPaymentLimit("notes", notes)))
   )
     return false
 
@@ -46,7 +55,7 @@ export function isCheckoutInput(value: unknown): value is CheckoutInput {
     value.confirmed_received === true &&
     typeof value.reference_number === "string" &&
     value.reference_number.trim().length > 0 &&
-    [...value.reference_number.trim()].length <= 120 &&
+    !exceedsPaymentLimit("reference_number", value.reference_number.trim()) &&
     extra.every(
       (key) => key === "reference_number" || key === "confirmed_received"
     )

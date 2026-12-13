@@ -7,10 +7,12 @@ import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import { Button } from "@/components/ui/button"
 import { NativeSelect, TextField } from "@/components/ui/form-field"
 import { waitForRestaurantChanges } from "@/features/restaurants/restaurant.api"
+import { sessionRateKey } from "@/hooks/read-limit"
 import { useResource } from "@/hooks/useResource"
 import { formatMoney } from "@/lib/format"
 import { parseDate, parsePage } from "@/lib/query"
 import { posPaymentPath } from "@/routes/paths"
+import { useSessionStore } from "@/stores/session-store"
 
 import { methods, methodLabel, paymentTime } from "../payment-format"
 import type { Payment } from "../payment.types"
@@ -23,6 +25,7 @@ export function PaymentHistory({
   restaurantId: string
   slug: string
 }) {
+  const userId = useSessionStore((s) => s.user?.id)
   const [params, setParams] = useSearchParams()
   const page = parsePage(params.get("page"))
   const date = parseDate(params.get("date"))
@@ -41,7 +44,7 @@ export function PaymentHistory({
     [restaurantId, slug, page, date, method]
   )
   const resource = useResource(load, false, "session", {
-    rateKey: "payments/" + restaurantId,
+    rateKey: sessionRateKey(userId, "payments/" + restaurantId),
   })
   const { data, error, retryIn, loading } = resource
   const last = Math.max(1, data?.pagination.total_pages ?? 1)

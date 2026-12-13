@@ -7,7 +7,12 @@ import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import type { MenuCatalogData } from "@/features/menu/menu.types"
 import type { Restaurant } from "@/features/restaurants/restaurant.types"
 import { parseObjectId } from "@/lib/query"
-import { posPaymentPath, posPath, posOrdersPath } from "@/routes/paths"
+import {
+  posOrderPath,
+  posPaymentPath,
+  posPath,
+  posOrdersPath,
+} from "@/routes/paths"
 import { OrderDetail } from "./components/OrderDetail"
 import { OrderFilters, type TableOption } from "./components/OrderFilters"
 import { OrderList, OrderHeading } from "./components/OrderList"
@@ -29,7 +34,7 @@ interface Props extends MenuCatalogData {
 
 function SelectedOrder({
   orderId,
-  back,
+  params,
   restaurant,
   role,
   items,
@@ -38,7 +43,7 @@ function SelectedOrder({
   refreshPos,
   queue,
   canCheckout,
-}: Props & { orderId: string; back: string }) {
+}: Props & { orderId: string; params: URLSearchParams }) {
   const { detail, saving, apply, blocked, review, message, acknowledge } =
     useOrderActions(restaurant.id, restaurant.slug, orderId, (reloadPos) => {
       void queue.refresh()
@@ -49,7 +54,7 @@ function SelectedOrder({
   return (
     <>
       <Button asChild variant="outline">
-        <Link ref={backLink} to={back}>
+        <Link ref={backLink} to={posOrdersPath(restaurant.slug, params)}>
           <ArrowLeft />
           Danh sách đơn hàng
         </Link>
@@ -93,7 +98,7 @@ function SelectedOrder({
                 (order.status === "completed" &&
                   order.payment_status === "paid" &&
                   order.payment_id))
-                ? posPaymentPath(restaurant.slug, orderId)
+                ? posPaymentPath(restaurant.slug, orderId, params)
                 : undefined
             }
             fallbackFocusRef={backLink}
@@ -118,11 +123,10 @@ function Orders({ restaurant, tables, queue, canCreate }: Props) {
   const resource = pendingOnly ? queue : list
   const { data, error, loading, retryIn } = resource
   const last = Math.max(1, data?.pagination.total_pages ?? 1)
-  const path = posOrdersPath(restaurant.slug)
-  function linkTo(key: string, value: string) {
+  function pageLink(page: number) {
     const next = new URLSearchParams(params)
-    next.set(key, value)
-    return path + "?" + next
+    next.set("page", String(page))
+    return posOrdersPath(restaurant.slug, next)
   }
   function update(key: string, value: string) {
     const next = new URLSearchParams(params)
@@ -132,8 +136,7 @@ function Orders({ restaurant, tables, queue, canCreate }: Props) {
     else next.delete(key)
     setParams(next)
   }
-  if (data && page > last)
-    return <Navigate to={linkTo("page", String(last))} replace />
+  if (data && page > last) return <Navigate to={pageLink(last)} replace />
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -182,13 +185,13 @@ function Orders({ restaurant, tables, queue, canCreate }: Props) {
               page={page}
               last={last}
               disabled={!!retryIn}
-              linkTo={(n) => linkTo("page", String(n))}
+              linkTo={pageLink}
             />
           </div>
           {data.data.length ? (
             <OrderList
               orders={data.data}
-              linkTo={(id) => linkTo("orderId", id)}
+              linkTo={(id) => posOrderPath(restaurant.slug, id, params)}
             />
           ) : (
             <p
@@ -209,19 +212,17 @@ function Orders({ restaurant, tables, queue, canCreate }: Props) {
 export default function OrderSection(props: Props) {
   const [params] = useSearchParams()
   const id = parseObjectId(params.get("orderId"))
-  const listParams = new URLSearchParams(params)
-  listParams.delete("orderId")
-  const back =
-    posOrdersPath(props.restaurant.slug) +
-    (listParams.size ? "?" + listParams : "")
-  if (params.has("orderId") && !id) return <Navigate to={back} replace />
+  if (params.has("orderId") && !id)
+    return (
+      <Navigate to={posOrdersPath(props.restaurant.slug, params)} replace />
+    )
   return (
     <section
       className="mx-auto max-w-7xl min-w-0 space-y-4 p-3 sm:p-5"
       aria-label="Quản lý đơn hàng"
     >
       {id ? (
-        <SelectedOrder key={id} orderId={id} back={back} {...props} />
+        <SelectedOrder key={id} orderId={id} params={params} {...props} />
       ) : (
         <Orders {...props} />
       )}

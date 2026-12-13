@@ -4,11 +4,10 @@ import {
   trackRestaurantChange,
   waitForRestaurantChanges,
 } from "@/features/restaurants/restaurant.api"
+import { sessionRateKey } from "@/hooks/read-limit"
 import { useCreateAttempt } from "@/hooks/useCreateAttempt"
-import { getRetryIn, recordRateLimit } from "@/hooks/read-limit"
 import type { ResourceState } from "@/hooks/useResource"
 import { checkoutAttemptKey } from "@/lib/pending-attempt"
-import { toAppError } from "@/services/core/error"
 import { useSessionStore } from "@/stores/session-store"
 import {
   checkoutOrder,
@@ -61,6 +60,10 @@ export function useCheckout({
     scope: userId ? checkoutAttemptKey(userId, restaurantId, orderId) : null,
     generation,
     subject: "giao dịch",
+    rateKeys: {
+      write: sessionRateKey(userId, "checkout/" + restaurantId),
+      check: sessionRateKey(userId, "payments/" + restaurantId),
+    },
     build(draft, idempotency_key) {
       if (!order || !detail.canCheckout)
         throw new Error("Đơn chưa thể thanh toán.")
@@ -83,24 +86,17 @@ export function useCheckout({
     },
     async find(key, signal, input) {
       await waitForRestaurantChanges(signal, slug)
-      const rateKey = "payments/" + restaurantId
-      const retryAfter = getRetryIn(rateKey, generation)
-      if (retryAfter) throw { status: 429, retryAfter }
       const list = await listPayments(
         restaurantId,
         { order_id: orderId, limit: 1 },
         signal
-      ).catch((cause) => {
-        const error = toAppError(cause)
-        if (error.status === 429)
-          recordRateLimit(rateKey, error.retryAfter ?? 60, generation)
-        throw cause
-      })
+      )
       const payment = list.data[0]
       if (!payment) return null
       const paid = await detail.refresh()
       signal.throwIfAborted()
-      if (!paid || !matchesPaidOrder(paid, payment))
+      if (!paid) throw { reason: "RESULT_UNKNOWN" }
+      if (!matchesPaidOrder(paid, payment))
         throw { reason: "PAYMENT_ORDER_MISMATCH" }
       if (
         payment.idempotency_key !== key ||

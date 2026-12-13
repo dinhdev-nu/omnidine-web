@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent } from "react"
 
 import { TextField } from "@/components/ui/form-field"
 import OrderingButton from "@/components/ui/ordering-button"
@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { formatMoney } from "@/lib/format"
 
 import { methods } from "../payment-format"
+import { exceedsPaymentLimit } from "../payment-input"
 import type { CheckoutDraft, PaymentMethod } from "../payment.types"
 
 type CheckoutFormProps = {
@@ -34,6 +35,16 @@ export function CheckoutForm({
   const [cash, setCash] = useState("")
   const [reference, setReference] = useState("")
   const [confirmed, setConfirmed] = useState(false)
+  const [rawNotes, setRawNotes] = useState("")
+  const notesId = useId()
+  const notes = rawNotes.trim()
+  const notesTooLong = exceedsPaymentLimit("notes", notes)
+  const referenceNumber = reference.trim()
+  const referenceError = !referenceNumber
+    ? "Nhập mã giao dịch."
+    : exceedsPaymentLimit("reference_number", referenceNumber)
+      ? "Mã giao dịch tối đa 120 ký tự."
+      : undefined
   const amount = /^\d+$/.test(cash) ? Number(cash) : NaN
   const cashError =
     !Number.isSafeInteger(amount) || amount <= 0
@@ -41,24 +52,23 @@ export function CheckoutForm({
       : amount < total
         ? "Số tiền khách đưa chưa đủ."
         : undefined
-  const valid = method === "cash" ? !cashError : !!reference.trim() && confirmed
-  const blocked = disabled || submitting || retryIn > 0 || !valid
+  const valid = method === "cash" ? !cashError : !referenceError && confirmed
+  const blocked =
+    disabled || submitting || retryIn > 0 || !valid || notesTooLong
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (blocked) return
-    const notes = String(
-      new FormData(event.currentTarget).get("notes") ?? ""
-    ).trim()
     const draft: CheckoutDraft =
       method === "cash"
         ? { method, cash_tendered: amount }
         : {
             method,
-            reference_number: reference.trim(),
+            reference_number: referenceNumber,
             confirmed_received: true,
           }
-    void onSubmit(notes ? { ...draft, notes } : draft)
+    await onSubmit(notes ? { ...draft, notes } : draft)
+    setConfirmed(false)
   }
 
   return (
@@ -131,7 +141,6 @@ export function CheckoutForm({
               name="reference_number"
               autoComplete="off"
               required
-              maxLength={120}
               className="[--border:var(--muted-foreground)]"
               value={reference}
               onChange={(event) => {
@@ -139,7 +148,7 @@ export function CheckoutForm({
                 setConfirmed(false)
               }}
               wrapperClassName="[&_[role=alert]]:text-red-700"
-              error={reference && !reference.trim() && "Nhập mã giao dịch."}
+              error={reference && referenceError}
             />
             <label className="flex min-h-11 cursor-pointer items-start gap-2">
               <input
@@ -148,7 +157,7 @@ export function CheckoutForm({
                 name="confirmed_received"
                 checked={confirmed}
                 required
-                disabled={!reference.trim()}
+                disabled={!!referenceError}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
               <span className="wrap-anywhere">
@@ -158,15 +167,26 @@ export function CheckoutForm({
             </label>
           </>
         )}
-        <label className="grid gap-2">
-          <span className="font-medium">Ghi chú thanh toán (tùy chọn)</span>
+        <div className="grid gap-2">
+          <label htmlFor={notesId} className="font-medium">
+            Ghi chú thanh toán (tùy chọn)
+          </label>
           <Textarea
+            id={notesId}
             name="notes"
-            maxLength={2000}
+            value={rawNotes}
+            onChange={(event) => setRawNotes(event.target.value)}
+            aria-invalid={notesTooLong}
+            aria-describedby={notesTooLong ? notesId + "-error" : undefined}
             rows={2}
             className="max-h-32 border-muted-foreground bg-background"
           />
-        </label>
+          {notesTooLong && (
+            <p id={notesId + "-error"} role="alert" className="text-red-700">
+              Ghi chú tối đa 2.000 ký tự.
+            </p>
+          )}
+        </div>
       </fieldset>
       <OrderingButton
         type="submit"

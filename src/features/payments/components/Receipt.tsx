@@ -7,14 +7,20 @@ function focusReceipt(node: HTMLElement | null) {
   node?.focus()
 }
 
-export function Receipt({ receipt }: { receipt: ReceiptSnapshot }) {
+export function Receipt({
+  receipt,
+  focusOnMount = true,
+}: {
+  receipt: ReceiptSnapshot
+  focusOnMount?: boolean
+}) {
   const { restaurant, processed_at, cash_tendered, reference_number } = receipt
   const cash = receipt.method === "cash"
   return (
     <article
       aria-label="Biên nhận thanh toán"
       tabIndex={-1}
-      ref={focusReceipt}
+      ref={focusOnMount ? focusReceipt : undefined}
       className="min-w-0 rounded-lg border bg-card text-sm wrap-anywhere focus:outline-none"
     >
       <header className="space-y-1 border-b border-dashed p-3 text-center">

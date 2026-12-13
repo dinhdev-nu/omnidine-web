@@ -5,8 +5,8 @@ import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import { Button } from "@/components/ui/button"
 import type { Order } from "@/features/orders/order.types"
 import { useResource } from "@/hooks/useResource"
-import { CheckoutRecovery } from "./components/CheckoutRecovery"
 import { posOrderPath, posPaymentsPath, posPath } from "@/routes/paths"
+import { CheckoutRecovery } from "./components/CheckoutRecovery"
 import { CheckoutForm } from "./components/CheckoutForm"
 import { OrderSummary } from "./components/OrderSummary"
 import { PaymentHistory } from "./components/PaymentHistory"
@@ -18,13 +18,17 @@ import {
 } from "./hooks/useCheckout"
 import { getPayment, matchesPaidOrder } from "./payment.api"
 
-function SavedReceipt({ order }: { order: Order }) {
+function focusWarning(node: HTMLParagraphElement | null) {
+  node?.focus({ preventScroll: true })
+  node?.scrollIntoView({ block: "start" })
+}
+
+function SavedReceipt({ order, warning }: { order: Order; warning: boolean }) {
   const { restaurant_id, payment_id } = order
   const load = useCallback(
     async (signal: AbortSignal) => {
       if (!payment_id) throw new Error("Thiếu giao dịch.")
-      const payment = await getPayment(restaurant_id, payment_id, signal)
-      return payment
+      return getPayment(restaurant_id, payment_id, signal)
     },
     [restaurant_id, payment_id]
   )
@@ -42,7 +46,7 @@ function SavedReceipt({ order }: { order: Order }) {
       <p role="alert">Biên nhận không khớp với đơn. Hãy liên hệ quản lý.</p>
     )
   return resource.data ? (
-    <Receipt receipt={resource.data.receipt} />
+    <Receipt receipt={resource.data.receipt} focusOnMount={!warning} />
   ) : (
     <ResourceStateMessage resource={resource} label="biên nhận" />
   )
@@ -94,7 +98,12 @@ function CheckoutEditor({
   return (
     <div className="min-w-0 space-y-3">
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p
+          role="alert"
+          ref={focusWarning}
+          tabIndex={-1}
+          className="scroll-mt-3 text-sm text-red-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
           {error.message}
         </p>
       )}
@@ -119,10 +128,11 @@ function CheckoutView(props: CheckoutProps) {
   filters.delete("from")
   const back = fromHistory
     ? posPaymentsPath(slug) + (filters.size ? "?" + filters : "")
-    : posOrderPath(slug, orderId)
+    : posOrderPath(slug, orderId, params)
   const paid = order?.payment_status === "paid"
   const receipt = order && checkout.result?.payment.receipt
   const pending = checkout.pending
+  const warnPaid = checkout.review || !!pending?.review
   return (
     <section
       aria-label="Thanh toán đơn hàng"
@@ -155,10 +165,17 @@ function CheckoutView(props: CheckoutProps) {
       )}
       {paid && !receipt && (!pending || pending.review) && (
         <div className="mx-auto max-w-xl space-y-3">
-          {(checkout.review || pending?.review) && (
-            <p role="alert">Đơn đã có giao dịch. Không thu thêm tiền.</p>
+          {warnPaid && (
+            <p
+              role="alert"
+              tabIndex={-1}
+              ref={focusWarning}
+              className="scroll-mt-3 rounded-lg border border-primary bg-card p-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              Đơn đã có giao dịch. Không thu thêm tiền.
+            </p>
           )}
-          <SavedReceipt order={order} />
+          <SavedReceipt order={order} warning={warnPaid} />
         </div>
       )}
       {order && !paid && !pending && !receipt && (

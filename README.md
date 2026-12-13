@@ -143,7 +143,7 @@ Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit
 
 Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ hoặc giao đủ món, chọn **Thanh toán** trên đơn. Nhập số tiền khách đưa hoặc nhập mã chuyển khoản và xác nhận đã nhận đủ tiền.
 
-Nếu mất phản hồi khi thu tiền, chọn **Kiểm tra giao dịch** để đối soát hoặc **Thử lại** để gửi lại nguyên yêu cầu cũ. Không thu thêm tiền khi kết quả chưa rõ. Mở **Giao dịch** để lọc theo ngày và phương thức, hoặc **Xem biên nhận** từ đơn đã thanh toán.
+Nếu mất phản hồi khi thu tiền, chọn **Kiểm tra giao dịch** để đối soát hoặc **Gửi lại yêu cầu** để dùng lại đúng thông tin đã lưu. Không thu thêm tiền khi kết quả chưa rõ. Mở **Giao dịch** để lọc theo ngày và phương thức, hoặc **Xem biên nhận** từ đơn đã thanh toán.
 
 Chọn **Thêm** để tạo dòng riêng cho cùng một món có ghi chú khác. Dùng **+** hoặc **−** để đổi số lượng trên một dòng. Nếu mất phản hồi, kiểm tra hoặc thử lại yêu cầu cũ. Khi có cảnh báo trùng mã, xác minh đơn với khách và nhân viên trước khi xóa bản lưu trên máy.
 
