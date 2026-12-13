@@ -34,7 +34,13 @@ export function GuestOrderingView(props: GuestOrderingProps) {
   } = controller
 
   if (controller.showOrder)
-    return <QrOrderStatus order={controller.order} retry={controller.retry} />
+    return (
+      <QrOrderStatus
+        order={controller.order}
+        retry={controller.retry}
+        endReview={controller.endReview}
+      />
+    )
 
   if (!menuData)
     return (
@@ -128,7 +134,7 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
         void controller.submit()
       }}
       className={cn(
-        "min-h-0 w-full flex-1 flex-col overflow-hidden border-l border-border bg-card lg:flex lg:w-96 lg:flex-none",
+        "order-cart min-h-0 w-full flex-1 flex-col overflow-hidden border-l border-border bg-card lg:flex lg:w-96 lg:flex-none",
         showMobileCart ? "flex" : "hidden"
       )}
     >

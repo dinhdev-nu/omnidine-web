@@ -70,6 +70,7 @@ export function PosOrders() {
       tables={data.tables}
       categories={data.categories}
       items={data.items}
+      canCreate={data.receiving.can_order}
       canCheckout={data.capabilities.includes("checkout")}
       queue={queue}
       refreshPos={refresh}

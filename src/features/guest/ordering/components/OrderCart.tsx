@@ -6,8 +6,8 @@ import type { CartLine, LineChange } from "@/features/menu/cart-selection"
 
 interface OrderCartProps {
   cartItems: CartLine[]
-  updateLine: (id: string, change: LineChange) => void
-  onRemoveItem: (itemId: string) => void
+  updateLine: (lineId: number, change: LineChange) => void
+  onRemoveItem: (lineId: number) => void
   onClearCart: () => void
   tableNumber?: string
   totalItems: number

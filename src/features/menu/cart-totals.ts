@@ -1,4 +1,4 @@
-import type { CartSelection } from "./cart-selection"
+import type { CartLine } from "./cart-selection"
 
 // BE rates have six decimal places. Round each charge half-up in VND.
 export function charge(base: bigint, rate: number) {
@@ -7,14 +7,15 @@ export function charge(base: bigint, rate: number) {
 }
 
 export function previewCart(
-  items: CartSelection[],
+  items: CartLine[],
   taxRate: number,
   serviceRate: number
 ) {
-  const subtotal = items.reduce(
-    (sum, item) => sum + BigInt(item.price) * BigInt(item.quantity),
-    0n
-  )
+  let subtotal = 0n
+  for (const item of items) {
+    if (!item.available || item.lineTotal === undefined) return null
+    subtotal += item.lineTotal
+  }
   const tax = charge(subtotal, taxRate)
   const service = charge(subtotal, serviceRate)
   const total = subtotal + tax + service

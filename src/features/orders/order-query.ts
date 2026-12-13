@@ -7,15 +7,25 @@ export const statusLabels = {
   cancelled: "Đã hủy",
 } satisfies Record<OrderStatus, string>
 
-const validId = /^[0-9a-f]{24}$/i
-export function validOrderId(id: string) {
-  return validId.test(id)
+export function parseObjectId(value: string | null) {
+  return value && /^[0-9a-f]{24}$/i.test(value)
+    ? value.toLowerCase()
+    : undefined
+}
+
+export function isPendingPage(query: ListOrdersQuery) {
+  return (
+    query.status === "pending" &&
+    (query.page ?? 1) === 1 &&
+    !query.date &&
+    !query.table_id &&
+    !query.order_type
+  )
 }
 
 export function parseFilters(params: URLSearchParams): ListOrdersQuery {
   const status = params.get("status")
   const orderType = params.get("order_type")
-  const table = params.get("table_id")
   const date = params.get("date")
   const page = Number(params.get("page"))
   return {
@@ -33,9 +43,9 @@ export function parseFilters(params: URLSearchParams): ListOrdersQuery {
         ? orderType
         : undefined,
     table_id:
-      table && validId.test(table) && orderType !== "takeaway"
-        ? table
-        : undefined,
+      orderType === "takeaway"
+        ? undefined
+        : parseObjectId(params.get("table_id")),
     date:
       date &&
       /^\d{4}-\d{2}-\d{2}$/.test(date) &&

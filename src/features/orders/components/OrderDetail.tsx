@@ -72,10 +72,12 @@ function Totals({ order }: { order: Order }) {
 
 function ItemInfo({
   item,
+  label,
   takeaway,
   pending,
 }: {
   item: OrderItem
+  label: string
   takeaway: boolean
   pending: boolean
 }) {
@@ -89,7 +91,7 @@ function ItemInfo({
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="font-medium">{item.item_name}</h4>
+        <h4 className="font-medium">{label}</h4>
         <span
           className={cancelled ? "line-through" : "font-semibold tabular-nums"}
         >
@@ -121,6 +123,9 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
   const confirmed =
     order.payment_status === "unpaid" && order.status === "confirmed"
   const takeaway = order.order_type === "takeaway"
+  const nameCounts = new Map<string, number>()
+  for (const { item_name } of order.items)
+    nameCounts.set(item_name, (nameCounts.get(item_name) ?? 0) + 1)
   const active = order.items.filter((item) => item.status !== "cancelled")
   const served = active.some((item) => item.status === "served")
   const readyToPay =
@@ -135,10 +140,11 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
     order.items.length < 1000 &&
     items.some((item) => item.is_available)
   const locked = saving || blocked
-  function open(action: OrderAction) {
+  function open(action: OrderAction, lineLabel?: string) {
     return (event: MouseEvent<HTMLButtonElement>) =>
       setDialog({
         action,
+        lineLabel,
         orderId: order.id,
         version: order.version,
         role,
@@ -214,7 +220,11 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
               )}
             </div>
             <div className="divide-y">
-              {order.items.map((item) => {
+              {order.items.map((item, index) => {
+                const label =
+                  nameCounts.get(item.item_name) === 1
+                    ? item.item_name
+                    : item.item_name + " · dòng " + (index + 1)
                 const step = confirmed && nextStep(item.status, takeaway)
                 const editable =
                   (pending || confirmed) && item.status === "pending"
@@ -226,12 +236,13 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
                       (item.status === "preparing" || item.status === "ready")))
                 return (
                   <article
-                    aria-label={item.item_name}
+                    aria-label={label}
                     key={item.id}
                     className="space-y-2 p-3"
                   >
                     <ItemInfo
                       item={item}
+                      label={label}
                       takeaway={takeaway}
                       pending={pending}
                     />
@@ -241,7 +252,7 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
                           <Button
                             size="sm"
                             disabled={locked}
-                            aria-label={step.label + " " + item.item_name}
+                            aria-label={step.label + " " + label}
                             onClick={() =>
                               void onChange({
                                 kind: "progress",
@@ -258,8 +269,8 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
                             size="sm"
                             variant="outline"
                             disabled={locked}
-                            aria-label={"Sửa món " + item.item_name}
-                            onClick={open({ kind: "edit", item })}
+                            aria-label={"Sửa món " + label}
+                            onClick={open({ kind: "edit", item }, label)}
                           >
                             Sửa món
                           </Button>
@@ -270,8 +281,8 @@ export function OrderDetail({ canCheckout, ...controls }: Props) {
                             variant="ghost"
                             className="text-red-700"
                             disabled={locked}
-                            aria-label={"Hủy món " + item.item_name}
-                            onClick={open({ kind: "cancelItem", item })}
+                            aria-label={"Hủy món " + label}
+                            onClick={open({ kind: "cancelItem", item }, label)}
                           >
                             Hủy món
                           </Button>

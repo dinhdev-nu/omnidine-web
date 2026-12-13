@@ -1,5 +1,11 @@
 import { Suspense, useEffect } from "react"
-import { Link, Outlet, useMatch, useParams } from "react-router-dom"
+import {
+  Link,
+  Outlet,
+  useMatch,
+  useParams,
+  useSearchParams,
+} from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -9,7 +15,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
-import { pendingQuery, useOrders } from "@/features/orders/hooks/useOrders"
+import { isPendingPage, parseFilters } from "@/features/orders/order-query"
+import {
+  pendingCountQuery,
+  pendingQuery,
+  useOrders,
+} from "@/features/orders/hooks/useOrders"
 import { PosContext } from "@/features/pos/contexts/usePosContext"
 import { usePosInit } from "@/features/pos/hooks/usePosInit"
 import PosLayout from "@/layouts/pos/PosLayout"
@@ -40,10 +51,14 @@ function PosWorkspace({ slug }: { slug: string }) {
   const canOperate =
     data?.restaurant.slug === slug &&
     data.capabilities.includes("operate_orders")
+  const orders = useMatch(`${POS_BASE_PATH}/:slug/orders`)
+  const [params] = useSearchParams()
+  const showQueue =
+    orders && !params.has("orderId") && isPendingPage(parseFilters(params))
   const queue = useOrders(
     canOperate ? data.restaurant.id : undefined,
     slug,
-    pendingQuery
+    showQueue ? pendingQuery : pendingCountQuery
   )
   // A revoked membership can surface first in the background QR read.
   const denied = queue.error?.status === 403 || queue.error?.status === 404

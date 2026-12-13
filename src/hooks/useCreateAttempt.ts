@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { finishAttempt, readAttempt, startAttempt } from "@/lib/pending-attempt"
+import {
+  finishAttempt,
+  markForReview,
+  readAttempt,
+  startAttempt,
+  type ReviewReason,
+} from "@/lib/pending-attempt"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
 import type { AppError } from "@/services/core/types"
 import { isCurrentSession } from "@/stores/session-store"
@@ -11,32 +17,38 @@ interface Options<Draft, Payload, Result> {
   build: (draft: Draft, requestId: string) => Payload
   validate: (value: unknown) => value is Payload
   send: (payload: Payload) => Promise<Result>
-  find?: (requestId: string) => Promise<Result | null>
+  find?: (requestId: string, signal: AbortSignal) => Promise<Result | null>
   explain: (error: AppError) => string
   onConflict?: () => void
 }
 
-function unresolved(error: AppError, retrying: boolean) {
+// A failed refresh or permission check can reject a replay before the
+// original key is inspected. Only a definite business rejection settles it.
+function rejected(error: AppError, retrying: boolean) {
   if (
     isOutcomeUnknown(error) ||
     error.reason === "RESULT_UNKNOWN" ||
-    error.reason === "REFRESH_CONFLICT" ||
-    error.reason === "IDEMPOTENCY_KEY_REUSED"
+    error.reason === "REFRESH_CONFLICT"
   )
-    return true
-  // A gateway, failed refresh or permission check can reject a replay before
-  // the server looks up the original key. Only business rejections settle it.
-  if (!retrying) return false
-  return !(
-    error.reason === "QR_INVALID" ||
+    return false
+  return (
+    !retrying ||
     error.reason === "OWNER_CLOSED" ||
     error.reason === "RESTAURANT_SUSPENDED" ||
-    (error.status === 409 && error.reason)
+    (error.status === 409 && !!error.reason)
   )
 }
 
-// Screens are keyed by session/restaurant or QR. Leaving the screen keeps the
-// frozen attempt available for read-back or a deliberate retry, never auto-POST.
+function reviewReason(
+  error: AppError,
+  retrying: boolean
+): ReviewReason | undefined {
+  if (error.reason === "IDEMPOTENCY_KEY_REUSED") return "conflict"
+  if (error.reason === "QR_INVALID") return "invalidQr"
+  if (retrying && error.status === 404) return "unavailable"
+}
+
+// The screen is keyed by restaurant and session, or by the scanned QR code.
 export function useCreateAttempt<
   Draft,
   Payload extends { request_id: string },
@@ -54,16 +66,20 @@ export function useCreateAttempt<
   const [pending, setPending] = useState(() => readAttempt(scope, validate))
   const [error, setError] = useState<AppError | null>(null)
   const [result, setResult] = useState<Result | null>(null)
+  // undefined = no lookup yet, null = no matching order yet.
+  const [lookup, setLookup] = useState<Result | null>()
   const [submitting, setSubmitting] = useState(false)
   const { seconds, onRateLimit } = useCooldown()
-  const busy = useRef(false)
+  const active = useRef<AbortController | null>(null)
   const mounted = useRef<string | null>(null)
   useLayoutEffect(() => {
     mounted.current = scope
     return () => {
       mounted.current = null
+      active.current?.abort()
     }
   }, [scope])
+
   function current() {
     return (
       mounted.current === scope &&
@@ -71,10 +87,26 @@ export function useCreateAttempt<
     )
   }
 
+  const canEndReview =
+    !!pending && (!!pending.review || (!pending.payload && lookup === null))
+
+  function endReview() {
+    if (!scope || !pending || !canEndReview || !current() || active.current)
+      return false
+    if (!finishAttempt(scope, pending.requestId)) {
+      setError({ message: "Chưa thể xóa bản lưu. Hãy tải lại để kiểm tra." })
+      return false
+    }
+    setPending(null)
+    setError(null)
+    setLookup(undefined)
+    return true
+  }
+
   async function run(
     action: { draft: Draft } | "retry" | "check"
   ): Promise<Result | null> {
-    if (!scope || !current() || busy.current || seconds || result) return null
+    if (!scope || !current() || active.current || seconds || result) return null
     let attempt = pending
     if (typeof action === "object") {
       if (pending) return null
@@ -92,6 +124,7 @@ export function useCreateAttempt<
         attempt = startAttempt(scope, payload)
         setPending(attempt)
       } catch {
+        setPending(readAttempt(scope, validate))
         setError({
           message:
             "Chưa thể lưu lần gửi an toàn. Hãy kiểm tra bộ nhớ trình duyệt trước khi gửi đơn.",
@@ -99,52 +132,63 @@ export function useCreateAttempt<
         return null
       }
     }
-    if (!attempt) return null
-    const { requestId, payload } = attempt
+    if (!attempt?.requestId) return null
+    const { requestId, payload, review } = attempt
     const check = action === "check"
-    busy.current = true
+    const controller = new AbortController()
+    active.current = controller
     setSubmitting(true)
     setError(null)
-    function complete() {
-      if (!scope) return
-      finishAttempt(scope, requestId)
-      setPending(null)
-    }
+    setLookup(undefined)
     try {
       let response: Result | null
-      if (check) {
-        if (!find) return null
-        response = await find(requestId)
-      } else if (payload) response = await send(payload)
+      if (check && find) response = await find(requestId, controller.signal)
+      else if (!check && payload && !review) response = await send(payload)
       else return null
       if (!current()) return null
       if (!response) {
-        if (!payload) complete()
+        // An empty read can race an earlier write, even after an HTTP timeout.
+        setLookup(null)
         setError({
-          message: payload
-            ? "Chưa tìm thấy đơn. Hãy kiểm tra lại hoặc thử gửi đúng yêu cầu trước."
-            : "Không tìm thấy đơn theo mã yêu cầu cũ. Hãy xác minh trước khi nhập lại.",
+          message:
+            "Chưa tìm thấy đơn. Yêu cầu cũ có thể vẫn đang được xử lý. Hãy kiểm tra lại.",
         })
         return null
       }
-      complete()
+      // A lookup identifies an existing order, not the conflicting intent.
+      // A write started on another screen may have settled during the lookup.
+      const stored = check ? readAttempt(scope, validate) : null
+      if (review || (stored?.requestId === requestId && stored.review)) {
+        if (stored?.requestId === requestId && stored.review) setPending(stored)
+        setLookup(response)
+        return null
+      }
+      finishAttempt(scope, requestId)
+      setPending(null)
       setResult(response)
       return response
     } catch (cause) {
-      if (!current()) return null
       const failure = toAppError(cause)
+      const reason = reviewReason(failure, action === "retry")
+      if (reason) markForReview(scope, requestId, reason)
+      if (!current()) return null
       onRateLimit(failure)
-      if (!check && !unresolved(failure, action === "retry")) complete()
-      setError({ ...failure, message: explain(failure) })
+      if (reason) {
+        setPending({ ...attempt, review: reason })
+      } else if (!check && rejected(failure, action === "retry")) {
+        finishAttempt(scope, requestId)
+        setPending(null)
+      }
+      if (!reason) setError({ ...failure, message: explain(failure) })
       if (
         [403, 404, 409].includes(failure.status ?? 0) &&
-        failure.reason !== "IDEMPOTENCY_KEY_REUSED" &&
+        !reason &&
         failure.reason !== "REFRESH_CONFLICT"
       )
         onConflict?.()
       return null
     } finally {
-      busy.current = false
+      active.current = null
       if (current()) setSubmitting(false)
     }
   }
@@ -154,6 +198,9 @@ export function useCreateAttempt<
     submitting,
     error,
     result,
+    related: lookup,
+    canEndReview,
+    endReview,
     retryIn: seconds,
     submit: (draft: Draft) => run({ draft }),
     retry: () => run("retry"),

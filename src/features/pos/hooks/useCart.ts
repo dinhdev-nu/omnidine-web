@@ -3,6 +3,7 @@ import {
   addSelection,
   canSetQuantity,
   resolveSelection,
+  restoreSelection,
   selectionLimit,
   toNewOrderItems,
   updateSelection,
@@ -33,21 +34,11 @@ interface Draft {
 // Rebuild the editable draft if a pending request is rejected after a reload.
 // Only the original request body may be used for a retry.
 function draftFrom(menu: CatalogItem[], input?: POSCreateInput): Draft {
-  const lines: CartSelection[] = []
-  if (input) {
-    const catalog = new Map(menu.map((item) => [item.id, item]))
-    for (const line of input.items) {
-      const item = catalog.get(line.menu_item_id)
-      if (item)
-        lines.push({
-          id: item.id,
-          name: item.name,
-          price: item.base_price,
-          quantity: line.quantity,
-          note: line.notes ?? "",
-        })
-    }
-  }
+  const lines = input
+    ? restoreSelection(menu, input.items).filter(
+        (line) => line.price !== undefined
+      )
+    : []
   return {
     type: input?.order_type ?? "",
     tableId: input?.table_id ?? "",
@@ -63,7 +54,7 @@ export function useCart() {
   const { data, refreshing, receivingAction, refresh } = usePosContext()
   const { restaurant, tables, receiving } = data
   const toast = usePageToast()
-  const creation = useCreateOrder(restaurant.id, refresh)
+  const creation = useCreateOrder(restaurant.id, restaurant.slug, refresh)
   const [draft, setDraft] = useState(() =>
     draftFrom(data.items, creation.pending?.payload)
   )
@@ -113,7 +104,7 @@ export function useCart() {
 
   function add(item: CatalogItem) {
     if (!canAdd || !item.is_available) return
-    const limit = selectionLimit(draft.lines, item.id)
+    const limit = selectionLimit(draft.lines)
     if (limit) {
       toast.warning(limit)
       return
@@ -121,11 +112,11 @@ export function useCart() {
     edit({ lines: addSelection(draft.lines, item) })
   }
 
-  function updateLine(id: string, patch: LineChange) {
-    if ("quantity" in patch && !canSetQuantity(lines, id, patch.quantity))
+  function updateLine(lineId: number, patch: LineChange) {
+    if ("quantity" in patch && !canSetQuantity(lines, lineId, patch.quantity))
       return
     edit({
-      lines: updateSelection(draft.lines, id, patch),
+      lines: updateSelection(draft.lines, lineId, patch),
     })
   }
 
@@ -173,11 +164,14 @@ export function useCart() {
     edit,
     updateLine,
     submit,
-    remove: (id: string) =>
-      edit({ lines: draft.lines.filter((line) => line.id !== id) }),
+    remove: (lineId: number) =>
+      edit({ lines: draft.lines.filter((line) => line.lineId !== lineId) }),
     clear: () => edit(draftFrom(data.items)),
     retry: () => finish(creation.retry()),
     check: () => finish(creation.check()),
+    endReview() {
+      if (creation.endReview()) setDraft(draftFrom(data.items))
+    },
   }
 }
 

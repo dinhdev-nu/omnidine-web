@@ -14,7 +14,7 @@ export function CartForm({ cart }: { cart: Cart }) {
   return (
     <>
       <form
-        className="flex min-h-0 flex-1 flex-col"
+        className="order-cart flex min-h-0 flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault()
           void cart.submit()
@@ -120,7 +120,7 @@ export function CartForm({ cart }: { cart: Cart }) {
             />
           </div>
           {preview && (
-            <dl className="grid grid-cols-[1fr_auto] gap-2 border-t border-border pt-4 text-sm tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-border pt-4 text-sm wrap-anywhere tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
               <dt>Tạm tính</dt>
               <dd>{formatMoney(preview.subtotal)}</dd>
               <dt>VAT ({formatRate(preview.taxRate)}%)</dt>

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
+import { EndOrderReview } from "@/features/orders/components/EndOrderReview"
 import { formatMoney } from "@/lib/format"
 import { posOrderPath } from "@/routes/paths"
 import type { Cart } from "../hooks/useCart"
@@ -53,7 +54,8 @@ export function CreationStatus({ cart }: { cart: Cart }) {
     )
 
   if (!pending) return null
-  const { payload } = pending
+  const { payload, review } = pending
+  const { related } = creation
   const table =
     payload?.table_id &&
     data.tables.find((item) => item.id === payload.table_id)
@@ -61,13 +63,21 @@ export function CreationStatus({ cart }: { cart: Cart }) {
   return (
     <div className="min-h-0 space-y-4 overflow-y-auto p-4 text-sm">
       <div role="alert" className="space-y-1">
-        <h3 className="text-base font-semibold">Chưa xác nhận được đơn hàng</h3>
-        {error && <p className="text-red-700">{error.message}</p>}
+        <h3 className="text-base font-semibold">
+          {review ? "Cần đối chiếu đơn hàng" : "Chưa xác nhận được đơn hàng"}
+        </h3>
         <p>
-          {payload
-            ? "Kiểm tra đơn đã tạo hoặc thử lại đúng yêu cầu trước."
-            : "Kiểm tra kết quả lần gửi trước khi tạo đơn mới."}
+          {review === "damaged"
+            ? "Bản lưu không đầy đủ. Kiểm tra đơn trước khi nhập lại."
+            : review === "conflict"
+              ? "Mã yêu cầu đã được dùng cho đơn khác. Lần gửi này chưa được xác nhận."
+              : review === "unavailable"
+                ? "Không tìm thấy dữ liệu để gửi lại. Hãy đối chiếu đơn cũ."
+                : payload
+                  ? "Kiểm tra đơn đã tạo hoặc thử lại đúng yêu cầu trước."
+                  : "Kiểm tra kết quả lần gửi trước khi tạo đơn mới."}
         </p>
+        {error && <p className="text-red-700">{error.message}</p>}
       </div>
       {payload && (
         <div className="space-y-2 rounded-lg border p-3">
@@ -79,8 +89,8 @@ export function CreationStatus({ cart }: { cart: Cart }) {
                 : "Tại chỗ"}
           </p>
           <ul className="space-y-2">
-            {payload.items.map((item) => (
-              <li key={item.menu_item_id} className="wrap-anywhere">
+            {payload.items.map((item, index) => (
+              <li key={index} className="wrap-anywhere">
                 <p>
                   {item.quantity} ×{" "}
                   {names.get(item.menu_item_id) ??
@@ -99,15 +109,25 @@ export function CreationStatus({ cart }: { cart: Cart }) {
       )}
       {retryIn > 0 && <p role="status">Thử lại sau {retryIn}s</p>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!!retryIn} onClick={cart.check}>
-          Kiểm tra đơn
-        </Button>
-        {payload && (
+        {pending.requestId && !related && (
+          <Button disabled={!!retryIn} onClick={cart.check}>
+            Kiểm tra đơn
+          </Button>
+        )}
+        {related && (
+          <Button asChild>
+            <Link to={posOrderPath(data.restaurant.slug, related.id)}>
+              Xem đơn cũ {related.order_number}
+            </Link>
+          </Button>
+        )}
+        {payload && !review && (
           <Button variant="outline" disabled={!!retryIn} onClick={cart.retry}>
             Thử lại
           </Button>
         )}
       </div>
+      {creation.canEndReview && <EndOrderReview onConfirm={cart.endReview} />}
     </div>
   )
 }

@@ -7,6 +7,8 @@ import type { ListOrdersQuery, Order } from "../order.types"
 
 export const pendingQuery = { status: "pending", page: 1, limit: 20 } as const
 
+export const pendingCountQuery = { ...pendingQuery, limit: 1 } as const
+
 export function newerOrder(previous: Order, incoming: Order) {
   return previous.id === incoming.id && previous.version > incoming.version
     ? previous

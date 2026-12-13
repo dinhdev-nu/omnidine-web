@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft,
@@ -18,13 +18,14 @@ import { OrderFilters, type TableOption } from "./components/OrderFilters"
 import { OrderList, OrderHeading } from "./components/OrderList"
 import { useOrderActions } from "./hooks/useOrderActions"
 import { useOrders } from "./hooks/useOrders"
-import { parseFilters, validOrderId } from "./order-query"
+import { isPendingPage, parseFilters, parseObjectId } from "./order-query"
 import type { OrderFeed } from "./order.types"
 
 interface Props extends MenuCatalogData {
   restaurant: Restaurant
   role: "owner" | "staff"
   tables: TableOption[]
+  canCreate: boolean
   canCheckout: boolean
   queue: OrderFeed
   refreshPos: () => void
@@ -87,11 +88,12 @@ function SelectedOrder({
       void queue.refresh()
       if (reloadPos) refreshPos()
     })
+  const backLink = useRef<HTMLAnchorElement>(null)
   const order = detail.data
   return (
     <>
       <Button asChild variant="outline">
-        <Link to={back}>
+        <Link ref={backLink} to={back}>
           <ArrowLeft />
           Danh sách đơn hàng
         </Link>
@@ -128,6 +130,7 @@ function SelectedOrder({
             blocked={blocked || refreshing}
             message={message}
             canCheckout={canCheckout}
+            fallbackFocusRef={backLink}
             onChange={apply}
           />
         </>
@@ -136,16 +139,11 @@ function SelectedOrder({
   )
 }
 
-function Orders({ restaurant, tables, queue }: Props) {
+function Orders({ restaurant, tables, queue, canCreate }: Props) {
   const [params, setParams] = useSearchParams()
   const query = useMemo(() => parseFilters(params), [params])
   const page = query.page ?? 1
-  const pendingOnly =
-    query.status === "pending" &&
-    page === 1 &&
-    !query.date &&
-    !query.table_id &&
-    !query.order_type
+  const pendingOnly = isPendingPage(query)
   const list = useOrders(
     pendingOnly ? undefined : restaurant.id,
     restaurant.slug,
@@ -189,12 +187,14 @@ function Orders({ restaurant, tables, queue }: Props) {
             />
             <span className="hidden sm:inline">Làm mới</span>
           </Button>
-          <Button asChild>
-            <Link to={posPath(restaurant.slug)}>
-              <Plus />
-              Tạo đơn mới
-            </Link>
-          </Button>
+          {canCreate && (
+            <Button asChild>
+              <Link to={posPath(restaurant.slug)}>
+                <Plus />
+                Tạo đơn mới
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
       <OrderFilters
@@ -263,13 +263,13 @@ function Orders({ restaurant, tables, queue }: Props) {
 
 export default function OrderSection(props: Props) {
   const [params] = useSearchParams()
-  const id = params.get("orderId")
+  const id = parseObjectId(params.get("orderId"))
   const listParams = new URLSearchParams(params)
   listParams.delete("orderId")
   const back =
     posOrdersPath(props.restaurant.slug) +
     (listParams.size ? "?" + listParams : "")
-  if (id !== null && !validOrderId(id)) return <Navigate to={back} replace />
+  if (params.has("orderId") && !id) return <Navigate to={back} replace />
   return (
     <section
       className="mx-auto max-w-7xl min-w-0 space-y-4 p-3 sm:p-5"

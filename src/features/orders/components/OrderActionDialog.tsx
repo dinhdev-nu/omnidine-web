@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent, type RefObject } from "react"
 import {
   Dialog,
   DialogClose,
@@ -27,11 +27,13 @@ export interface OrderControls extends MenuCatalogData {
   blocked: boolean
   saving: boolean
   message: string
+  fallbackFocusRef: RefObject<HTMLElement | null>
   onChange: (change: OrderChange) => Promise<boolean>
 }
 
 export interface DialogState {
   action: OrderAction
+  lineLabel?: string
   orderId: string
   version: number
   role: OrderControls["role"]
@@ -213,6 +215,7 @@ export function OrderActionDialog({
   blocked,
   saving,
   message,
+  fallbackFocusRef,
   onChange,
   onClose,
 }: Props) {
@@ -274,9 +277,13 @@ export function OrderActionDialog({
         overlayClassName="bg-black/50"
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
-          if (trigger.isConnected) {
+          const target =
+            trigger.isConnected && !trigger.disabled
+              ? trigger
+              : fallbackFocusRef.current
+          if (target) {
             event.preventDefault()
-            trigger.focus()
+            target.focus()
           }
         }}
       >
@@ -285,7 +292,15 @@ export function OrderActionDialog({
           <DialogDescription className="wrap-anywhere text-foreground">
             {order.order_number}
             {"item" in action &&
-              " · " + action.item.item_name + " × " + action.item.quantity}
+              " · " +
+                (dialog.lineLabel ?? action.item.item_name) +
+                " × " +
+                action.item.quantity}
+            {action.kind === "cancelItem" && action.item.notes && (
+              <span className="mt-1 block whitespace-pre-wrap">
+                Ghi chú · {action.item.notes}
+              </span>
+            )}
           </DialogDescription>
         </DialogHeader>
         <form

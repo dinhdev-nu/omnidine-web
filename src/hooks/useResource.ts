@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
 import type { AppError } from "@/services/core/types"
 import { isCurrentSession, useSessionStore } from "@/stores/session-store"
+import { getRetryIn, recordRateLimit, watchReadLimit } from "./read-limit"
 import { useCooldown } from "./useCooldown"
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>
@@ -12,9 +13,6 @@ interface ReadOptions<T> {
   poll?: (current: T) => { rateKey: string; load: Loader<T> }
   rateKey?: string
 }
-
-// Keep a rate limit across filters and remounts, but never share private data.
-const retryDeadlines = new Map<string, number>()
 
 function inSession(generation: number | null) {
   return generation === null || isCurrentSession(generation)
@@ -44,7 +42,6 @@ export function useResource<T>(
   const generation = useSessionStore((state) =>
     access === "public" ? null : state.sessionGeneration
   )
-  const endpoint = rateKey && generation + "/" + rateKey
   const [result, setResult] = useState<Snapshot<T>>()
   const active = useRef<{
     load: Loader<T>
@@ -78,8 +75,51 @@ export function useResource<T>(
     [load, generation, reconcile]
   )
 
+  const fail = useCallback(
+    (error: AppError) => {
+      const scope = active.current
+      if (!load || scope?.load !== load || !inSession(generation)) return
+      if (error.status === 429) {
+        const delay = error.retryAfter ?? 60
+        scope.retryAt = Date.now() + delay * 1000
+        start(delay)
+      }
+      setResult((prev) => ({
+        load,
+        generation,
+        loading: false,
+        error,
+        failures:
+          prev?.load === load && prev.generation === generation
+            ? prev.failures + 1
+            : 1,
+        data:
+          retainOnError &&
+          canRetry(error) &&
+          prev?.load === load &&
+          prev.generation === generation
+            ? prev.data
+            : null,
+      }))
+    },
+    [load, generation, start, retainOnError]
+  )
+
+  const pause = useCallback(
+    (seconds: number) => {
+      // A sibling read can hit the limit while this loader awaits a pending write.
+      active.current?.pending?.abort()
+      fail({
+        status: 429,
+        retryAfter: seconds,
+        message: "Vui lòng chờ trước khi thử lại.",
+      })
+    },
+    [fail]
+  )
+
   const read = useCallback(
-    async (force: boolean, background?: Loader<T>, key = endpoint) => {
+    async (force: boolean, background?: Loader<T>, key = rateKey) => {
       const scope = active.current
       if (
         !load ||
@@ -110,6 +150,11 @@ export function useResource<T>(
         const fetchData = background ?? load
         let data: T
         for (;;) {
+          const remaining = getRetryIn(key, generation)
+          if (remaining) {
+            pause(remaining)
+            return null
+          }
           scope.queued = false
           try {
             data = await fetchData(request.signal)
@@ -126,39 +171,15 @@ export function useResource<T>(
       } catch (cause) {
         if (!valid()) return null
         const error = toAppError(cause)
-        if (error.status === 429) {
-          const delay = error.retryAfter ?? 60
-          scope.retryAt = Date.now() + delay * 1000
-          if (key) {
-            for (const [id, until] of retryDeadlines)
-              if (until <= Date.now()) retryDeadlines.delete(id)
-            retryDeadlines.set(key, scope.retryAt)
-          }
-          start(delay)
-        }
-        setResult((prev) => ({
-          load,
-          generation,
-          loading: false,
-          error,
-          failures:
-            prev?.load === load && prev.generation === generation
-              ? prev.failures + 1
-              : 1,
-          data:
-            retainOnError &&
-            canRetry(error) &&
-            prev?.load === load &&
-            prev.generation === generation
-              ? prev.data
-              : null,
-        }))
+        if (error.status === 429 && key)
+          recordRateLimit(key, error.retryAfter ?? 60, generation, pause)
+        fail(error)
         return null
       } finally {
         if (scope.pending === request) scope.pending = null
       }
     },
-    [generation, load, retainOnError, start, endpoint, publish]
+    [generation, load, rateKey, publish, fail, pause]
   )
 
   useEffect(() => {
@@ -168,43 +189,30 @@ export function useResource<T>(
       pending: null,
       polling: false,
       queued: false,
-      retryAt: (endpoint && retryDeadlines.get(endpoint)) || 0,
+      retryAt: 0,
     }
     active.current = scope
+    const unsubscribe = watchReadLimit(rateKey, generation, pause)
     const reload = () => {
       if (active.current === scope && !document.hidden && navigator.onLine)
         void read(false)
     }
     // A StrictMode effect that has already been cleaned up must not dispatch.
     queueMicrotask(() => {
-      if (active.current !== scope) return
-      const remaining = Math.ceil((scope.retryAt - Date.now()) / 1000)
-      if (remaining <= 0) return void read(false)
-      start(remaining)
-      setResult({
-        load,
-        generation,
-        loading: false,
-        failures: 1,
-        data: null,
-        error: {
-          status: 429,
-          retryAfter: remaining,
-          message: "Vui lòng chờ trước khi thử lại.",
-        },
-      })
+      if (active.current === scope) void read(false)
     })
     document.addEventListener("visibilitychange", reload)
     window.addEventListener("focus", reload)
     window.addEventListener("online", reload)
     return () => {
+      unsubscribe()
       scope.pending?.abort()
       document.removeEventListener("visibilitychange", reload)
       active.current = null
       window.removeEventListener("focus", reload)
       window.removeEventListener("online", reload)
     }
-  }, [load, read, generation, endpoint, start])
+  }, [load, read, generation, rateKey, pause])
 
   // Schedule from the last settled read so a slow response cannot overlap
   // the next poll. Returning to the tab or network triggers a fresh read.
@@ -214,10 +222,9 @@ export function useResource<T>(
     const scope = active.current
     const partial =
       poll && current.data && !current.error ? poll(current.data) : null
-    const key = partial ? generation + "/" + partial.rateKey : endpoint
-    const deadline = key && retryDeadlines.get(key)
+    const key = partial?.rateKey ?? rateKey
     const delay = Math.max(
-      deadline ? deadline - Date.now() : 0,
+      getRetryIn(key, generation) * 1000,
       current.error?.status === 429
         ? (current.error.retryAfter ?? 60) * 1000
         : 0,
@@ -232,7 +239,7 @@ export function useResource<T>(
       // Leaving a polling screen must not cancel a newer foreground refresh.
       if (scope?.polling) scope.pending?.abort()
     }
-  }, [pollIntervalMs, current, read, load, poll, generation, endpoint])
+  }, [pollIntervalMs, current, read, load, poll, generation, rateKey])
 
   const revalidate = useCallback(() => read(false), [read])
   const refresh = useCallback(() => read(true), [read])

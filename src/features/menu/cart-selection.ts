@@ -1,40 +1,58 @@
+import type { NewOrderItem } from "@/features/orders/order.types"
 import type { CatalogItem } from "./menu.types"
 
 export const MAX_CART_LINES = 100
 export const MAX_ITEM_QUANTITY = 99
 
-// Only unsent selections use live menu data. The initial name and price
-// identify removed items and price changes without mutating the draft.
+// A menu item may appear on several independently editable lines.
+// lineId is local to the draft and never part of the API payload.
 export interface CartSelection {
-  id: string
+  lineId: number
+  menuItemId: string
   name: string
-  price: number
+  price?: number
   quantity: number
   note?: string
 }
 
 export type LineChange = { quantity: number } | { note: string }
 
-export function selectionLimit(lines: CartSelection[], id: string) {
-  const line = lines.find((entry) => entry.id === id)
-  if (line && line.quantity >= MAX_ITEM_QUANTITY)
-    return "Mỗi món được chọn tối đa " + MAX_ITEM_QUANTITY + " suất."
-  if (!line && lines.length >= MAX_CART_LINES)
+export function restoreSelection(
+  menu: CatalogItem[],
+  items: NewOrderItem[]
+): CartSelection[] {
+  const catalog = new Map(menu.map((item) => [item.id, item]))
+  return items.map(({ menu_item_id, quantity, notes }, index) => {
+    const item = catalog.get(menu_item_id)
+    return {
+      lineId: index + 1,
+      menuItemId: menu_item_id,
+      name: item?.name ?? "Món không còn trong thực đơn",
+      price: item?.base_price,
+      quantity,
+      note: notes ?? "",
+    }
+  })
+}
+
+export function selectionLimit(lines: CartSelection[]) {
+  if (lines.length >= MAX_CART_LINES)
     return "Một đơn có tối đa " + MAX_CART_LINES + " dòng món."
 }
 
 export function addSelection(lines: CartSelection[], item: CatalogItem) {
-  if (!item.is_available) return lines
-  const { id, name, base_price: price } = item
-  if (!lines.some((line) => line.id === id)) {
-    if (lines.length >= MAX_CART_LINES) return lines
-    return [...lines, { id, name, price, quantity: 1 }]
-  }
-  return lines.map((line) =>
-    line.id === id && line.quantity < MAX_ITEM_QUANTITY
-      ? { ...line, quantity: line.quantity + 1 }
-      : line
-  )
+  if (!item.is_available || lines.length >= MAX_CART_LINES) return lines
+  const lineId = (lines.at(-1)?.lineId ?? 0) + 1
+  return [
+    ...lines,
+    {
+      lineId,
+      menuItemId: item.id,
+      name: item.name,
+      price: item.base_price,
+      quantity: 1,
+    },
+  ]
 }
 
 export function resolveSelection(
@@ -45,13 +63,15 @@ export function resolveSelection(
   if (!lines.length) return []
   const catalog = new Map(menu.map((item) => [item.id, item]))
   return lines.map((line) => {
-    const item = catalog.get(line.id)
+    const item = catalog.get(line.menuItemId)
     const available = !!item?.is_available
     const price = item?.base_price ?? line.price
     return {
       ...line,
       name: item?.name ?? line.name,
       price,
+      lineTotal:
+        price === undefined ? undefined : BigInt(price) * BigInt(line.quantity),
       previousPrice: line.price !== price ? line.price : undefined,
       available,
       canIncrease: available && canOrder && line.quantity < MAX_ITEM_QUANTITY,
@@ -63,18 +83,20 @@ export type CartLine = ReturnType<typeof resolveSelection>[number]
 
 export function updateSelection(
   lines: CartSelection[],
-  id: string,
+  lineId: number,
   patch: LineChange
 ) {
-  return lines.map((line) => (line.id === id ? { ...line, ...patch } : line))
+  return lines.map((line) =>
+    line.lineId === lineId ? { ...line, ...patch } : line
+  )
 }
 
 export function canSetQuantity(
   lines: CartLine[],
-  id: string,
+  lineId: number,
   quantity: number
 ) {
-  const line = lines.find((item) => item.id === id)
+  const line = lines.find((item) => item.lineId === lineId)
   return (
     !!line &&
     Number.isInteger(quantity) &&
@@ -84,9 +106,9 @@ export function canSetQuantity(
   )
 }
 
-export function toNewOrderItems(lines: CartSelection[]) {
-  return lines.map(({ id, quantity, note }) => {
+export function toNewOrderItems(lines: CartSelection[]): NewOrderItem[] {
+  return lines.map(({ menuItemId, quantity, note }) => {
     const notes = note?.trim()
-    return { menu_item_id: id, quantity, ...(notes && { notes }) }
+    return { menu_item_id: menuItemId, quantity, ...(notes && { notes }) }
   })
 }

@@ -8,28 +8,51 @@ export function qrAttemptKey(code: string) {
   return "omnidine:attempt:v1:qr:" + code
 }
 
-export interface PendingAttempt<P> {
+export type ReviewReason = "damaged" | "conflict" | "unavailable" | "invalidQr"
+
+interface Metadata {
   requestId: string
   createdAt: number
-  payload?: P
+  review?: ReviewReason
 }
 
-function metadata(raw: unknown) {
+export type PendingAttempt<P> =
+  | (Metadata & { payload?: P })
+  | { requestId: null; payload?: never; review: "damaged" }
+
+const damaged = { requestId: null, review: "damaged" } as const
+
+function parse(raw: string): Record<string, unknown> {
+  try {
+    const value = JSON.parse(raw)
+    if (value && typeof value === "object" && !Array.isArray(value))
+      return value
+  } catch {
+    // Keep the lock until the user has reconciled the unreadable attempt.
+  }
+  return {}
+}
+
+function metadata(raw: Record<string, unknown>): Metadata | null {
+  const { requestId, createdAt, review } = raw
   if (
-    !raw ||
-    typeof raw !== "object" ||
-    !("requestId" in raw) ||
-    typeof raw.requestId !== "string" ||
+    typeof requestId !== "string" ||
     !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
-      raw.requestId
+      requestId
     ) ||
-    !("createdAt" in raw) ||
-    typeof raw.createdAt !== "number" ||
-    !Number.isSafeInteger(raw.createdAt) ||
-    raw.createdAt <= 0
+    typeof createdAt !== "number" ||
+    !Number.isSafeInteger(createdAt) ||
+    createdAt <= 0
   )
     return null
-  return { requestId: raw.requestId, createdAt: raw.createdAt }
+  if (
+    review === "conflict" ||
+    review === "damaged" ||
+    review === "unavailable" ||
+    review === "invalidQr"
+  )
+    return { requestId, createdAt, review }
+  return { requestId, createdAt }
 }
 
 export function readAttempt<P extends { request_id: string }>(
@@ -37,23 +60,24 @@ export function readAttempt<P extends { request_id: string }>(
   validate: (value: unknown) => value is P
 ): PendingAttempt<P> | null {
   if (!key) return null
+  let stored
   try {
-    const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null")
-    const info = metadata(raw)
-    if (!info || !raw || typeof raw !== "object") return null
-    if (
-      "payload" in raw &&
-      validate(raw.payload) &&
-      raw.payload.request_id === info.requestId
-    )
-      return { ...info, payload: raw.payload }
-    return key.startsWith(privatePrefix) ? info : null
+    stored = sessionStorage.getItem(key)
   } catch {
+    // startAttempt also requires storage before sending.
     return null
   }
+  if (stored === null) return null
+  const raw = parse(stored)
+  const info = metadata(raw)
+  if (!info) return damaged
+  if (!("payload" in raw) && key.startsWith(privatePrefix)) return info
+  if (validate(raw.payload) && raw.payload.request_id === info.requestId)
+    return { ...info, payload: raw.payload }
+  return { ...info, review: info.review ?? "damaged" }
 }
 
-// Persist before dispatch. Never replace an unresolved or unreadable submission.
+// Storage must succeed before dispatch. Never overwrite an earlier submission.
 export function startAttempt<P extends { request_id: string }>(
   key: string,
   payload: P
@@ -68,17 +92,34 @@ export function startAttempt<P extends { request_id: string }>(
   return attempt
 }
 
-export function finishAttempt(key: string, requestId: string) {
+// An old response may arrive after logout. Never restore the old private payload.
+export function markForReview(
+  key: string,
+  requestId: string,
+  review: ReviewReason
+) {
   try {
-    const info = metadata(JSON.parse(sessionStorage.getItem(key) ?? "null"))
-    if (info?.requestId === requestId) sessionStorage.removeItem(key)
+    const current = parse(sessionStorage.getItem(key) ?? "")
+    if (metadata(current)?.requestId === requestId)
+      sessionStorage.setItem(key, JSON.stringify({ ...current, review }))
   } catch {
-    // A later retry of a retained key is safe.
+    // Keep the in-memory warning and the original lock.
   }
 }
 
-// Keep only what the original user will need for a request_id lookup.
-// Anonymous QR attempts are independent of account changes.
+export function finishAttempt(key: string, requestId: string | null) {
+  try {
+    const stored = sessionStorage.getItem(key)
+    if (stored === null) return true
+    if ((metadata(parse(stored))?.requestId ?? null) !== requestId) return false
+    sessionStorage.removeItem(key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Logout removes private drafts, keeping only the key and recovery state.
 export function redactOtherAttempts(currentUserId?: string) {
   try {
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
@@ -89,9 +130,8 @@ export function redactOtherAttempts(currentUserId?: string) {
       )
         continue
       try {
-        const info = metadata(JSON.parse(sessionStorage.getItem(key) ?? "null"))
-        if (info) sessionStorage.setItem(key, JSON.stringify(info))
-        else sessionStorage.removeItem(key)
+        const info = metadata(parse(sessionStorage.getItem(key) ?? ""))
+        sessionStorage.setItem(key, JSON.stringify(info ?? damaged))
       } catch {
         sessionStorage.removeItem(key)
       }

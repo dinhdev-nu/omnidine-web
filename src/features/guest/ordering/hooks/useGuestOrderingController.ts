@@ -5,6 +5,7 @@ import {
   addSelection,
   canSetQuantity,
   resolveSelection,
+  restoreSelection,
   selectionLimit,
   toNewOrderItems,
   updateSelection,
@@ -63,19 +64,7 @@ export function useGuestOrderingController({
   const [notes, setNotes] = useState(recovered?.notes ?? "")
   const [showMobileCart, setMobileCart] = useState(!!recovered)
   if (recovered && menuData && !showOrder) {
-    const menuById = new Map(menuData.items.map((item) => [item.id, item]))
-    setSelection(
-      recovered.items.map((line) => {
-        const item = menuById.get(line.menu_item_id)
-        return {
-          id: line.menu_item_id,
-          quantity: line.quantity,
-          note: line.notes ?? "",
-          name: item?.name ?? "Món không còn trong thực đơn",
-          price: item?.base_price ?? 0,
-        }
-      })
-    )
+    setSelection(restoreSelection(menuData.items, recovered.items))
     setRecovered(undefined)
   }
   const [showClearCartDialog, setClearCartDialog] = useState(false)
@@ -143,7 +132,7 @@ export function useGuestOrderingController({
 
   function handleAddToCart(item: CatalogItem) {
     if (!isOperational || !item.is_available) return
-    const limit = selectionLimit(selection, item.id)
+    const limit = selectionLimit(selection)
     if (limit) {
       toast.error(limit)
       return
@@ -152,16 +141,21 @@ export function useGuestOrderingController({
     setSelection((previous) => addSelection(previous, item))
   }
 
-  function updateLine(id: string, patch: LineChange) {
-    if ("quantity" in patch && !canSetQuantity(cartItems, id, patch.quantity))
+  function updateLine(lineId: number, patch: LineChange) {
+    if (
+      "quantity" in patch &&
+      !canSetQuantity(cartItems, lineId, patch.quantity)
+    )
       return
     order.reset()
-    setSelection((previous) => updateSelection(previous, id, patch))
+    setSelection((previous) => updateSelection(previous, lineId, patch))
   }
 
-  function handleRemoveItem(id: string) {
+  function handleRemoveItem(lineId: number) {
     order.reset()
-    setSelection((previous) => previous.filter((item) => item.id !== id))
+    setSelection((previous) =>
+      previous.filter((item) => item.lineId !== lineId)
+    )
     if (selection.length === 1) setNotes("")
   }
 
@@ -232,6 +226,13 @@ export function useGuestOrderingController({
     unavailable,
     guidance,
     submit,
+    endReview() {
+      if (order.endReview()) {
+        clearSelection()
+        setRecovered(undefined)
+        setMobileCart(false)
+      }
+    },
     async retry() {
       if (await order.retry()) clearSelection()
     },

@@ -3,7 +3,7 @@ const vndFormatter = new Intl.NumberFormat("vi-VN", {
   currency: "VND",
 })
 
-export function formatMoney(amount: number): string {
+export function formatMoney(amount: number | bigint): string {
   return vndFormatter.format(amount)
 }
 

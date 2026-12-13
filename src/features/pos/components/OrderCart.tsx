@@ -85,13 +85,14 @@ export function OrderCart({ cart }: { cart: Cart }) {
           <Button
             fullWidth
             iconName="ShoppingCart"
+            className="h-auto min-h-11 flex-wrap gap-y-1 py-2"
             aria-label={
               showStatus ? reviewLabel : "Mở giỏ hàng, " + count + " món"
             }
           >
             {showStatus ? reviewLabel : "Giỏ hàng (" + count + " món)"}
             {!showStatus && preview && (
-              <span className="ml-auto tabular-nums">
+              <span className="ml-auto max-w-full wrap-anywhere tabular-nums">
                 {formatMoney(preview.total)}
               </span>
             )}
@@ -100,8 +101,8 @@ export function OrderCart({ cart }: { cart: Cart }) {
       </div>
       <DialogContent
         showCloseButton={false}
-        overlayClassName="z-[1300] bg-black/45 backdrop-blur-sm"
-        className="pos fixed top-0 left-0 z-[1301] flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-card p-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] ring-0 sm:max-w-none"
+        overlayClassName="z-[1250] bg-black/45 backdrop-blur-sm"
+        className="pos fixed top-0 left-0 z-[1251] flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-card p-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] ring-0 sm:max-w-none"
       >
         {panel}
       </DialogContent>

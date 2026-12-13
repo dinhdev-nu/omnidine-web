@@ -39,6 +39,10 @@
   background-color: var(--muted);
 }
 
+.pos .order-cart :where(input, select, textarea) {
+  --border: var(--muted-foreground);
+}
+
 .pos .font-mono {
   font-family: "JetBrains Mono", monospace;
 }
