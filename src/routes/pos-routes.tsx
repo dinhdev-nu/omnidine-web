@@ -2,27 +2,22 @@ import { lazy, type ReactElement } from "react"
 import { Navigate, Route } from "react-router-dom"
 import { POS_SECTIONS, type PosSection } from "@/layouts/pos/pos-sections"
 import {
+  PosOrders,
   PosMenu,
   PosTables,
   PosStaff,
-  PosPayments,
+  PosPaymentRedirect,
 } from "@/pages/pos/PosSections"
 import { RequirePosCapability } from "./guards/RequirePosCapability"
 import { POS_BASE_PATH, WORKSPACE_PATH } from "./paths"
 
 const PosPage = lazy(() => import("@/pages/pos/PosPage"))
-const MainPosSection = lazy(
-  () => import("@/features/pos/sections/main-pos/MainPosSection")
-)
-const OrderSection = lazy(
-  () => import("@/features/pos/sections/order/OrderSection")
-)
+const MainPosSection = lazy(() => import("@/features/pos/MainPosSection"))
 
 const screens = {
   "": <MainPosSection />,
   tables: <PosTables />,
-  payments: <PosPayments />,
-  orders: <OrderSection />,
+  orders: <PosOrders />,
   menu: <PosMenu />,
   staff: <PosStaff />,
 } satisfies Record<PosSection["path"], ReactElement>
@@ -38,14 +33,9 @@ export const posRoutes = (
           </RequirePosCapability>
         )
         if (!path) return <Route key="sales" index element={element} />
-        return (
-          <Route
-            key={path}
-            path={path === "payments" ? "payments/:orderId?" : path}
-            element={element}
-          />
-        )
+        return <Route key={path} path={path} element={element} />
       })}
+      <Route path="payments/:orderId?" element={<PosPaymentRedirect />} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Route>
   </Route>

@@ -2,20 +2,22 @@ import { useEffect, useRef } from "react"
 
 import Icon from "@/components/AppIcon"
 import { ClearCartDialog } from "@/components/ui/clear-cart-dialog"
-import { GuestOrderingLayout } from "@/layouts/guest/GuestOrderingLayout"
 import Button from "@/components/ui/ordering-button"
+import { Textarea } from "@/components/ui/textarea"
 import { MenuCatalog } from "@/features/menu/MenuCatalog"
+import { GuestOrderingLayout } from "@/layouts/guest/GuestOrderingLayout"
+import { formatMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 import { PublicLoadState } from "../../PublicLoadState"
-import Header from "./Header"
-import OrderCart from "./OrderCart"
-
 import {
   useGuestOrderingController,
   type GuestOrderingController,
   type GuestOrderingProps,
 } from "../hooks/useGuestOrderingController"
+import Header from "./Header"
+import OrderCart from "./OrderCart"
+import { QrOrderStatus } from "./QrOrderStatus"
 
 interface GuestOrderingViewProps {
   controller: GuestOrderingController
@@ -27,11 +29,13 @@ export function GuestOrderingView(props: GuestOrderingProps) {
     menuData,
     showMobileCart,
     isTableFixed,
-    dispatchOrdering,
-    activeCategory,
-    searchQuery,
-    handleAddToCart,
+    showClearCartDialog,
+    setClearCartDialog,
   } = controller
+
+  if (controller.showOrder)
+    return <QrOrderStatus order={controller.order} retry={controller.retry} />
+
   if (!menuData)
     return (
       <PublicLoadState
@@ -53,15 +57,11 @@ export function GuestOrderingView(props: GuestOrderingProps) {
       <MenuCatalog
         variant="guest"
         catalog={menuData}
-        activeCategory={activeCategory}
-        searchQuery={searchQuery}
-        onSearchQueryChange={(value) =>
-          dispatchOrdering({ type: "setSearchQuery", value })
-        }
-        onActiveCategoryChange={(value) =>
-          dispatchOrdering({ type: "setActiveCategory", value })
-        }
-        onAddToCart={isTableFixed ? handleAddToCart : undefined}
+        activeCategory={controller.activeCategory}
+        searchQuery={controller.searchQuery}
+        onSearchQueryChange={controller.setSearchQuery}
+        onActiveCategoryChange={controller.setActiveCategory}
+        onAddToCart={isTableFixed ? controller.handleAddToCart : undefined}
         disabled={!controller.isOperational}
       />
     </div>
@@ -81,28 +81,26 @@ export function GuestOrderingView(props: GuestOrderingProps) {
           isTableFixed && <GuestOrderingCartPanel controller={controller} />
         }
         mobileCartButton={
-          isTableFixed && (
+          isTableFixed &&
+          !showMobileCart && (
             <GuestOrderingMobileCartButton controller={controller} />
           )
         }
       />
-      {isTableFixed && <GuestOrderingClearCartDialog controller={controller} />}
+      {isTableFixed && (
+        <ClearCartDialog
+          isOpen={showClearCartDialog}
+          onClose={() => setClearCartDialog(false)}
+          onConfirm={controller.handleConfirmClearCart}
+        />
+      )}
     </>
   )
 }
 
 function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
-  const {
-    showMobileCart,
-    dispatchOrdering,
-    cartItems,
-    handleUpdateQuantity,
-    handleRemoveItem,
-    handleUpdateNote,
-    handleOpenClearCartDialog,
-    tableNumber,
-    totalItems,
-  } = controller
+  const { showMobileCart, cartItems, totalItems, preview, order, guidance } =
+    controller
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const wasMobileCartOpenRef = useRef(false)
 
@@ -112,85 +110,140 @@ function GuestOrderingCartPanel({ controller }: GuestOrderingViewProps) {
     } else if (wasMobileCartOpenRef.current) {
       document.getElementById("mobile-cart-trigger")?.focus()
     }
-
     wasMobileCartOpenRef.current = showMobileCart
   }, [showMobileCart])
 
+  const problem =
+    guidance ??
+    (controller.unavailable
+      ? "Xóa món đã ngừng bán để tiếp tục."
+      : !preview
+        ? "Tổng tiền vượt giới hạn. Hãy giảm số lượng món."
+        : order.error?.message)
   return (
-    <div
-      className={`min-h-0 w-full flex-1 border-l border-border bg-card lg:w-96 lg:flex-none ${showMobileCart ? "flex" : "hidden lg:flex"} flex-col overflow-hidden`}
+    <form
+      aria-label="Giỏ hàng"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void controller.submit()
+      }}
+      className={cn(
+        "min-h-0 w-full flex-1 flex-col overflow-hidden border-l border-border bg-card lg:flex lg:w-96 lg:flex-none",
+        showMobileCart ? "flex" : "hidden"
+      )}
     >
-      <div className="flex flex-shrink-0 items-center justify-between border-b border-border p-4">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2 lg:py-4">
         <h2 className="text-lg font-semibold text-foreground">Giỏ hàng</h2>
         <Button
           ref={closeButtonRef}
           variant="ghost"
           size="icon"
           aria-label="Đóng giỏ hàng"
-          onClick={() => dispatchOrdering({ type: "closeMobileCart" })}
+          onClick={() => controller.setMobileCart(false)}
           className="lg:hidden"
         >
           <Icon name="X" size={20} />
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         <OrderCart
           cartItems={cartItems}
-          onUpdateQuantity={handleUpdateQuantity}
-          onRemoveItem={handleRemoveItem}
-          onUpdateNote={handleUpdateNote}
-          onClearCart={handleOpenClearCartDialog}
-          tableNumber={tableNumber}
+          updateLine={controller.updateLine}
+          onRemoveItem={controller.handleRemoveItem}
+          onClearCart={() => controller.setClearCartDialog(true)}
+          tableNumber={controller.tableNumber}
           totalItems={totalItems}
+          guidance={guidance}
         />
+        {totalItems > 0 && (
+          <div className="space-y-2">
+            <label htmlFor="qr-notes" className="text-sm font-medium">
+              Ghi chú đơn hàng
+            </label>
+            <Textarea
+              id="qr-notes"
+              className="max-h-32 border-muted-foreground bg-background"
+              rows={2}
+              maxLength={2000}
+              value={controller.notes}
+              onChange={(event) => controller.handleNotes(event.target.value)}
+            />
+            {preview && (preview.tax > 0 || preview.service > 0) && (
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between">
+                  <dt>Tiền món</dt>
+                  <dd>{formatMoney(preview.subtotal)}</dd>
+                </div>
+                {preview.tax > 0 && (
+                  <div className="flex justify-between">
+                    <dt>VAT</dt>
+                    <dd>{formatMoney(preview.tax)}</dd>
+                  </div>
+                )}
+                {preview.service > 0 && (
+                  <div className="flex justify-between">
+                    <dt>Phí phục vụ</dt>
+                    <dd>{formatMoney(preview.service)}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </div>
+        )}
       </div>
 
-      {cartItems.length > 0 && (
-        <p
-          role="status"
-          className="shrink-0 border-t border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm text-foreground"
-        >
-          Các món đã chọn chưa được gửi. Vui lòng gọi nhân viên để đặt món.
-        </p>
+      {totalItems > 0 && (
+        <div className="shrink-0 space-y-2 border-t border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm [@media(max-height:500px)]:py-2">
+          {problem ? (
+            <p role="alert" className="text-red-700">
+              {problem}
+            </p>
+          ) : (
+            <p role="status" className="text-foreground">
+              Các món đã chọn chưa được gửi.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {preview && (
+              <div className="tabular-nums">
+                <p className="text-xs">Tổng dự kiến</p>
+                <p className="text-base font-semibold">
+                  {formatMoney(preview.total)}
+                </p>
+              </div>
+            )}
+            <Button type="submit" size="lg" disabled={!controller.canSubmit}>
+              {order.retryIn ? `Thử lại sau ${order.retryIn}s` : "Đặt món"}
+            </Button>
+          </div>
+        </div>
       )}
-    </div>
+    </form>
   )
 }
 
 function GuestOrderingMobileCartButton({ controller }: GuestOrderingViewProps) {
-  const { dispatchOrdering, totalItems, showMobileCart } = controller
-
-  if (showMobileCart) return null
-
+  const { totalItems, guidance } = controller
   return (
     <div className="shrink-0 border-t border-border bg-card px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:hidden">
-      <Button
-        id="mobile-cart-trigger"
-        variant="default"
-        size="lg"
-        aria-label={`Mở giỏ hàng, ${totalItems} món`}
-        onClick={() => dispatchOrdering({ type: "openMobileCart" })}
-        fullWidth
-        iconName="ShoppingCart"
-      >
-        <span aria-live="polite">Giỏ hàng ({totalItems})</span>
-      </Button>
+      {guidance && !totalItems ? (
+        <p role="status" className="p-2 text-center text-sm">
+          {guidance}
+        </p>
+      ) : (
+        <Button
+          id="mobile-cart-trigger"
+          variant="default"
+          size="lg"
+          aria-label={`Mở giỏ hàng, ${totalItems} món`}
+          onClick={() => controller.setMobileCart(true)}
+          fullWidth
+          iconName="ShoppingCart"
+        >
+          <span aria-live="polite">Giỏ hàng ({totalItems})</span>
+        </Button>
+      )}
     </div>
-  )
-}
-
-function GuestOrderingClearCartDialog({ controller }: GuestOrderingViewProps) {
-  const {
-    showClearCartDialog,
-    handleCloseClearCartDialog,
-    handleConfirmClearCart,
-  } = controller
-  return (
-    <ClearCartDialog
-      isOpen={showClearCartDialog}
-      onClose={handleCloseClearCartDialog}
-      onConfirm={handleConfirmClearCart}
-    />
   )
 }

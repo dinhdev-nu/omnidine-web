@@ -7,6 +7,8 @@ import {
 } from "@/routes/paths"
 import type {
   PublicMenu,
+  PublicOrderAcknowledgment,
+  QRCreateInput,
   PublicRestaurantDetail,
   PublicTableContext,
 } from "./guest.types"
@@ -32,4 +34,24 @@ export async function getPublicTable(qrCode: string, signal: AbortSignal) {
     { signal }
   )
   return unwrapResponseData(response)
+}
+
+export async function createQrOrder(input: QRCreateInput) {
+  const response = await apiClient.post<
+    ApiSuccessResponse<{
+      acknowledgment: PublicOrderAcknowledgment
+      idempotent: boolean
+    }>
+  >("/public/orders", input)
+  const { acknowledgment } = unwrapResponseData(response)
+  if (
+    !acknowledgment?.id ||
+    !acknowledgment.order_number ||
+    !acknowledgment.table?.table_number ||
+    acknowledgment.status !== "pending" ||
+    acknowledgment.currency !== "VND" ||
+    !Number.isSafeInteger(acknowledgment.total_amount)
+  )
+    throw new Error("Chưa xác nhận được yêu cầu đặt món.")
+  return acknowledgment
 }

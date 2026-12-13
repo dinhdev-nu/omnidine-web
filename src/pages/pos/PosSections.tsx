@@ -1,14 +1,13 @@
 import { lazy } from "react"
-import { useParams } from "react-router-dom"
+import { Navigate, useParams } from "react-router-dom"
 import {
   usePosContext,
   useRequiredPosData,
 } from "@/features/pos/contexts/usePosContext"
+import { posOrderPath, posOrdersPath } from "@/routes/paths"
 
+const OrderSection = lazy(() => import("@/features/orders/OrderSection"))
 const TableSection = lazy(() => import("@/features/tables/TableSection"))
-const PaymentSection = lazy(
-  () => import("@/features/pos/sections/payment/PaymentSection")
-)
 const MenuSection = lazy(() => import("@/features/menu/MenuSection"))
 const StaffSection = lazy(() => import("@/features/staff/StaffSection"))
 
@@ -48,7 +47,33 @@ export function PosStaff() {
   return <StaffSection restaurantId={restaurant.id} slug={restaurant.slug} />
 }
 
-export function PosPayments() {
+// Route old checkout links to the corresponding order until F5.
+export function PosPaymentRedirect() {
   const { orderId } = useParams()
-  return <PaymentSection orderId={orderId ?? null} />
+  const {
+    restaurant: { slug },
+  } = useRequiredPosData()
+  return (
+    <Navigate
+      replace
+      to={orderId ? posOrderPath(slug, orderId) : posOrdersPath(slug)}
+    />
+  )
+}
+
+export function PosOrders() {
+  const { data, refresh, refreshing, queue } = usePosContext()
+  return (
+    <OrderSection
+      restaurant={data.restaurant}
+      role={data.role}
+      tables={data.tables}
+      categories={data.categories}
+      items={data.items}
+      canCheckout={data.capabilities.includes("checkout")}
+      queue={queue}
+      refreshPos={refresh}
+      refreshing={refreshing}
+    />
+  )
 }

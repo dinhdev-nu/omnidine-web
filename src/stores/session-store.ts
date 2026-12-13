@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import { redactOtherAttempts } from "@/lib/pending-attempt"
 import type { SessionResult, UserProfile } from "@/services/core/types"
 
 interface SessionState {
@@ -32,6 +33,12 @@ export const useSessionStore = create<SessionState>((set) => ({
       return { user }
     }),
 }))
+
+// Reconcile by request ID after logout. Never restore another account's payload.
+useSessionStore.subscribe((state, previous) => {
+  if (state.sessionGeneration !== previous.sessionGeneration)
+    redactOtherAttempts(state.user?.id)
+})
 
 export function isCurrentSession(generation: number) {
   return useSessionStore.getState().sessionGeneration === generation

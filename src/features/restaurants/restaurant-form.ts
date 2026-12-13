@@ -1,3 +1,4 @@
+import { formatRate, parseRate } from "@/lib/format"
 import type { HoursSlot, Restaurant, RestaurantPatch } from "./restaurant.types"
 
 export const emptyProfile = {
@@ -52,18 +53,6 @@ export const restaurantFieldLabels = {
   tax_rate: "Thuế (%)",
   service_charge_rate: "Phí dịch vụ (%)",
   operating_hours: "Giờ hoạt động",
-}
-
-// The API represents rates as fractions with up to six decimal places.
-function formatRate(rate: number) {
-  return String(Math.round(rate * 1_000_000) / 10_000).replace(".", ",")
-}
-
-function parseRate(input: string) {
-  const text = input.trim().replace(",", ".")
-  if (!/^\d{1,3}(\.\d{1,4})?$/.test(text)) return
-  const percent = Number(text)
-  if (percent <= 100) return Math.round(percent * 10_000) / 1_000_000
 }
 
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/

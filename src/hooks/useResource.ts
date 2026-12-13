@@ -7,6 +7,7 @@ import { useCooldown } from "./useCooldown"
 type Loader<T> = (signal: AbortSignal) => Promise<T>
 
 interface ReadOptions<T> {
+  reconcile?: (previous: T, incoming: T) => T
   pollIntervalMs?: number
   poll?: (current: T) => { rateKey: string; load: Loader<T> }
   rateKey?: string
@@ -38,7 +39,7 @@ export function useResource<T>(
   load: Loader<T> | null,
   retainOnError = false,
   access: "session" | "public" = "session",
-  { pollIntervalMs = 0, poll, rateKey }: ReadOptions<T> = {}
+  { pollIntervalMs = 0, poll, rateKey, reconcile }: ReadOptions<T> = {}
 ) {
   const generation = useSessionStore((state) =>
     access === "public" ? null : state.sessionGeneration
@@ -55,6 +56,27 @@ export function useResource<T>(
   const { seconds, start } = useCooldown()
   const current =
     result?.load === load && result.generation === generation ? result : null
+
+  const publish = useCallback(
+    (data: T) => {
+      if (!load) return
+      setResult((previous) => ({
+        load,
+        generation,
+        data:
+          reconcile &&
+          previous?.load === load &&
+          previous.generation === generation &&
+          previous.data !== null
+            ? reconcile(previous.data, data)
+            : data,
+        loading: false,
+        error: null,
+        failures: 0,
+      }))
+    },
+    [load, generation, reconcile]
+  )
 
   const read = useCallback(
     async (force: boolean, background?: Loader<T>, key = endpoint) => {
@@ -99,14 +121,7 @@ export function useResource<T>(
               throw cause
           }
         }
-        setResult({
-          load,
-          generation,
-          data,
-          loading: false,
-          error: null,
-          failures: 0,
-        })
+        publish(data)
         return data
       } catch (cause) {
         if (!valid()) return null
@@ -143,7 +158,7 @@ export function useResource<T>(
         if (scope.pending === request) scope.pending = null
       }
     },
-    [generation, load, retainOnError, start, endpoint]
+    [generation, load, retainOnError, start, endpoint, publish]
   )
 
   useEffect(() => {
@@ -228,16 +243,9 @@ export function useResource<T>(
         return
       scope.pending?.abort()
       scope.pending = null
-      setResult({
-        load,
-        generation,
-        data,
-        loading: false,
-        error: null,
-        failures: 0,
-      })
+      publish(data)
     },
-    [generation, load]
+    [generation, load, publish]
   )
 
   return {
@@ -252,3 +260,8 @@ export function useResource<T>(
     isCurrent: () => active.current?.load === load && inSession(generation),
   }
 }
+
+export type ResourceState<T> = Pick<
+  ReturnType<typeof useResource<T>>,
+  "data" | "loading" | "error" | "retryable" | "retryIn" | "refresh"
+>

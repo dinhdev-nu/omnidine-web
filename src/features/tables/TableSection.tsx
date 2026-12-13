@@ -1,10 +1,12 @@
 import { useRef } from "react"
+import { Link } from "react-router-dom"
 import { Users } from "lucide-react"
 import ConfirmationDialog from "@/components/ui/confirmation-dialog"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
+import { posOrderPath } from "@/routes/paths"
 import { TableForm } from "./components/TableForm"
 import { TableQrDialog } from "./components/TableQrDialog"
 import { useTables } from "./hooks/useTables"
@@ -182,6 +184,15 @@ export default function TableSection(props: TableSectionProps) {
                       <Users aria-hidden="true" className="size-4" />
                       {table.capacity} chỗ
                     </p>
+                    {table.active_order_id && (
+                      <Link
+                        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+                        to={posOrderPath(props.slug, table.active_order_id)}
+                        aria-label={"Xem đơn bàn " + number}
+                      >
+                        Xem đơn hàng
+                      </Link>
+                    )}
                     {table.notes && (
                       <details>
                         <summary className="cursor-pointer text-sm text-primary">

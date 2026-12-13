@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { SessionMenu } from "@/features/auth/SessionMenu"
 import { usePosContext } from "@/features/pos/contexts/usePosContext"
 import { ShareMenu } from "@/features/restaurants/components/ShareMenu"
-import { dashboardPath, WORKSPACE_PATH } from "@/routes/paths"
+import { dashboardPath, WORKSPACE_PATH, posOrdersPath } from "@/routes/paths"
 
 const reasons = {
   owner_closed: "Đã tắt nhận đơn",
@@ -14,7 +14,8 @@ const reasons = {
 }
 
 export default function PosHeader({ navigation }: { navigation: ReactNode }) {
-  const { data, receivingAction } = usePosContext()
+  const { data, receivingAction, queue } = usePosContext()
+  const pending = queue.data?.pagination.total ?? 0
   const { restaurant, receiving, role } = data
   const toggleLabel = restaurant.accepts_orders
     ? "Tắt nhận đơn"
@@ -54,6 +55,25 @@ export default function PosHeader({ navigation }: { navigation: ReactNode }) {
             </p>
           </div>
         </div>
+        {(pending > 0 || queue.error) && (
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="shrink-0 px-2 text-xs"
+          >
+            <Link
+              to={posOrdersPath(restaurant.slug) + "?status=pending"}
+              aria-label={
+                queue.error
+                  ? "Chưa cập nhật được đơn QR"
+                  : pending + " đơn QR chờ xác nhận"
+              }
+            >
+              {queue.error ? "Kiểm tra QR" : "QR chờ (" + pending + ")"}
+            </Link>
+          </Button>
+        )}
         <div className="order-last flex w-full min-w-0 items-center justify-between gap-2 border-t border-border pt-1 sm:order-none sm:w-auto sm:border-0 sm:pt-0">
           <span
             className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground sm:max-w-28 lg:max-w-none lg:text-sm"

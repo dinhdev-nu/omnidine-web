@@ -30,14 +30,18 @@ function pollTables(current: PosInitData) {
   }
 }
 
-export function usePosInit(slug: string, onSalesScreen: boolean) {
+export function usePosInit(
+  slug: string,
+  onSalesScreen: boolean,
+  pollActiveTables: boolean
+) {
   const toast = usePageToast()
   const load = useCallback(
     (signal: AbortSignal) => fetchPosInit(slug, signal),
     [slug]
   )
   const resource = useResource(load, true, "session", {
-    pollIntervalMs: onSalesScreen ? 5000 : 0,
+    pollIntervalMs: pollActiveTables ? 5000 : 0,
     poll: pollTables,
     rateKey: "pos/" + slug,
   })

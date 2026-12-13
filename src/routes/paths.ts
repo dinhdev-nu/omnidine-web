@@ -23,6 +23,10 @@ export const dashboardPath = (id: string) =>
 export const posPath = (slug: string) =>
   `${POS_BASE_PATH}/${encodeURIComponent(slug)}`
 
+export const posOrdersPath = (slug: string) => posPath(slug) + "/orders"
+export const posOrderPath = (slug: string, orderId: string) =>
+  posOrdersPath(slug) + "?orderId=" + encodeURIComponent(orderId)
+
 export const publicRestaurantPath = (slug: string) =>
   GUEST_RESTAURANTS_ROUTE_PATH + "/" + encodeURIComponent(slug)
 export const publicMenuPath = (slug: string) =>

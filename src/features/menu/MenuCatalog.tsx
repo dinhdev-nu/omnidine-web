@@ -49,7 +49,7 @@ export function MenuCatalog({
         itemCount: counts.get(category.id) ?? 0,
       })),
     ]
-  }, [catalog])
+  }, [catalog.items, catalog.categories])
   const selected = categories.some((category) => category.id === activeCategory)
     ? activeCategory
     : "all"

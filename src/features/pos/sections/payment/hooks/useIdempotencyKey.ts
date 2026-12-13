@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import type { Order } from "@/types/domain/order"
+import type { Order } from "@/features/orders/order.types"
 import { generateIdempotencyKey } from "../utils/payment"
 
 export function useIdempotencyKey(

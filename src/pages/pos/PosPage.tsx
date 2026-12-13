@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense, useEffect } from "react"
 import { Link, Outlet, useMatch, useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
+import { pendingQuery, useOrders } from "@/features/orders/hooks/useOrders"
 import { PosContext } from "@/features/pos/contexts/usePosContext"
 import { usePosInit } from "@/features/pos/hooks/usePosInit"
 import PosLayout from "@/layouts/pos/PosLayout"
@@ -33,8 +34,22 @@ export default function PosPage() {
 
 function PosWorkspace({ slug }: { slug: string }) {
   const sales = useMatch(`${POS_BASE_PATH}/:slug`)
+  const tables = useMatch(`${POS_BASE_PATH}/:slug/tables`)
   const { data, loading, error, refresh, retryIn, retryable, receivingAction } =
-    usePosInit(slug, !!sales)
+    usePosInit(slug, !!sales, !tables)
+  const canOperate =
+    data?.restaurant.slug === slug &&
+    data.capabilities.includes("operate_orders")
+  const queue = useOrders(
+    canOperate ? data.restaurant.id : undefined,
+    slug,
+    pendingQuery
+  )
+  // A revoked membership can surface first in the background QR read.
+  const denied = queue.error?.status === 403 || queue.error?.status === 404
+  useEffect(() => {
+    if (denied) void refresh()
+  }, [denied, refresh])
 
   if (!data && loading) return <Loading />
   const actions = (
@@ -58,11 +73,7 @@ function PosWorkspace({ slug }: { slug: string }) {
     </>
   )
 
-  if (
-    !data ||
-    data.restaurant.slug !== slug ||
-    !data.capabilities.includes("operate_orders")
-  ) {
+  if (!canOperate) {
     return (
       <main
         role="alert"
@@ -84,7 +95,7 @@ function PosWorkspace({ slug }: { slug: string }) {
   return (
     <PosContext
       key={data.restaurant.id}
-      value={{ data, refresh, refreshing: loading, receivingAction }}
+      value={{ data, refresh, refreshing: loading, receivingAction, queue }}
     >
       <PosLayout sections={sections}>
         <Suspense fallback={<Loading />}>

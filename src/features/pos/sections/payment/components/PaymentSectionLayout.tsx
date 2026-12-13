@@ -126,30 +126,14 @@ function PaymentStepContent({ controller }: PaymentSectionViewProps) {
             subtotal={subtotal}
             tax={taxAmount}
             discount={discountAmount}
-            discountValue={orderData.discount_value ?? 0}
-            discountRef={orderData.discount_ref ?? null}
-            discountType={
-              orderData.discount_type as "none" | "percent" | "fixed" | "coupon"
-            }
-            serviceChargeAmount={orderData.service_charge_amount ?? 0}
-            serviceChargeRate={orderData.service_charge_rate ?? 0}
-            taxRate={orderData.tax_rate ?? 0}
+            discountValue={orderData.discount_value}
+            discountType={orderData.discount_type}
+            serviceChargeAmount={orderData.service_charge_amount}
+            serviceChargeRate={orderData.service_charge_rate}
+            taxRate={orderData.tax_rate}
             total={totalAmount}
             orderNumber={orderData.order_number}
             tableNumber={tableNumber}
-            customerName={orderData.customer_name ?? null}
-            customerPhone={orderData.customer_phone ?? null}
-            orderType={
-              orderData.order_type as
-                | "dine_in"
-                | "takeaway"
-                | "delivery"
-                | "online"
-            }
-            source={
-              orderData.source as "pos" | "online" | "qr" | "app" | "phone"
-            }
-            notes={orderData.notes ?? null}
           />
         </div>
         <div className="min-w-0">
@@ -168,7 +152,7 @@ function PaymentStepContent({ controller }: PaymentSectionViewProps) {
             isLoading={false}
             loadingMethod=""
           />
-          <div className="mt-6 rounded-lg border border-border bg-surface p-4">
+          <div className="bg-surface mt-6 rounded-lg border border-border p-4">
             <div className="mb-3 text-xs font-semibold text-muted-foreground uppercase">
               Thông tin khách hàng
             </div>
@@ -180,7 +164,7 @@ function PaymentStepContent({ controller }: PaymentSectionViewProps) {
                   aria-hidden="true"
                   className="shrink-0 text-muted-foreground"
                 />
-                <span className="min-w-0 break-words font-medium">
+                <span className="min-w-0 font-medium break-words">
                   {orderData.customer_name || "Không xác định"}
                 </span>
               </div>
@@ -192,7 +176,7 @@ function PaymentStepContent({ controller }: PaymentSectionViewProps) {
                     aria-hidden="true"
                     className="shrink-0 text-muted-foreground"
                   />
-                  <span className="min-w-0 break-words font-medium">
+                  <span className="min-w-0 font-medium break-words">
                     {orderData.customer_phone}
                   </span>
                 </div>
@@ -247,7 +231,7 @@ function PaymentStepContent({ controller }: PaymentSectionViewProps) {
           orderData={{
             id: orderData.id,
             customerName: orderData.customer_name ?? undefined,
-            tableNumber: orderData.table_id ?? undefined,
+            tableNumber: tableNumber ?? undefined,
             items: orderItems,
             subtotal,
             serviceCharge: orderData.service_charge_amount ?? 0,
@@ -305,14 +289,14 @@ export function PaymentSectionLayout({ controller }: PaymentSectionViewProps) {
               <Icon name="ArrowLeft" size={20} aria-hidden="true" />
             </Button>
             <div className="min-w-0">
-              <h1 className="text-xl leading-tight font-bold text-foreground text-balance md:text-2xl">
+              <h1 className="text-xl leading-tight font-bold text-balance text-foreground md:text-2xl">
                 {currentStep === "method"
                   ? "Chọn phương thức thanh toán"
                   : currentStep === "payment"
                     ? "Xử lý thanh toán"
                     : "Thanh toán thành công"}
               </h1>
-              <p className="text-sm text-muted-foreground text-pretty">
+              <p className="text-sm text-pretty text-muted-foreground">
                 Xử lý thanh toán an toàn và nhanh chóng
               </p>
             </div>
@@ -327,7 +311,10 @@ export function PaymentSectionLayout({ controller }: PaymentSectionViewProps) {
           </div>
         </div>
 
-        <ol aria-label="Tiến trình thanh toán" className="flex flex-wrap items-center gap-2">
+        <ol
+          aria-label="Tiến trình thanh toán"
+          className="flex flex-wrap items-center gap-2"
+        >
           {[
             { id: "method", name: "Phương thức", icon: "CreditCard" },
             { id: "payment", name: "Thanh toán", icon: "DollarSign" },
@@ -348,7 +335,11 @@ export function PaymentSectionLayout({ controller }: PaymentSectionViewProps) {
                         : "bg-muted text-muted-foreground"
                   }`}
                 >
-                  <Icon name={isCompleted ? "Check" : step.icon} size={16} aria-hidden="true" />
+                  <Icon
+                    name={isCompleted ? "Check" : step.icon}
+                    size={16}
+                    aria-hidden="true"
+                  />
                   <span className="hidden text-sm font-medium sm:block">
                     {step.name}
                   </span>
@@ -367,13 +358,18 @@ export function PaymentSectionLayout({ controller }: PaymentSectionViewProps) {
         </ol>
       </div>
 
-      <div className="min-w-0 rounded-lg border border-border bg-surface p-3 sm:p-4 md:p-5">
+      <div className="bg-surface min-w-0 rounded-lg border border-border p-3 sm:p-4 md:p-5">
         <PaymentStepContent controller={controller} />
       </div>
 
       <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 md:p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <Icon name="Shield" size={20} aria-hidden="true" className="shrink-0 text-blue-600" />
+          <Icon
+            name="Shield"
+            size={20}
+            aria-hidden="true"
+            className="shrink-0 text-blue-600"
+          />
           <div className="min-w-0">
             <h4 className="font-medium text-blue-800">Bảo mật thanh toán</h4>
             <p className="text-sm text-blue-700">
