@@ -14,6 +14,10 @@ concurrency:
 
 jobs:
   frontend:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [e2e, acceptance]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -22,21 +26,21 @@ jobs:
     env:
       COMPOSE_PROJECT_NAME: omnidine-web-ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: web
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: dinhdev-nu/omnidine-api
           ref: 51c057089442fe1ae1e90721a59f537c2e2c63f9
           path: api
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.10.0
           package_json_file: web/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22.20.0
           cache: pnpm
@@ -44,9 +48,12 @@ jobs:
             web/pnpm-lock.yaml
             api/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm build
+      - name: Check types, lint and build
+        if: matrix.suite == 'e2e'
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm build
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --only-shell chromium
@@ -65,13 +72,16 @@ jobs:
         working-directory: api
         run: |
           export E2E_ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          OMNIDINE_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" OMNIDINE_SEED_PASSWORD="$(openssl rand -hex 24)" pnpm env:seed --test
+          export E2E_SEED_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$E2E_ADMIN_PASSWORD"
+          echo "::add-mask::$E2E_SEED_PASSWORD"
+          OMNIDINE_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" OMNIDINE_SEED_PASSWORD="$E2E_SEED_PASSWORD" pnpm env:seed --test
           NODE_ENV=test node dist/main.js &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
             http://127.0.0.1:3002/health/ready
-          pnpm --dir ../web test:e2e
+          pnpm --dir ../web test:${{ matrix.suite }}
 
       - name: Stop test dependencies
         if: always() && steps.prepare-api.outcome != 'skipped'
