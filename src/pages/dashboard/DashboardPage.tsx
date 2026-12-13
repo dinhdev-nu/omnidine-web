@@ -35,6 +35,7 @@ function RestaurantDashboard({ id }: { id: string }) {
     receive,
     archive,
     save,
+    uploadImage,
   } = useRestaurant(id)
   const archived = !!restaurant?.deleted_at
   const inaccessible =
@@ -112,6 +113,7 @@ function RestaurantDashboard({ id }: { id: string }) {
               restaurant={restaurant}
               disabled={blocked}
               saving={action === "profile"}
+              onUpload={uploadImage}
               onSave={save}
             />
           </div>

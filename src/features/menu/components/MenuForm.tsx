@@ -7,6 +7,10 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  ImageUploadField,
+  type ImageSelection,
+} from "@/features/media/ImageUploadField"
 import { Textarea } from "@/components/ui/textarea"
 import { formatMoney } from "@/lib/format"
 import { menuFieldLabels, useMenuDraft } from "../hooks/useMenuDraft"
@@ -36,6 +40,7 @@ export function MenuForm({ editor, menu, close }: Props) {
   const original = editor.original
   const prefix = item ? "menu-item" : "category"
   const noun = item ? "món ăn" : "danh mục"
+  const [image, setImage] = useState<ImageSelection>()
   const [errors, setErrors] = useState<Errors>({})
   const trigger = useRef<Element | null>(null)
   const { categories, items, save, saving, blocked } = menu
@@ -52,7 +57,7 @@ export function MenuForm({ editor, menu, close }: Props) {
     menu.query.category === "all" ? "" : menu.query.category
   )
   const category = bind("category")
-  const cannotSave = blocked || missing || conflicts.length > 0
+  const cannotSave = blocked || missing || !!image || conflicts.length > 0
   const Icon = original ? Pencil : Plus
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -282,6 +287,16 @@ export function MenuForm({ editor, menu, close }: Props) {
                   </NativeSelect>
                 )}
               </div>
+              {menu.canManage && currentItem && !currentItem.deleted_at && (
+                <ImageUploadField
+                  label="Ảnh món ăn"
+                  src={currentItem.image_url}
+                  disabled={blocked}
+                  selection={image}
+                  onSelect={setImage}
+                  onUpload={(file) => menu.uploadImage(currentItem, file)}
+                />
+              )}
               <MenuFeedback menu={menu} />
               {missing ? (
                 <p role="alert">
@@ -328,7 +343,7 @@ export function MenuForm({ editor, menu, close }: Props) {
               disabled={cannotSave}
               iconName={saving ? undefined : original ? "Save" : "Plus"}
             >
-              {saving
+              {saving && !image
                 ? "Đang lưu…"
                 : original
                   ? "Cập nhật"

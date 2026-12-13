@@ -1,4 +1,8 @@
 import { useState, type FormEvent } from "react"
+import {
+  ImageUploadField,
+  type ImageSelection,
+} from "@/features/media/ImageUploadField"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -24,6 +28,7 @@ interface Props {
   restaurant: Restaurant
   disabled: boolean
   saving: boolean
+  onUpload: (file: File) => Promise<boolean>
   onSave: (changes: RestaurantPatch) => Promise<boolean>
 }
 
@@ -32,7 +37,9 @@ export function RestaurantSettings({
   disabled,
   saving,
   onSave,
+  onUpload,
 }: Props) {
+  const [image, setImage] = useState<ImageSelection>()
   const [edits, setEdits] = useState<SettingsEdits>()
   if (edits && edits.base !== restaurant) {
     setEdits(reconcileSettings(restaurant, edits))
@@ -66,7 +73,7 @@ export function RestaurantSettings({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (blocked || !canSave || conflicts.length) return
+    if (blocked || image || !canSave || conflicts.length) return
     if (await onSave(patch)) setEdits(undefined)
   }
 
@@ -85,7 +92,18 @@ export function RestaurantSettings({
           values={profile}
           onChange={change}
           errors={errors}
-        />
+        >
+          {!archived && (
+            <ImageUploadField
+              label="Ảnh nhà hàng"
+              src={restaurant.logo_url}
+              disabled={blocked}
+              selection={image}
+              onSelect={setImage}
+              onUpload={onUpload}
+            />
+          )}
+        </RestaurantProfileFields>
         <Card id="restaurant-rates" tabIndex={-1} className="scroll-mt-24">
           <CardHeader>
             <CardTitle>
@@ -149,15 +167,18 @@ export function RestaurantSettings({
             <Button
               type="button"
               variant="outline"
-              disabled={!dirty.length}
-              onClick={() => setEdits(undefined)}
+              disabled={!dirty.length && !image}
+              onClick={() => {
+                setImage(undefined)
+                setEdits(undefined)
+              }}
             >
               Hủy thay đổi
             </Button>
             <Button
               type="submit"
               className="sm:px-5"
-              disabled={!canSave || conflicts.length > 0}
+              disabled={!!image || !canSave || conflicts.length > 0}
             >
               {saving && <Spinner />}
               {saving ? "Đang lưu…" : "Lưu thay đổi"}

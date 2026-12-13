@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
+  needsImageRefresh,
+  uploadMenuItemImage,
+} from "@/features/media/media.api"
+import {
   trackRestaurantChange,
   waitForRestaurantChanges,
 } from "@/features/restaurants/restaurant.api"
@@ -150,7 +154,7 @@ export function useMenu({
   const blocked = saving || loading || !!error || seconds > 0 || retryIn > 0
 
   async function write(
-    target: "item" | "category",
+    target: "item" | "category" | "image",
     send: () => Promise<unknown>,
     success: string
   ) {
@@ -166,21 +170,29 @@ export function useMenu({
         if (categories.isCurrent()) toast.success(success)
       } catch (cause) {
         const failure = toAppError(cause)
+        if (categories.isCurrent()) onRateLimit(failure)
+        if (failure.status === 429) return false
+        if (target === "image") {
+          if (needsImageRefresh(failure)) {
+            onMenuChanged()
+            if (items.isCurrent()) await items.refresh()
+          }
+          throw failure
+        }
         const uncertain = isOutcomeUnknown(failure)
         if (categories.isCurrent()) {
-          onRateLimit(failure)
           if (uncertain)
             toast.warning(
               "Chưa xác nhận được kết quả. Kiểm tra danh sách trước khi thử lại."
             )
           else {
             const reason = explainError(failure)
-            if (failure.status !== 429) setMessage(reason)
+            setMessage(reason)
             if (failure.status === 404 || failure.reason === "ITEM_ARCHIVED")
               toast.error(reason)
           }
         }
-        if (failure.status === 400 || failure.status === 429) return false
+        if (failure.status === 400) return false
         reloadBoth = true
         close =
           uncertain ||
@@ -189,7 +201,7 @@ export function useMenu({
       }
       // Even after leaving management, the parent POS may still be in use.
       onMenuChanged()
-      if (categories.isCurrent()) {
+      if (target !== "image" && categories.isCurrent()) {
         await Promise.all([
           (reloadBoth || target === "category") && categories.refresh(),
           (reloadBoth || target === "item") && items.refresh(),
@@ -200,6 +212,31 @@ export function useMenu({
       busy.current = false
       if (categories.isCurrent()) setSaving(false)
     }
+  }
+
+  async function uploadImage(item: MenuItem, file: File) {
+    const page = items.data
+    if (
+      !canManage ||
+      !page ||
+      item.deleted_at ||
+      item.restaurant_id !== restaurantId ||
+      !items.isCurrent()
+    )
+      return false
+    return write(
+      "image",
+      async () => {
+        const saved = await uploadMenuItemImage(restaurantId, item.id, file)
+        items.replace({
+          ...page,
+          data: page.data.map((entry) =>
+            entry.id === saved.id ? saved : entry
+          ),
+        })
+      },
+      "Đã cập nhật ảnh món ăn."
+    )
   }
 
   const save: SaveMenu = async (change) => {
@@ -278,6 +315,7 @@ export function useMenu({
     query,
     filter,
     save,
+    uploadImage,
     saving,
     loading,
     blocked,

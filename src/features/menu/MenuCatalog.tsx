@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react"
 import Icon from "@/components/AppIcon"
-import Image from "@/components/AppImage"
+import { MenuItemImage } from "./components/MenuItemImage"
 import { TextField } from "@/components/ui/form-field"
 import Button from "@/components/ui/ordering-button"
 import { cn } from "@/lib/utils"
@@ -197,23 +197,7 @@ function MenuItemCard({
     >
       <div className="relative">
         <div className="grid h-32 place-items-center overflow-hidden bg-muted sm:h-36 [@media(max-height:500px)]:h-11">
-          {item.image_url ? (
-            <Image
-              src={item.image_url}
-              alt={item.name}
-              width={360}
-              height={144}
-              loading="lazy"
-              className="size-full object-cover"
-            />
-          ) : (
-            <Icon
-              name="Utensils"
-              size={32}
-              aria-hidden="true"
-              className="text-muted-foreground [@media(max-height:500px)]:ml-3 [@media(max-height:500px)]:justify-self-start"
-            />
-          )}
+          <MenuItemImage item={item} />
         </div>
         <span className="absolute top-2 right-2 inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-1 text-xs font-medium text-card-foreground">
           <span

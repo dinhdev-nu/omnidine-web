@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { expect, test } from "@playwright/test"
-import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
+import { api, apiLogin, createAccount, holdNext } from "./helpers"
+import { exerciseImageUpload } from "./media-flow"
 
 const workspace = "/settings/manage/restaurants"
 
@@ -11,7 +12,7 @@ test("recover a lost creation, configure independently and archive the correct r
   isMobile,
 }) => {
   const owner = await createAccount(request, "Nguyễn An")
-  const headers = await apiLogin(request, owner)
+  const headers = await apiLogin(page.request, owner)
   const field = (name: string) => page.locator(`[name="${name}"]`)
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
@@ -24,8 +25,13 @@ test("recover a lost creation, configure independently and archive the correct r
     city: "Huế",
   }
 
-  await page.goto(workspace)
-  await login(page, owner)
+  const adminRequests: string[] = []
+  page.on("request", (req) => {
+    if (req.url().startsWith(api + "/admin/")) adminRequests.push(req.url())
+  })
+  await page.goto("/admin/users")
+  await expect(page).toHaveURL(workspace)
+  expect(adminRequests).toHaveLength(0)
   await link("Tạo nhà hàng").click()
   await expect(page).toHaveURL("/restaurants/new")
   await button("Tạo nhà hàng").click()
@@ -105,10 +111,14 @@ test("recover a lost creation, configure independently and archive the correct r
       { day: 1, is_closed: false, open_time: "07:00", close_time: "08:00" },
     ],
   })
+  const restaurantRead = page.waitForResponse(resource)
   await page.reload()
   await expect(field("tax_rate")).toHaveValue("8,5")
   await field("tax_rate").fill("0")
   await button("Xóa giờ hoạt động").click()
+  const restaurant = (await (await restaurantRead).json()).data
+  await exerciseImageUpload(page, resource, restaurant, "logo_url")
+  await expect(field("tax_rate")).toHaveValue("0")
   expect(await save()).toEqual({ tax_rate: 0, operating_hours: null })
 
   // Confirm an uncertain profile write through GET before clearing the draft.
@@ -144,6 +154,7 @@ test("recover a lost creation, configure independently and archive the correct r
     await expect(dialog).toHaveCount(0)
     await button("Thêm món mới").first().click()
     await dialog.locator("#menu-item-name").fill("Bún bò")
+    await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
     await dialog.locator("#menu-item-price").fill("45100")
     await dialog
       .locator("#menu-item-category")
@@ -155,7 +166,15 @@ test("recover a lost creation, configure independently and archive the correct r
     await dialog.getByRole("button", { name: "Thêm mới", exact: true }).click()
     const response = await created
     expect(response.status()).toBe(201)
-    itemUrl = resource + "/menu/items/" + (await response.json()).data.id
+    const item = (await response.json()).data
+    itemUrl = resource + "/menu/items/" + item.id
+    await expect(dialog).toHaveCount(0)
+    await button("Chỉnh sửa món Bún bò").click()
+    const description = dialog.locator("#menu-item-description")
+    await description.fill("Mô tả chưa lưu")
+    await exerciseImageUpload(page, itemUrl, item, "image_url")
+    await expect(description).toHaveValue("Mô tả chưa lưu")
+    await button("Hủy").click()
     await expect(dialog).toHaveCount(0)
     await link("Cài đặt nhà hàng").click()
   })
@@ -500,6 +519,7 @@ test("recover a lost creation, configure independently and archive the correct r
   await expect(first.getByRole("link", { name: "Mở POS" })).toHaveCount(0)
   await first.getByRole("link", { name: "Xem chi tiết" }).click()
   await expect(field("name")).toBeDisabled()
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
   await expect(button("Lưu thay đổi")).toHaveCount(0)
   await expect(link("Mở POS")).toHaveCount(0)
 })
