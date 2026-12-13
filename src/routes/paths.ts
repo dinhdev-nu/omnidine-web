@@ -7,6 +7,11 @@ export const AUTH_ROUTE_PATHS = {
   "reset-password": "/auth/reset-password",
 }
 
+export const ADMIN_PATHS = {
+  users: "/admin/users",
+  restaurants: "/admin/restaurants",
+}
+
 export const SETTINGS_BASE_PATH = "/settings"
 export const ACCOUNT_SECTION_PATHS = {
   profile: `${SETTINGS_BASE_PATH}/account/profile`,

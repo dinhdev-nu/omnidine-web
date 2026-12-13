@@ -5,6 +5,7 @@ import { RouteErrorBoundary } from "@/components/navigation/RouteLoadError"
 import { Toaster } from "@/components/ui/sonner"
 import { Spinner } from "@/components/ui/spinner"
 import { SessionBootstrap } from "@/features/auth/SessionBootstrap"
+import { adminRoutes } from "@/routes/admin-routes"
 import { authRoutes } from "@/routes/auth-routes"
 import { RequireSession, SignedOutOnly } from "@/routes/guards/RequireSession"
 import { guestRoutes } from "@/routes/guest-routes"
@@ -39,6 +40,7 @@ function AppRoutes() {
           <Route element={<SessionBootstrap />}>
             <Route element={<SignedOutOnly />}>{authRoutes}</Route>
             <Route element={<RequireSession />}>
+              {adminRoutes}
               {settingsRoutes}
               {restaurantRoutes}
               {posRoutes}
