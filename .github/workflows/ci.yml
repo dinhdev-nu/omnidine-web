@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: dinhdev-nu/omnidine-api
-          ref: 2baea546c953cf67993f853031250da73ad5bcab
+          ref: 51c057089442fe1ae1e90721a59f537c2e2c63f9
           path: api
           persist-credentials: false
       - uses: pnpm/action-setup@v4

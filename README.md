@@ -123,7 +123,7 @@ Mở `http://localhost:4028`. Nếu Vite chọn cổng khác, kiểm tra origin 
 
 ### Browser tests
 
-Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/2baea546c953cf67993f853031250da73ad5bcab). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
+Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/51c057089442fe1ae1e90721a59f537c2e2c63f9). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
 
 ```bash
 pnpm install --frozen-lockfile
