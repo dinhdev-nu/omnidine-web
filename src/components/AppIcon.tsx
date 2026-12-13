@@ -1,29 +1,85 @@
-import React from "react"
-import { HelpCircle, type LucideProps } from "lucide-react"
-import { getAppIcon } from "@/components/app-icon-registry"
+import {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  CreditCard,
+  Edit,
+  Edit2,
+  Eye,
+  EyeOff,
+  FileText,
+  Grid3X3,
+  History,
+  LayoutGrid,
+  List,
+  Menu,
+  Minus,
+  Monitor,
+  Package,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Save,
+  Search,
+  Settings,
+  ShoppingCart,
+  Store,
+  Table,
+  Trash2,
+  UserPlus,
+  Users,
+  Utensils,
+  UtensilsCrossed,
+  X,
+  type LucideProps,
+} from "lucide-react"
 
-export interface AppIconProps extends Omit<LucideProps, "ref"> {
-  name: string
-  size?: number
-  color?: string
-  className?: string
+const icons = {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  CreditCard,
+  Edit,
+  Edit2,
+  Eye,
+  EyeOff,
+  FileText,
+  Grid3X3,
+  History,
+  LayoutGrid,
+  List,
+  Menu,
+  Minus,
+  Monitor,
+  Package,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Save,
+  Search,
+  Settings,
+  ShoppingCart,
+  Store,
+  Table,
+  Trash2,
+  UserPlus,
+  Users,
+  Utensils,
+  UtensilsCrossed,
+  X,
 }
 
-const AppIcon: React.FC<AppIconProps> = ({
-  name,
-  size = 24,
-  color,
-  className = "",
-  ...props
-}) => {
-  const IconComponent = getAppIcon(name) ?? HelpCircle
+export type AppIconName = keyof typeof icons
 
-  return React.createElement(IconComponent, {
-    size,
-    color,
-    className,
-    ...props,
-  })
+type AppIconProps = Omit<LucideProps, "ref" | "name"> & {
+  name: AppIconName
 }
 
-export default AppIcon
+export default function AppIcon({ name, ...props }: AppIconProps) {
+  const Icon = icons[name]
+  return <Icon {...props} />
+}

@@ -32,7 +32,7 @@ interface Metadata {
   review?: ReviewReason
 }
 
-export type PendingAttempt<P> =
+type PendingAttempt<P> =
   | (Metadata & { payload?: P })
   | { requestId: null; payload?: never; review: "damaged" }
 

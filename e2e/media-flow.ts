@@ -89,6 +89,23 @@ export async function exerciseImageUpload(
       await expect(current).toHaveAttribute("src", src)
       await expect(save).toBeEnabled()
 
+      // A proxy can reject a valid file before the API returns a JSON envelope.
+      await page.route(
+        resource + "/image",
+        (route) =>
+          route.fulfill({
+            status: 413,
+            contentType: "text/html",
+            body: "<h1>Payload Too Large</h1>",
+          }),
+        { times: 1 }
+      )
+      await input.setInputFiles(png)
+      await upload.click()
+      await expect(page.getByText(/Ảnh quá lớn/)).toBeVisible()
+      await expect(current).toHaveAttribute("src", src)
+      await expect(save).toBeEnabled()
+
       await input.setInputFiles(png)
       await upload.click()
       await expect(

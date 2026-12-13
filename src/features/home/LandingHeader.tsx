@@ -15,7 +15,7 @@ import { landingLink } from "./landing-link"
 
 const navigationLinks = [
   { label: "Tính năng", href: "/#features" },
-  { label: "Bảng Giá", href: "/#pricing" },
+  { label: "Cách bắt đầu", href: "/#start" },
 ]
 
 export default function LandingHeader() {
@@ -71,7 +71,7 @@ export default function LandingHeader() {
               {accountLink.label}
             </Link>
             <LandingEntryLink className={landingLink()}>
-              Dùng thử miễn phí
+              Tạo tài khoản
             </LandingEntryLink>
           </div>
 
@@ -108,7 +108,7 @@ export default function LandingHeader() {
                   asChild
                   className="min-h-11 px-3 font-medium text-violet-700 dark:text-violet-400"
                 >
-                  <LandingEntryLink>Dùng thử miễn phí</LandingEntryLink>
+                  <LandingEntryLink>Tạo tài khoản</LandingEntryLink>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

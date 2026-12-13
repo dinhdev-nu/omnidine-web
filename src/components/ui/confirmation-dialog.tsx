@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type RefObject } from "react"
 
-import Icon from "@/components/AppIcon"
+import Icon, { type AppIconName } from "@/components/AppIcon"
 import {
   Dialog,
   DialogClose,
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import Button from "@/components/ui/ordering-button"
 import { Spinner } from "@/components/ui/spinner"
 
-export interface ConfirmationDialogProps {
+interface ConfirmationDialogProps {
   isOpen: boolean
   onClose: () => void
   onConfirm: () => void
@@ -22,7 +22,7 @@ export interface ConfirmationDialogProps {
   confirmText?: string
   cancelText?: string
   variant?: "default" | "danger" | "warning" | "success"
-  icon?: string
+  icon?: AppIconName
   isLoading?: boolean
   confirmDisabled?: boolean
   children?: ReactNode

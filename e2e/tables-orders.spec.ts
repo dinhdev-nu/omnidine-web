@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto"
-import { expect, test, type APIRequestContext } from "@playwright/test"
+import { expect, test } from "@playwright/test"
+import { setupMenu, setupSales } from "./sales-fixture"
 import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
 import { exerciseOrderChanges, loseWrite } from "./order-flow"
 import { exerciseRecovery } from "./order-recovery"
@@ -17,70 +17,15 @@ test.beforeAll(async ({ request }) => {
   fixtureHeaders = await apiLogin(request, owner)
 })
 
-async function setupMenu(request: APIRequestContext) {
-  const headers = fixtureHeaders
-  const slug = "ban-" + randomUUID().slice(0, 8)
-
-  async function create(url: string, data: object): Promise<string> {
-    const response = await request.post(url, { headers, data })
-    expect(response.status()).toBe(201)
-    return (await response.json()).data.id
-  }
-
-  const id = await create(api + "/restaurants", {
-    name: "Bếp An",
-    slug,
-    address: "15 Lê Lợi",
-    city: "Huế",
-  })
-  const restaurant = api + "/restaurants/" + id
-  const category = await create(restaurant + "/menu/categories", {
-    name: "Món chính",
-  })
-  const item = await create(restaurant + "/menu/items", {
-    category_id: category,
-    name: "Cơm gà",
-    base_price: 45000,
-  })
-  // A second saleable item keeps ordering open when the chosen dish is disabled.
-  const extra = await create(restaurant + "/menu/items", {
-    category_id: category,
-    name: "Cơm sườn",
-    base_price: 50000,
-  })
-  async function patch(url: string, data: object) {
-    const response = await request.patch(url, { headers, data })
-    expect(response.status()).toBe(200)
-  }
-
-  const tables = restaurant + "/tables"
-  return { restaurant, headers, patch, slug, item, extra, tables }
-}
-
-async function setupSales(request: APIRequestContext) {
-  const menu = await setupMenu(request)
-  const created = await request.post(menu.tables, {
-    headers: menu.headers,
-    data: { table_number: "A1", capacity: 4 },
-  })
-  expect(created.status()).toBe(201)
-  const { data: table } = await created.json()
-  await menu.patch(menu.restaurant + "/publish", { is_published: true })
-  await menu.patch(menu.restaurant + "/online-orders", { accepts_orders: true })
-  return {
-    ...menu,
-    table,
-    pos: "/pos/" + menu.slug,
-    orders: menu.restaurant + "/orders",
-  }
-}
-
 test("keep the table QR through reactivation, rotate it and reconcile a busy table", async ({
   browser,
   page,
   request,
 }) => {
-  const { restaurant, patch, slug, item, tables } = await setupMenu(request)
+  const { restaurant, patch, slug, item, tables } = await setupMenu(
+    request,
+    fixtureHeaders
+  )
   const card = page.getByRole("article", { name: "Bàn A1", exact: true })
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
@@ -292,8 +237,10 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
   page,
   request,
 }) => {
-  const { orders, pos, table, item, headers, tables } =
-    await setupSales(request)
+  const { orders, pos, table, item, headers, tables } = await setupSales(
+    request,
+    fixtureHeaders
+  )
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
   const open = page.getByRole("link", { name: "Xem đơn hàng", exact: true })
@@ -441,7 +388,7 @@ test("replay only the original guest acknowledgment and process the QR order at 
   request,
 }) => {
   test.setTimeout(120_000)
-  const sale = await setupSales(request)
+  const sale = await setupSales(request, fixtureHeaders)
   const { orders, pos, table, item, extra, headers, tables } = sale
   await page.goto(pos + "/orders")
   await login(page, owner)
@@ -497,7 +444,8 @@ test("replay only the original guest acknowledgment and process the QR order at 
     data: { expected_qr_code: table.qr_code },
   })
   expect(rotated.status()).toBe(200)
-  expect((await rotated.json()).data.qr_code).not.toBe(table.qr_code)
+  const newCode = (await rotated.json()).data.qr_code
+  expect(newCode).not.toBe(table.qr_code)
   await guest.reload()
   const replay = guest.waitForResponse(endpoint)
   await button("Thử lại").click()
@@ -512,6 +460,11 @@ test("replay only the original guest acknowledgment and process the QR order at 
   await expect(guest.locator("body")).toContainText(ack.order_number)
   await expect(button("Đặt món")).toHaveCount(0)
   expect(reads).toEqual([])
+  const current = await request.get(tables + "/" + table.id, { headers })
+  expect((await current.json()).data).toMatchObject({
+    qr_code: newCode,
+    active_order_id: ack.id,
+  })
   await guest.close()
 
   await open.click()
@@ -531,7 +484,7 @@ test("guard unresolved submissions and share polling limits", async ({
   browser,
 }) => {
   test.setTimeout(120_000)
-  const sale = await setupSales(request)
+  const sale = await setupSales(request, fixtureHeaders)
   await page.goto(sale.pos)
   await login(page, owner)
   await exerciseRecovery(page, request, browser, sale)
@@ -542,7 +495,7 @@ test("reconcile checkout conflicts and recover receipts on mobile", async ({
   request,
 }) => {
   test.setTimeout(120_000)
-  const sale = await setupSales(request)
+  const sale = await setupSales(request, fixtureHeaders)
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto(sale.pos)
   await login(page, owner)
