@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import Icon from "@/components/AppIcon"
+import Icon, { type AppIconName } from "@/components/AppIcon"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -19,11 +19,10 @@ const iconSizes = {
   icon: "size-4.5",
 }
 
-export interface ButtonProps extends ComponentProps<"button"> {
+interface ButtonProps extends ComponentProps<"button"> {
   variant?: NonNullable<ComponentProps<typeof Button>["variant"]>
   size?: keyof typeof sizes
-  iconName?: string
-  iconPosition?: "left" | "right"
+  iconName?: AppIconName
   fullWidth?: boolean
 }
 
@@ -31,7 +30,6 @@ export default function OrderingButton({
   variant = "default",
   size = "default",
   iconName,
-  iconPosition = "left",
   fullWidth,
   children,
   className,
@@ -60,9 +58,8 @@ export default function OrderingButton({
       )}
       {...props}
     >
-      {iconPosition === "left" && icon}
+      {icon}
       {children}
-      {iconPosition === "right" && icon}
     </Button>
   )
 }

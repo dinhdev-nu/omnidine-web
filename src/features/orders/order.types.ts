@@ -10,7 +10,7 @@ export type OrderItemStatus =
   | "ready"
   | "served"
   | "cancelled"
-export type DiscountType = "none" | "fixed" | "percent"
+type DiscountType = "none" | "fixed" | "percent"
 
 export interface NewOrderItem {
   menu_item_id: string

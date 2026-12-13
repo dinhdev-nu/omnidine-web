@@ -1,5 +1,4 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap");
 
 .pos {
   --background: #f8fafc; /* slate-50 */
@@ -43,10 +42,6 @@
   --border: var(--muted-foreground);
 }
 
-.pos .font-mono {
-  font-family: "JetBrains Mono", monospace;
-}
-
 @layer components {
   /* Micro-interactions */
   .hover-scale {
@@ -55,40 +50,6 @@
 
   .hover-scale:hover {
     transform: scale(1.02);
-  }
-
-  /* Status indicators with pulse animation */
-  .status-pulse {
-    animation: pulse-opacity 2s infinite;
-  }
-
-  @keyframes pulse-opacity {
-    0%,
-    100% {
-      opacity: 0.7;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
-  /* Touch-optimized targets */
-  .touch-target {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  /* Contextual action clustering */
-  .action-cluster {
-    background-color: rgba(248, 250, 252, 0.5);
-    border-radius: 0.75rem;
-    padding: 0.75rem;
-  }
-}
-
-@layer utilities {
-  .shadow-modal {
-    box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
   }
 }
 
@@ -99,9 +60,5 @@
 
   .pos .hover-scale:hover {
     transform: none;
-  }
-
-  .pos .status-pulse {
-    animation: none !important;
   }
 }

@@ -2,7 +2,7 @@ import * as React from "react"
 
 export type Theme = "dark" | "light" | "system"
 
-export type ThemeProviderState = {
+type ThemeProviderState = {
   theme: Theme
   resolvedTheme: "dark" | "light"
   setTheme: (theme: Theme) => void

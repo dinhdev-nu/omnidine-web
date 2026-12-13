@@ -232,7 +232,6 @@ function MenuItemCard({
               variant="default"
               size="sm"
               iconName="Plus"
-              iconPosition="left"
               aria-label={`Thêm ${item.name} vào giỏ hàng`}
               onClick={() => onAddToCart(item)}
               disabled={!item.is_available || disabled}

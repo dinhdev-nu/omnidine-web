@@ -6,24 +6,18 @@ import {
   PerformanceCalloutSection,
   ProductivitySection,
 } from "./landing-main/FeatureSections"
-import {
-  CompanyLogosSection,
-  LandingHeroSection,
-} from "./landing-main/HeroAndLogosSections"
-import { TestimonialsSection } from "./landing-main/TestimonialsSection"
+import { LandingHeroSection } from "./landing-main/LandingHeroSection"
 
 export default function LandingMain() {
   return (
     <>
       <LandingHeroSection />
-      <CompanyLogosSection />
       <CommunicationFeaturesSection />
       <ManagementFeaturesSection />
       <PerformanceCalloutSection />
       <CollaborationSection />
       <ProductivitySection />
       <FinalCalloutSection />
-      <TestimonialsSection />
     </>
   )
 }

@@ -2,7 +2,6 @@ import type { PropsWithChildren } from "react"
 
 import LandingFooter from "@/features/home/LandingFooter"
 import LandingHeader from "@/features/home/LandingHeader"
-import LandingNewsletter from "@/features/home/LandingNewsletter"
 import "@/features/home/landing.css"
 
 export function HomeLayout({ children }: PropsWithChildren) {
@@ -22,7 +21,6 @@ export function HomeLayout({ children }: PropsWithChildren) {
       >
         {children}
       </main>
-      <LandingNewsletter />
       <LandingFooter />
     </div>
   )
