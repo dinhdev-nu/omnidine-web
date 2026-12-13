@@ -5,7 +5,9 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test"
+import { api, apiLogin, createAccount } from "./helpers"
 import { loseWrite } from "./order-flow"
+import { exercisePaymentRecovery, rateLimit } from "./payment-recovery"
 
 function checkout(page: Page) {
   const button = (name: string) =>
@@ -13,7 +15,7 @@ function checkout(page: Page) {
   return {
     open: page.getByRole("link", { name: "Thanh toán", exact: true }),
     submit: button("Xác nhận thu tiền"),
-    retry: button("Thử lại"),
+    retry: button("Gửi lại yêu cầu"),
     check: button("Kiểm tra giao dịch"),
     receipt: page.getByRole("article").filter({
       has: page.getByRole("heading", { name: "Biên nhận thanh toán" }),
@@ -79,12 +81,14 @@ export async function exerciseCashReplay(
   request: APIRequestContext,
   {
     restaurant,
+    slug,
     pos,
     headers,
     item,
     table,
   }: {
     restaurant: string
+    slug: string
     pos: string
     headers: Record<string, string>
     item: string
@@ -155,6 +159,12 @@ export async function exerciseCashReplay(
     const replay = page.waitForResponse(
       (r) => r.url() === endpoint && r.request().method() === "POST"
     )
+    const refreshed = page.waitForResponse(
+      (r) =>
+        writes.length === 2 &&
+        r.request().method() === "GET" &&
+        r.url() === api + "/restaurants/" + slug + "/pos/init"
+    )
     await retry.click()
     const response = await replay
     expect(response.status()).toBe(200)
@@ -165,10 +175,11 @@ export async function exerciseCashReplay(
     })
     expect(writes).toEqual([writes[0], writes[0]])
     await expect(receipt).toContainText(saved.payment.payment_number)
-    const current = await request.get(restaurant + "/tables/" + table.id, {
-      headers,
-    })
-    expect((await current.json()).data.active_order_id).toBe(next.id)
+    const current = await refreshed
+    expect(current.status()).toBe(200)
+    expect((await current.json()).data.tables).toContainEqual(
+      expect.objectContaining({ id: table.id, active_order_id: next.id })
+    )
     const list = await request.get(restaurant + "/payments", {
       headers,
       params: { order_id: orderId },
@@ -206,7 +217,7 @@ export async function exerciseCheckoutConflicts(
     restaurant: string
   }
 ) {
-  const { submit, receipt, check } = checkout(page)
+  const { submit, receipt } = checkout(page)
   async function readyOrder() {
     const create = await request.post(orders, {
       headers,
@@ -233,7 +244,23 @@ export async function exerciseCheckoutConflicts(
     await page.getByRole("button", { name: "Đủ tiền" }).click()
     return { url, order }
   }
-  await test.step("review a changed total and show the payment that won the race", async () => {
+  await test.step("review a changed total and show the other cashier’s payment", async () => {
+    const cashier = await createAccount(request, "Lê An")
+    const invite = await request.post(restaurant + "/staff", {
+      headers,
+      data: { email: cashier.email },
+    })
+    expect(invite.status()).toBe(201)
+    const { data: member } = await invite.json()
+    const staffHeaders = await apiLogin(request, cashier)
+    const accepted = await request.post(
+      api + "/users/me/invitations/" + member.id + "/respond",
+      {
+        headers: staffHeaders,
+        data: { action: "accept", expected_version: member.version },
+      }
+    )
+    expect(accepted.status()).toBe(200)
     const { url, order } = await readyOrder()
     const endpoint = url + "/payments"
     await page.route(
@@ -266,7 +293,7 @@ export async function exerciseCheckoutConflicts(
         const data = route.request().postDataJSON()
         expect(data.expected_total).toBe(40000)
         const winner = await request.post(endpoint, {
-          headers,
+          headers: staffHeaders,
           data: {
             expected_version: data.expected_version,
             expected_total: 40000,
@@ -277,36 +304,28 @@ export async function exerciseCheckoutConflicts(
           },
         })
         expect(winner.status()).toBe(201)
+        expect((await winner.json()).data.payment.processed_by_user_id).toBe(
+          member.user_id
+        )
         await route.continue()
       },
       { times: 1 }
     )
     const conflict = page.waitForResponse(endpoint)
     await submit.click()
-    expect((await conflict).status()).toBe(409)
+    const rejected = await conflict
+    expect(rejected.status()).toBe(409)
+    expect((await rejected.json()).details.reason).toBe("ORDER_CLOSED")
     await expect(receipt).toContainText("BANK-WON")
+    await expect(receipt).toContainText("Lê An")
+    await expect(page.getByText(/Không thu thêm tiền/i)).toBeInViewport({
+      ratio: 1,
+    })
     await expect(submit).toHaveCount(0)
   })
   await test.step("recover by reading the committed payment and preserve history filters", async () => {
-    const { url, order } = await readyOrder()
-    const endpoint = url + "/payments"
-    const writes: string[] = []
-    page.on("request", (req) => {
-      if (req.url() === endpoint && req.method() === "POST")
-        writes.push(req.postDataJSON().idempotency_key)
-    })
-    const { payment } = await loseWrite(page, endpoint, submit, 201)
-    await expect(check).toBeVisible()
-    await page.reload()
-    const read = page.waitForResponse(
-      (res) =>
-        res.url().startsWith(restaurant + "/payments?") &&
-        new URL(res.url()).searchParams.get("order_id") === order.id
-    )
-    await check.click()
-    expect((await read).status()).toBe(200)
-    await expect(receipt).toContainText(payment.payment_number)
-    expect(writes).toEqual([payment.idempotency_key])
+    const { url } = await readyOrder()
+    const payment = await exercisePaymentRecovery(page, url + "/payments")
     await page.goto(pos + "/payments")
     await expect(page.getByRole("link", { name: /Xem biên nhận/ })).toHaveCount(
       2
@@ -330,5 +349,14 @@ export async function exerciseCheckoutConflicts(
     )
     await expect(page.getByLabel("Ngày thu", { exact: true })).toHaveValue(date)
     await expect(link).toBeVisible()
+  })
+  await test.step("keep a payment list cooldown after a reload", async () => {
+    await page.route(restaurant + "/payments?*", rateLimit(30), { times: 1 })
+    const refresh = page.getByRole("button", { name: "Làm mới giao dịch" })
+    await refresh.click()
+    const wait = page.getByRole("button", { name: /^Thử lại sau/ })
+    await expect(wait).toBeDisabled()
+    await page.reload()
+    await expect(wait).toBeDisabled()
   })
 }

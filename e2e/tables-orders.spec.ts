@@ -347,7 +347,10 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
     )
     expect(sent).toHaveLength(1)
 
-    await page.goto(pos + "/orders?orderId=" + order.id.toUpperCase())
+    const filters = "?status=confirmed&order_type=takeaway&page=2"
+    await page.goto(
+      pos + "/orders" + filters + "&orderId=" + order.id.toUpperCase()
+    )
     await button("Hủy món Cơm gà · dòng 2").click()
     const dialog = page.getByRole("dialog")
     await expect(dialog).toContainText("Thêm cơm")
@@ -370,6 +373,10 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
       page.getByRole("link", { name: "Danh sách đơn hàng" })
     ).toBeFocused()
     await exerciseBankTransfer(page, orders + "/" + order.id)
+    await page.getByRole("link", { name: "Quay lại đơn hàng" }).click()
+    await expect(
+      page.getByRole("link", { name: "Danh sách đơn hàng" })
+    ).toHaveAttribute("href", pos + "/orders" + filters)
   })
 
   await test.step("bind the dine-in request to the selected table and cancel", async () => {
@@ -534,8 +541,9 @@ test("reconcile checkout conflicts and recover receipts on mobile", async ({
   page,
   request,
 }) => {
+  test.setTimeout(120_000)
   const sale = await setupSales(request)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 360, height: 640 })
   await page.goto(sale.pos)
   await login(page, owner)
   await expect(
