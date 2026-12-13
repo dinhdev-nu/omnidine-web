@@ -117,7 +117,7 @@ export function AdminList<
         )}
       </div>
       <AdminFilters
-        key={scope}
+        scope={scope}
         values={filters}
         statusKey={statusKey}
         statuses={statuses}
@@ -221,6 +221,7 @@ export function AdminList<
           }
           isCurrent={list.isCurrent}
           rateKey={rateKey + "/status"}
+          generation={generation}
           close={() => setSelected(undefined)}
           finish={(success, message) => {
             setSelected(undefined)

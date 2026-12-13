@@ -5,9 +5,9 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test"
-import { api, apiLogin, createAccount } from "./helpers"
+import { api, apiLogin, createAccount, rateLimit } from "./helpers"
 import { loseWrite } from "./order-flow"
-import { exercisePaymentRecovery, rateLimit } from "./payment-recovery"
+import { exercisePaymentRecovery } from "./payment-recovery"
 import { businessDate, exerciseDailyReport } from "./report-flow"
 
 function checkout(page: Page) {

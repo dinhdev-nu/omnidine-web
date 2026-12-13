@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test"
-import { api, login } from "./helpers"
+import { api, login, rateLimit } from "./helpers"
 
 test("moderate seeded accounts and restaurants without granting POS access", async ({
   page,
@@ -12,6 +12,19 @@ test("moderate seeded accounts and restaurants without granting POS access", asy
   await expect(page).toHaveURL("/admin/users")
   const row = (text: string) =>
     page.locator("main li").filter({ hasText: text })
+  const search = page.getByLabel("Tìm kiếm")
+  async function filter(query: string) {
+    const results = page.waitForResponse(
+      (r) =>
+        r.url().startsWith(api + "/admin/") &&
+        new URL(r.url()).searchParams.get("q") === query
+    )
+    await search.fill(query)
+    await search.press("Enter")
+    expect((await results).status()).toBe(200)
+    await expect(search).toBeFocused()
+  }
+  await filter(admin)
   await expect(row(admin)).toBeVisible()
   await expect(row(admin).getByRole("button")).toHaveCount(0)
   async function update(target: Locator, action: string, reason: string) {
@@ -32,16 +45,55 @@ test("moderate seeded accounts and restaurants without granting POS access", asy
     return (await result.json()).data
   }
   const pending = "pending@omnidine.test"
-  await page.getByLabel("Tìm kiếm").fill(pending)
-  await page.getByRole("button", { name: "Lọc", exact: true }).click()
+  await filter(pending)
   await expect(row(admin)).toHaveCount(0)
   const user = row(pending)
   await update(user, "Khóa tài khoản", "Kiểm tra xác minh")
   await expect(user).toContainText("Đã khóa")
   await update(user, "Mở khóa", "Đã đối chiếu")
   await expect(user).toContainText("Chờ xác minh")
+  await test.step("honor a late status Retry-After after Back and reload", async () => {
+    await filter("pending")
+    const endpoint = api + "/admin/users/*/status"
+    const dialog = page.getByRole("dialog")
+    const confirm = dialog.getByRole("button", { name: "Xác nhận" })
+    async function openLock() {
+      await user.getByRole("button", { name: "Khóa tài khoản" }).click()
+      await dialog.getByLabel("Lý do").fill("Đang kiểm tra")
+    }
+    await openLock()
+    await page.route(
+      endpoint,
+      async (route) => {
+        // Respond only once Back has unmounted the original dialog.
+        await dialog.waitFor({ state: "detached" })
+        await rateLimit(60)(route)
+      },
+      { times: 1 }
+    )
+    const sent = page.waitForRequest(endpoint)
+    await confirm.click()
+    await sent
+    await page.goBack()
+    await expect(search).toHaveValue(pending)
+    async function expectLimited() {
+      await openLock()
+      await expect(dialog.getByRole("status")).toContainText(
+        "Vui lòng thử lại sau"
+      )
+      await expect(confirm).toBeDisabled()
+    }
+    await expectLimited()
+    await page.reload()
+    await expectLimited()
+    await page.keyboard.press("Escape")
+  })
   await page.setViewportSize({ width: 360, height: 740 })
   await page.getByRole("link", { name: "Nhà hàng", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Nhà hàng", exact: true })
+  ).toBeVisible()
+  await filter("demo-a1")
   const restaurant = row("/demo-a1")
   const suspended = await update(restaurant, "Tạm ngưng", "Tạm dừng nhận đơn")
   await expect(

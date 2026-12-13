@@ -5,20 +5,29 @@ import { NativeSelect, TextField } from "@/components/ui/form-field"
 import { filterErrors, filterParams } from "./admin-query"
 
 export function AdminFilters({
+  scope,
   values,
   statuses,
   statusKey,
   disabled,
 }: {
+  scope: string
   values: URLSearchParams
   statuses: Record<string, string>
   statusKey: "status" | "platform_status"
   disabled: boolean
 }) {
   const [, setParams] = useSearchParams()
-  const [q, setQ] = useState(values.get("q") ?? "")
-  const [owner, setOwner] = useState(values.get("owner_id") ?? "")
-  const [status, setStatus] = useState(values.get(statusKey) ?? "")
+  // Back and pagination reset the draft without remounting the active field.
+  const applied = {
+    scope,
+    q: values.get("q") ?? "",
+    owner: values.get("owner_id") ?? "",
+    status: values.get(statusKey) ?? "",
+  }
+  const [draft, setDraft] = useState(applied)
+  if (draft.scope !== scope) setDraft(applied)
+  const { q, owner, status } = draft
   const errors = filterErrors(q, owner)
   const restaurants = statusKey === "platform_status"
 
@@ -39,7 +48,7 @@ export function AdminFilters({
         wrapperClassName="min-w-0 flex-[1_1_12rem]"
         className="border-muted-foreground"
         value={q}
-        onChange={(event) => setQ(event.target.value)}
+        onChange={(event) => setDraft({ ...draft, q: event.target.value })}
         error={errors.q}
       />
       <NativeSelect
@@ -50,7 +59,7 @@ export function AdminFilters({
         }
         className="border-muted-foreground"
         value={status}
-        onChange={(event) => setStatus(event.target.value)}
+        onChange={(event) => setDraft({ ...draft, status: event.target.value })}
       >
         <option value="">Tất cả</option>
         {Object.entries(statuses).map(([value, label]) => (
@@ -66,7 +75,9 @@ export function AdminFilters({
           wrapperClassName="min-w-0 flex-[1_1_14rem]"
           className="border-muted-foreground"
           value={owner}
-          onChange={(event) => setOwner(event.target.value)}
+          onChange={(event) =>
+            setDraft({ ...draft, owner: event.target.value })
+          }
           error={errors.owner}
         />
       )}
@@ -82,9 +93,7 @@ export function AdminFilters({
           variant="ghost"
           disabled={disabled || (!q && !owner && !status && !values.size)}
           onClick={() => {
-            setQ("")
-            setOwner("")
-            setStatus("")
+            setDraft({ scope, q: "", owner: "", status: "" })
             setParams({})
           }}
         >

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type RefObject } from "react"
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
-import { getRetryIn, recordRateLimit } from "@/hooks/read-limit"
+import { getRetryIn, recordRateLimit, watchReadLimit } from "@/hooks/read-limit"
 import { useCooldown } from "@/hooks/useCooldown"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
 import type { AppError } from "@/services/core/types"
@@ -42,6 +42,7 @@ export function AdminStatusDialog({
   loading,
   isCurrent,
   rateKey,
+  generation,
   close,
   finish,
 }: {
@@ -52,6 +53,7 @@ export function AdminStatusDialog({
   loading: boolean
   isCurrent: () => boolean
   rateKey: string
+  generation: number
   close: () => void
   finish: (success: boolean, message: string) => void
 }) {
@@ -59,28 +61,38 @@ export function AdminStatusDialog({
   const [reason, setReason] = useState("")
   const [saving, setSaving] = useState(false)
   const sending = useRef(false)
-  const [initialCooldown] = useState(() => getRetryIn(rateKey))
-  const { seconds, onRateLimit } = useCooldown(initialCooldown)
+  const [initialCooldown] = useState(() => getRetryIn(rateKey, generation))
+  const { seconds, start } = useCooldown(initialCooldown)
+  useLayoutEffect(
+    () => watchReadLimit(rateKey, generation, start),
+    [rateKey, generation, start]
+  )
   const size = [...reason.trim()].length
   const invalid = size > 500 || (reason.length > 0 && !size)
   const blocked = !size || invalid || saving || !!seconds || stale || loading
 
   async function submit() {
-    if (blocked || sending.current || !isCurrent()) return
+    if (
+      blocked ||
+      sending.current ||
+      !isCurrent() ||
+      getRetryIn(rateKey, generation)
+    )
+      return
     sending.current = true
     setSaving(true)
     try {
       const message = await action.submit(reason.trim())
       if (isCurrent()) finish(true, message)
     } catch (cause) {
-      if (!isCurrent()) return
       const error = toAppError(cause)
       if (error.status === 429) {
-        recordRateLimit(rateKey, error.retryAfter ?? 60)
-        onRateLimit(error)
+        // The quota belongs to the original admin and operation, even after navigation.
+        recordRateLimit(rateKey, error.retryAfter ?? 60, generation)
+        if (!isCurrent()) return
         sending.current = false
         setSaving(false)
-      } else {
+      } else if (isCurrent()) {
         finish(false, failureMessage(error))
       }
     }
