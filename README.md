@@ -1,10 +1,10 @@
 <div align="center">
   <p align="center">
-    <img src="./public/banner.png" alt="OmniDine Banner" />
+    <img src="./.github/assets/banner.png" alt="OmniDine Banner" />
   </p>
   <h1 align="center">OmniDine</h1>
   <p align="center">
-    <strong>Hệ thống quản lý chuỗi nhà hàng toàn diện (Multi-Restaurant Management)</strong>
+    <strong>Quản lý nhiều nhà hàng, bán hàng tại quầy và nhận đơn qua QR</strong>
   </p>
 
 
@@ -16,37 +16,7 @@
     <img src="https://img.shields.io/badge/Zustand-443E38?style=for-the-badge&logo=React&logoColor=white" alt="Zustand" />
   </p>
 
-  <p align="center">
-    <a href="#">
-      <img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" alt="Version" />
-    </a>
-  </p>
-
-  <p align="center">
-    <a href="#">Live Demo</a> •
-    <a href="#">Báo lỗi (Issues)</a>
-  </p>
 </div>
-
-<br />
-
-## Preview
-<div align="center">
-  <img src="./public/landing.png" alt="OmniDine Landing" width="100%" />
-  <br><br>
-  <table>
-    <tr>
-      <td><img src="./public/auth.png" alt="OmniDine Dashboard" /></td>
-      <td><img src="./public/settings.png" alt="OmniDine POS" /></td>
-    </tr>
-    <tr>
-      <td><img src="./public/point-of-sale.png" alt="OmniDine POS" /></td>
-      <td><img src="./public/public-restaurants.png" alt="OmniDine Dashboard" /></td>
-    </tr>
-  </table>
-</div>
-
----
 
 ## Table of Contents
 - [About / Overview](#about--overview)
@@ -56,6 +26,7 @@
   - [Installation](#installation)
   - [Running](#running)
   - [Browser tests](#browser-tests)
+  - [Demo](#demo)
 - [Project Structure](#project-structure)
 - [Scripts](#scripts)
 
@@ -83,7 +54,7 @@
 | **Framework** | [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) | Xây dựng UI linh hoạt, an toàn và dễ bảo trì |
 | **Build Tool** | [Vite](https://vitejs.dev/) | Bundler tốc độ cao, hỗ trợ HMR siêu nhanh |
 | **Styling** | [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) | Utility-first CSS và thư viện component tùy biến |
-| **State Management** | [Zustand](https://zustand-demo.pmnd.rs/) | Quản lý global state (Auth, POS, User) nhỏ gọn |
+| **State Management** | [Zustand](https://zustand-demo.pmnd.rs/) | Quản lý phiên đăng nhập |
 | **Routing** | [React Router DOM](https://reactrouter.com/) | Xử lý điều hướng đa tầng (Nested routing) |
 | **Networking** | [Axios](https://axios-http.com/) | HTTP Client với cơ chế Interceptors (Auth) |
 | **Icons** | [Lucide](https://lucide.dev/) | Biểu tượng giao diện |
@@ -123,25 +94,38 @@ Mở `http://localhost:4028`. Nếu Vite chọn cổng khác, kiểm tra origin 
 
 ### Browser tests
 
-Dùng Docker Compose và [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/51c057089442fe1ae1e90721a59f537c2e2c63f9). Trong thư mục BE, khởi động môi trường test riêng cho MongoDB, Redis và Mailpit.
+Dùng [bản API đã ghim trong CI](https://github.com/dinhdev-nu/omnidine-api/tree/51c057089442fe1ae1e90721a59f537c2e2c63f9), Docker Compose và Chromium. Tại FE, chạy `pnpm exec playwright install --only-shell chromium` một lần. Để trống cổng 4028. Mỗi bộ chạy với một project Compose test mới, cùng cấu hình, tách biệt dữ liệu và hạn mức đăng nhập. Không chạy hai bộ song song trên cùng máy nếu dùng cùng cổng.
+
+1. Tại BE, chạy các lệnh dưới đây. Trước bước seed, đặt hai biến môi trường `OMNIDINE_ADMIN_PASSWORD` và `OMNIDINE_SEED_PASSWORD` theo [hướng dẫn BE](https://github.com/dinhdev-nu/omnidine-api/blob/51c057089442fe1ae1e90721a59f537c2e2c63f9/README.md). Dùng hai mật khẩu tạm khác nhau và giữ email mẫu mặc định.
 
 ```bash
+export COMPOSE_PROJECT_NAME=omnidine-web-e2e
 pnpm install --frozen-lockfile
+pnpm build
 pnpm env:setup
 pnpm env:test:up
-NODE_ENV=test pnpm env:start
+pnpm env:check --test
+pnpm env:seed --test
+NODE_ENV=test node dist/main.js
 ```
 
-Với PowerShell, thay dòng cuối bằng hai lệnh `$env:NODE_ENV = "test"` và `pnpm env:start`. Khi [API test](http://127.0.0.1:3002/health/ready) đã sẵn sàng, mở terminal khác tại FE và để trống cổng 4028.
+Với PowerShell, đặt `$env:COMPOSE_PROJECT_NAME = "omnidine-web-e2e"` thay cho lệnh export và chạy `$env:NODE_ENV = "test"` trước `node dist/main.js`. Lệnh `env:test:up` khởi tạo MongoDB replica set cùng index, Redis và Mailpit.
 
-```bash
-pnpm exec playwright install --only-shell chromium
-pnpm test:e2e
-```
+2. Khi [API test sẵn sàng](http://127.0.0.1:3002/health/ready), mở terminal khác tại FE. Đặt `E2E_ADMIN_PASSWORD` và `E2E_SEED_PASSWORD` trùng với hai mật khẩu tương ứng ở trên. Không lưu mật khẩu vào repo hoặc biến `VITE_*`.
+3. Chạy **một** trong hai lệnh. Playwright tự mở FE, gọi API trên cổng 3002 và đọc OTP qua Mailpit trên cổng 18026.
 
-Để chạy cả kiểm thử Admin như CI, dùng DB test riêng mới tạo. Trước khi khởi động API, đặt hai mật khẩu tạm khác nhau theo [hướng dẫn seed BE](https://github.com/dinhdev-nu/omnidine-api/blob/51c057089442fe1ae1e90721a59f537c2e2c63f9/README.md), rồi chạy `pnpm env:seed --test`. Trong terminal FE, đặt `E2E_ADMIN_PASSWORD` bằng mật khẩu Admin của bộ mẫu. Nếu thiếu biến này, Playwright bỏ qua riêng ca Admin. Không dùng thông tin đăng nhập thật.
+| Lệnh | Phạm vi |
+| --- | --- |
+| `pnpm test:e2e` | Hồi quy desktop và mobile qua Vite dev. Thiếu mật khẩu Admin thì bỏ qua ca quản trị. |
+| `pnpm test:acceptance` | Build riêng vào `.codex/acceptance` và chạy Vite preview. Kiểm tra Owner, Staff, QR, tranh chấp, khôi phục phiên, Admin, lịch sử, thực đơn lớn và polling. Cần cả hai mật khẩu. |
 
-Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
+4. Dừng API bằng Ctrl+C và chạy `pnpm env:test:stop` tại BE với cùng `COMPOSE_PROJECT_NAME`. Lặp lại từ bước 1 với tên mới, ví dụ `omnidine-web-acceptance`. Không seed chồng lên dữ liệu cũ. CI dùng hai máy riêng.
+
+Chạy đủ hai bộ để nghiệm thu. Phần mất phản hồi sau khi tạo đơn hoặc thu tiền, gửi lại cùng khóa, đổi QR và bảo vệ lượt bàn mới của E2E-04 nằm trong `tables-orders.spec.ts`. Chạy riêng bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Lỗi mạng và lỗi proxy được tạo ở trình duyệt. Nghiệp vụ đơn, thanh toán và đối soát dùng API thật.
+
+### Demo
+
+Đăng ký hai tài khoản và lấy mã xác minh từ hộp thư test. Chủ nhà hàng tạo nhà hàng, thêm danh mục và món, bật nhận đơn rồi bán mang đi khi chưa công khai. Mời tài khoản thứ hai làm nhân viên. Sau khi chấp nhận lời mời, nhân viên có thể mở POS của nhà hàng đó.
 
 Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ hoặc giao đủ món, chọn **Thanh toán** trên đơn. Nhập số tiền khách đưa hoặc nhập mã chuyển khoản và xác nhận đã nhận đủ tiền.
 
@@ -155,22 +139,13 @@ Admin mở **Quản trị nền tảng** từ menu tài khoản. Khóa hoặc m�
 
 Chọn **Thêm** để tạo dòng riêng cho cùng một món có ghi chú khác. Dùng **+** hoặc **−** để đổi số lượng trên một dòng. Nếu mất phản hồi, kiểm tra hoặc thử lại yêu cầu cũ. Khi có cảnh báo trùng mã, xác minh đơn với khách và nhân viên trước khi xóa bản lưu trên máy.
 
-Chạy riêng nhóm bàn, POS, QR và thanh toán bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Nhóm này mở cả màn hình máy tính và điện thoại.
-
 ---
 
 ## Project Structure
 
-Cấu trúc đích theo feature và quy ước khi phát triển được dẫn trong [tài liệu FE](docs/README.md).
-
-<p align="center">
-    <img src="./public/project-structure.png" alt="OmniDine Banner" />
-  </p>
----
+Mã nghiệp vụ nằm trong [src/features](src/features), chia theo tính năng. [Routes](src/routes), [pages](src/pages) và [layouts](src/layouts) ghép các màn hình. UI dùng chung nằm trong [components](src/components). [services/core](src/services/core) xử lý HTTP và [session-store](src/stores/session-store.ts) quản lý phiên. Xem [tài liệu FE](docs/README.md) để tra quy ước trong workspace dùng chung.
 
 ## Scripts
-
-Dưới đây là các lệnh tiện ích được định nghĩa trong `package.json` sử dụng thường xuyên trong quá trình phát triển:
 
 | Lệnh | Mô tả |
 | :--- | :--- |
@@ -181,3 +156,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
 | `pnpm test:e2e` | Kiểm thử tài khoản, nhà hàng, lời mời, bàn, POS, đặt món qua QR, thanh toán, báo cáo, ảnh và quản trị trên desktop và mobile |
+| `pnpm test:acceptance` | Chạy các kịch bản nghiệm thu trên bản build với API test đã seed |
