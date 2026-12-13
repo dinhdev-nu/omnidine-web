@@ -141,7 +141,11 @@ pnpm test:e2e
 
 Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
 
-Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ đủ món, đơn hiển thị **Sẵn sàng thanh toán**. Thu tiền và biên nhận thuộc F5. Bộ test còn kiểm tra mất phản hồi khi tạo đơn, đổi mã QR, thêm món và xung đột phiên bản khi hai người cùng sửa.
+Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ đủ món, đơn hiển thị **Sẵn sàng thanh toán**. Thu tiền và biên nhận thuộc F5.
+
+Chọn **Thêm** để tạo dòng riêng cho cùng một món có ghi chú khác. Dùng **+** hoặc **−** để đổi số lượng trên một dòng. Nếu mất phản hồi, kiểm tra hoặc thử lại yêu cầu cũ. Khi có cảnh báo trùng mã, xác minh đơn với khách và nhân viên trước khi xóa bản lưu trên máy.
+
+Chạy riêng nhóm bàn, POS và QR bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Nhóm này mở cả màn hình máy tính và điện thoại.
 
 ---
 

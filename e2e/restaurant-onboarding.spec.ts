@@ -288,7 +288,7 @@ test("recover a lost creation, configure independently and archive the correct r
       }
       await update(itemUrl, { base_price: 55000 })
       await expect(cart).toContainText(/55\.000\s*₫/)
-      await add.click()
+      await button("Tăng số lượng Bún bò").click()
       await expect(cart).toContainText(/110\.000\s*₫/)
       await expect(note).toHaveValue("Ít cay")
       await update(itemUrl + "/availability", { is_available: false })

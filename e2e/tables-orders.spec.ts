@@ -2,15 +2,18 @@ import { randomUUID } from "node:crypto"
 import { expect, test, type APIRequestContext } from "@playwright/test"
 import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
 import { exerciseOrderChanges, loseWrite } from "./order-flow"
+import { exerciseRecovery } from "./order-recovery"
 
-// Each flow gets its own restaurant. Share the verified identity, never its session.
+// Reuse one fixture API login. Each browser signs in separately and owns its own restaurant.
 let owner: Awaited<ReturnType<typeof createAccount>>
+let fixtureHeaders: Awaited<ReturnType<typeof apiLogin>>
 test.beforeAll(async ({ request }) => {
   owner = await createAccount(request, "Nguyễn Hà")
+  fixtureHeaders = await apiLogin(request, owner)
 })
 
 async function setupMenu(request: APIRequestContext) {
-  const headers = await apiLogin(request, owner)
+  const headers = fixtureHeaders
   const slug = "ban-" + randomUUID().slice(0, 8)
 
   async function create(url: string, data: object): Promise<string> {
@@ -72,8 +75,7 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   page,
   request,
 }) => {
-  const { restaurant, headers, patch, slug, item, tables } =
-    await setupMenu(request)
+  const { restaurant, patch, slug, item, tables } = await setupMenu(request)
   const card = page.getByRole("article", { name: "Bàn A1", exact: true })
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
@@ -212,8 +214,7 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
 
   await test.step("keep notes and reconcile the QR cart with the current menu", async () => {
     const dish = restaurant + "/menu/items/" + item
-    const note = guest.getByLabel("Ghi chú cho Cơm gà")
-    await note.fill("Ít cay")
+    await guest.getByLabel("Ghi chú cho Cơm gà").fill("Ít cay")
     await patch(dish, { base_price: 55000 })
     await guest.evaluate("window.dispatchEvent(new Event('focus'))")
     await expect(guest.getByText(/Giá đã đổi từ 45\.000/)).toBeVisible()
@@ -224,18 +225,28 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
       guest.getByRole("heading", { name: "Món đã chọn (2)" })
     ).toBeVisible()
     await expect(guest.getByText(/110\.000\s*₫/).first()).toBeVisible()
-    await expect(note).toHaveValue("Ít cay")
+    const first = guest.getByLabel("Ghi chú cho Cơm gà, dòng 1")
+    const second = guest.getByLabel("Ghi chú cho Cơm gà, dòng 2")
+    await expect(first).toHaveValue("Ít cay")
+    await expect(second).toHaveValue("")
+    await second.fill("Không cay")
+    const increase = guest.getByRole("button", {
+      name: "Tăng số lượng Cơm gà, dòng 2",
+    })
+    await increase.click()
     await patch(dish + "/availability", { is_available: false })
     await guest.evaluate("window.dispatchEvent(new Event('focus'))")
-    await expect(guest.getByText("Món này đã ngừng bán.")).toBeVisible()
+    await expect(guest.getByText("Món này đã ngừng bán.")).toHaveCount(2)
+    await expect(increase).toBeDisabled()
+    await guest
+      .getByRole("button", { name: "Giảm số lượng Cơm gà, dòng 2" })
+      .click()
     await expect(
-      guest.getByRole("button", { name: "Tăng số lượng Cơm gà" })
-    ).toBeDisabled()
-    await guest.getByRole("button", { name: "Giảm số lượng Cơm gà" }).click()
-    await expect(
-      guest.getByRole("heading", { name: "Món đã chọn (1)" })
+      guest.getByRole("heading", { name: "Món đã chọn (2)" })
     ).toBeVisible()
     await patch(dish + "/availability", { is_available: true })
+    await guest.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(increase).toBeEnabled()
   })
 
   // An order claims the table after confirmation but before the PATCH reaches the API.
@@ -244,16 +255,17 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   try {
     await toggle("Ngừng dùng")
     await gate.sent
-    const order = await request.post(restaurant + "/orders", {
-      headers,
-      data: {
-        request_id: randomUUID(),
-        order_type: "dine_in",
-        table_id: table.id,
-        items: [{ menu_item_id: item, quantity: 1 }],
-      },
-    })
+    const submitted = guest.waitForResponse(api + "/public/orders")
+    await guest.getByRole("button", { name: "Đặt món" }).click()
+    const order = await submitted
     expect(order.status()).toBe(201)
+    expect(order.request().postDataJSON().items).toEqual([
+      { menu_item_id: item, quantity: 1, notes: "Ít cay" },
+      { menu_item_id: item, quantity: 1, notes: "Không cay" },
+    ])
+    await expect(
+      guest.getByRole("heading", { name: "Đã gửi đơn" })
+    ).toBeVisible()
   } finally {
     gate.release()
   }
@@ -294,18 +306,24 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
     await add.click()
     await type.selectOption("takeaway")
     await page.getByLabel("Ghi chú cho Cơm gà").fill("Ít cơm")
+    await add.click()
+    await page.getByLabel("Ghi chú cho Cơm gà, dòng 2").fill("Thêm cơm")
+    await button("Tăng số lượng Cơm gà, dòng 1").click()
     const { order } = await loseWrite(page, orders, button("Tạo đơn hàng"), 201)
     expect(sent).toEqual([
       {
         request_id: order.request_id,
         order_type: "takeaway",
-        items: [{ menu_item_id: item, quantity: 1, notes: "Ít cơm" }],
+        items: [
+          { menu_item_id: item, quantity: 2, notes: "Ít cơm" },
+          { menu_item_id: item, quantity: 1, notes: "Thêm cơm" },
+        ],
       },
     ])
     expect(order).toMatchObject({
       status: "confirmed",
       table_id: null,
-      total_amount: 45000,
+      total_amount: 135000,
       source: "pos",
     })
     await expect(button("Kiểm tra đơn")).toBeVisible()
@@ -323,10 +341,33 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
       pos + "/orders?orderId=" + order.id
     )
     expect(sent).toHaveLength(1)
+
+    await page.goto(pos + "/orders?orderId=" + order.id.toUpperCase())
+    await button("Hủy món Cơm gà · dòng 2").click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toContainText("Thêm cơm")
+    await expect(dialog).not.toContainText("Ít cơm")
+    await dialog.locator('[name="reason"]').fill("Khách đổi ý")
+    const cancel = page.waitForResponse(
+      orders + "/" + order.id + "/items/" + order.items[1].id
+    )
+    await button("Xác nhận").click()
+    const result = await cancel
+    expect(result.status()).toBe(200)
+    expect((await result.json()).data).toMatchObject({
+      total_amount: 90000,
+      items: [
+        { status: "pending", notes: "Ít cơm", quantity: 2 },
+        { status: "cancelled", notes: "Thêm cơm", quantity: 1 },
+      ],
+    })
+    await expect(
+      page.getByRole("link", { name: "Danh sách đơn hàng" })
+    ).toBeFocused()
   })
 
   await test.step("bind the dine-in request to the selected table and cancel", async () => {
-    await page.reload()
+    await page.goto(pos)
     await add.click()
     await type.selectOption("dine_in")
     await page.locator('[name="pos-order-table"]').selectOption(table.id)
@@ -370,6 +411,14 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
       active_order_id: null,
     })
     await expect(button("Hủy đơn")).toHaveCount(0)
+    const back = page.getByRole("link", { name: "Danh sách đơn hàng" })
+    await expect(back).toBeFocused()
+    await back.click()
+    const create = page.getByRole("link", { name: "Tạo đơn mới" })
+    await expect(create).toBeVisible()
+    await button("Tắt nhận đơn").click()
+    await expect(button("Bật nhận đơn")).toBeEnabled()
+    await expect(create).toHaveCount(0)
   })
 })
 
@@ -465,4 +514,16 @@ test("replay only the original guest acknowledgment and process the QR order at 
   await expect(
     page.getByText("Sẵn sàng thanh toán", { exact: true })
   ).toBeVisible()
+})
+
+test("guard unresolved submissions and share polling limits", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const sale = await setupSales(request)
+  await page.goto(sale.pos)
+  await login(page, owner)
+  await exerciseRecovery(page, request, browser, sale)
 })
