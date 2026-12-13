@@ -141,11 +141,13 @@ pnpm test:e2e
 
 Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
 
-Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ đủ món, đơn hiển thị **Sẵn sàng thanh toán**. Thu tiền và biên nhận thuộc F5.
+Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ hoặc giao đủ món, chọn **Thanh toán** trên đơn. Nhập số tiền khách đưa hoặc nhập mã chuyển khoản và xác nhận đã nhận đủ tiền.
+
+Nếu mất phản hồi khi thu tiền, chọn **Kiểm tra giao dịch** để đối soát hoặc **Thử lại** để gửi lại nguyên yêu cầu cũ. Không thu thêm tiền khi kết quả chưa rõ. Mở **Giao dịch** để lọc theo ngày và phương thức, hoặc **Xem biên nhận** từ đơn đã thanh toán.
 
 Chọn **Thêm** để tạo dòng riêng cho cùng một món có ghi chú khác. Dùng **+** hoặc **−** để đổi số lượng trên một dòng. Nếu mất phản hồi, kiểm tra hoặc thử lại yêu cầu cũ. Khi có cảnh báo trùng mã, xác minh đơn với khách và nhân viên trước khi xóa bản lưu trên máy.
 
-Chạy riêng nhóm bàn, POS và QR bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Nhóm này mở cả màn hình máy tính và điện thoại.
+Chạy riêng nhóm bàn, POS, QR và thanh toán bằng `pnpm test:e2e tables-orders.spec.ts --project=desktop`. Nhóm này mở cả màn hình máy tính và điện thoại.
 
 ---
 
@@ -170,4 +172,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run lint` | Chạy ESLint để phân tích, tìm lỗi code và đảm bảo code style |
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
-| `pnpm test:e2e` | Kiểm thử tài khoản, nhà hàng, lời mời, bàn, POS và đặt món qua QR trên desktop và mobile |
+| `pnpm test:e2e` | Kiểm thử tài khoản, nhà hàng, lời mời, bàn, POS, đặt món qua QR và thanh toán trên desktop và mobile |

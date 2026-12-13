@@ -3,6 +3,11 @@ import { expect, test, type APIRequestContext } from "@playwright/test"
 import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
 import { exerciseOrderChanges, loseWrite } from "./order-flow"
 import { exerciseRecovery } from "./order-recovery"
+import {
+  exerciseCheckoutConflicts,
+  exerciseBankTransfer,
+  exerciseCashReplay,
+} from "./payment-flow"
 
 // Reuse one fixture API login. Each browser signs in separately and owns its own restaurant.
 let owner: Awaited<ReturnType<typeof createAccount>>
@@ -364,6 +369,7 @@ test("reconcile a lost takeaway response and release the correct dine-in table",
     await expect(
       page.getByRole("link", { name: "Danh sách đơn hàng" })
     ).toBeFocused()
+    await exerciseBankTransfer(page, orders + "/" + order.id)
   })
 
   await test.step("bind the dine-in request to the selected table and cancel", async () => {
@@ -428,8 +434,8 @@ test("replay only the original guest acknowledgment and process the QR order at 
   request,
 }) => {
   test.setTimeout(120_000)
-  const { orders, pos, table, item, extra, headers, tables } =
-    await setupSales(request)
+  const sale = await setupSales(request)
+  const { orders, pos, table, item, extra, headers, tables } = sale
   await page.goto(pos + "/orders")
   await login(page, owner)
   await expect(
@@ -509,11 +515,7 @@ test("replay only the original guest acknowledgment and process the QR order at 
     orders + "/" + ack.id,
     extra
   )
-  await page.goto(pos + "/payments/" + ack.id)
-  await expect(page).toHaveURL(pos + "/orders?orderId=" + ack.id)
-  await expect(
-    page.getByText("Sẵn sàng thanh toán", { exact: true })
-  ).toBeVisible()
+  await exerciseCashReplay(page, request, sale, ack.id)
 })
 
 test("guard unresolved submissions and share polling limits", async ({
@@ -526,4 +528,18 @@ test("guard unresolved submissions and share polling limits", async ({
   await page.goto(sale.pos)
   await login(page, owner)
   await exerciseRecovery(page, request, browser, sale)
+})
+
+test("reconcile checkout conflicts and recover receipts on mobile", async ({
+  page,
+  request,
+}) => {
+  const sale = await setupSales(request)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(sale.pos)
+  await login(page, owner)
+  await expect(
+    page.getByRole("button", { name: "Thêm Cơm gà vào giỏ hàng" })
+  ).toBeVisible()
+  await exerciseCheckoutConflicts(page, request, sale)
 })
