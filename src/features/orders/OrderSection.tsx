@@ -1,24 +1,19 @@
 import { useMemo, useRef } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  RefreshCw,
-} from "lucide-react"
+import { ArrowLeft, Plus, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Pagination } from "@/components/Pagination"
+import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import type { MenuCatalogData } from "@/features/menu/menu.types"
 import type { Restaurant } from "@/features/restaurants/restaurant.types"
-import type { ResourceState } from "@/hooks/useResource"
-import { posPath, posOrdersPath } from "@/routes/paths"
+import { parseObjectId } from "@/lib/query"
+import { posPaymentPath, posPath, posOrdersPath } from "@/routes/paths"
 import { OrderDetail } from "./components/OrderDetail"
 import { OrderFilters, type TableOption } from "./components/OrderFilters"
 import { OrderList, OrderHeading } from "./components/OrderList"
 import { useOrderActions } from "./hooks/useOrderActions"
 import { useOrders } from "./hooks/useOrders"
-import { isPendingPage, parseFilters, parseObjectId } from "./order-query"
+import { isPendingPage, parseFilters } from "./order-query"
 import type { OrderFeed } from "./order.types"
 
 interface Props extends MenuCatalogData {
@@ -30,45 +25,6 @@ interface Props extends MenuCatalogData {
   queue: OrderFeed
   refreshPos: () => void
   refreshing: boolean
-}
-
-function LoadState({
-  resource,
-}: {
-  resource: Omit<ResourceState<unknown>, "data">
-}) {
-  const { error, retryable, retryIn, refresh, loading } = resource
-  if (!error)
-    return (
-      <output className="flex items-center justify-center gap-2 py-12">
-        <Spinner />
-        Đang tải đơn…
-      </output>
-    )
-  return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm"
-    >
-      <span>
-        {error.status === 404
-          ? "Không tìm thấy đơn hàng."
-          : error.status === 403
-            ? "Bạn không còn quyền xem đơn hàng."
-            : "Chưa thể cập nhật đơn hàng."}
-      </span>
-      {retryable && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={loading || !!retryIn}
-          onClick={() => void refresh()}
-        >
-          {retryIn ? "Thử lại sau " + retryIn + "s" : "Thử lại"}
-        </Button>
-      )}
-    </div>
-  )
 }
 
 function SelectedOrder({
@@ -98,7 +54,9 @@ function SelectedOrder({
           Danh sách đơn hàng
         </Link>
       </Button>
-      {(!order || detail.error) && <LoadState resource={detail} />}
+      {(!order || detail.error) && (
+        <ResourceStateMessage label="đơn hàng" resource={detail} />
+      )}
       {message && (
         <div
           role="alert"
@@ -129,7 +87,15 @@ function SelectedOrder({
             saving={saving}
             blocked={blocked || refreshing}
             message={message}
-            canCheckout={canCheckout}
+            paymentPath={
+              canCheckout &&
+              (detail.canCheckout ||
+                (order.status === "completed" &&
+                  order.payment_status === "paid" &&
+                  order.payment_id))
+                ? posPaymentPath(restaurant.slug, orderId)
+                : undefined
+            }
             fallbackFocusRef={backLink}
             onChange={apply}
           />
@@ -204,41 +170,20 @@ function Orders({ restaurant, tables, queue, canCreate }: Props) {
         update={update}
         reset={() => setParams({})}
       />
-      {(!data || error) && <LoadState resource={resource} />}
+      {(!data || error) && (
+        <ResourceStateMessage label="đơn hàng" resource={resource} />
+      )}
       {data && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>{data.pagination.total} đơn hàng</p>
-            {last > 1 && (
-              <nav
-                className="flex items-center gap-3"
-                aria-label="Phân trang đơn hàng"
-              >
-                {page > 1 && !retryIn && (
-                  <Button asChild variant="outline" size="icon">
-                    <Link
-                      aria-label="Trang trước"
-                      to={linkTo("page", String(page - 1))}
-                    >
-                      <ChevronLeft />
-                    </Link>
-                  </Button>
-                )}
-                <span>
-                  Trang {page}/{last}
-                </span>
-                {page < last && !retryIn && (
-                  <Button asChild variant="outline" size="icon">
-                    <Link
-                      aria-label="Trang sau"
-                      to={linkTo("page", String(page + 1))}
-                    >
-                      <ChevronRight />
-                    </Link>
-                  </Button>
-                )}
-              </nav>
-            )}
+            <Pagination
+              label="đơn hàng"
+              page={page}
+              last={last}
+              disabled={!!retryIn}
+              linkTo={(n) => linkTo("page", String(n))}
+            />
           </div>
           {data.data.length ? (
             <OrderList

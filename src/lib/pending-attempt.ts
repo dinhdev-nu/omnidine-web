@@ -4,11 +4,27 @@ export function posAttemptKey(userId: string, restaurantId: string) {
   return privatePrefix + userId + ":pos:" + restaurantId
 }
 
+export function checkoutAttemptKey(
+  userId: string,
+  restaurantId: string,
+  orderId: string
+) {
+  return privatePrefix + userId + ":checkout:" + restaurantId + ":" + orderId
+}
+
 export function qrAttemptKey(code: string) {
   return "omnidine:attempt:v1:qr:" + code
 }
 
 export type ReviewReason = "damaged" | "conflict" | "unavailable" | "invalidQr"
+
+export type AttemptPayload =
+  | { request_id: string }
+  | { idempotency_key: string }
+
+function attemptId(payload: AttemptPayload) {
+  return "request_id" in payload ? payload.request_id : payload.idempotency_key
+}
 
 interface Metadata {
   requestId: string
@@ -55,7 +71,7 @@ function metadata(raw: Record<string, unknown>): Metadata | null {
   return { requestId, createdAt }
 }
 
-export function readAttempt<P extends { request_id: string }>(
+export function readAttempt<P extends AttemptPayload>(
   key: string | null,
   validate: (value: unknown) => value is P
 ): PendingAttempt<P> | null {
@@ -72,18 +88,18 @@ export function readAttempt<P extends { request_id: string }>(
   const info = metadata(raw)
   if (!info) return damaged
   if (!("payload" in raw) && key.startsWith(privatePrefix)) return info
-  if (validate(raw.payload) && raw.payload.request_id === info.requestId)
+  if (validate(raw.payload) && attemptId(raw.payload) === info.requestId)
     return { ...info, payload: raw.payload }
   return { ...info, review: info.review ?? "damaged" }
 }
 
 // Storage must succeed before dispatch. Never overwrite an earlier submission.
-export function startAttempt<P extends { request_id: string }>(
+export function startAttempt<P extends AttemptPayload>(
   key: string,
   payload: P
 ) {
   const attempt = {
-    requestId: payload.request_id,
+    requestId: attemptId(payload),
     createdAt: Date.now(),
     payload,
   }

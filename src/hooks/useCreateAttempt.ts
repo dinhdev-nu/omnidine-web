@@ -4,6 +4,7 @@ import {
   markForReview,
   readAttempt,
   startAttempt,
+  type AttemptPayload,
   type ReviewReason,
 } from "@/lib/pending-attempt"
 import { isOutcomeUnknown, toAppError } from "@/services/core/error"
@@ -14,10 +15,15 @@ import { useCooldown } from "./useCooldown"
 interface Options<Draft, Payload, Result> {
   scope: string | null
   generation?: number
+  subject?: string
   build: (draft: Draft, requestId: string) => Payload
   validate: (value: unknown) => value is Payload
   send: (payload: Payload) => Promise<Result>
-  find?: (requestId: string, signal: AbortSignal) => Promise<Result | null>
+  find?: (
+    requestId: string,
+    signal: AbortSignal,
+    payload?: Payload
+  ) => Promise<Result | null>
   explain: (error: AppError) => string
   onConflict?: () => void
 }
@@ -27,6 +33,7 @@ interface Options<Draft, Payload, Result> {
 function rejected(error: AppError, retrying: boolean) {
   if (
     isOutcomeUnknown(error) ||
+    error.reason === "PAYMENT_ORDER_MISMATCH" ||
     error.reason === "RESULT_UNKNOWN" ||
     error.reason === "REFRESH_CONFLICT"
   )
@@ -51,11 +58,12 @@ function reviewReason(
 // The screen is keyed by restaurant and session, or by the scanned QR code.
 export function useCreateAttempt<
   Draft,
-  Payload extends { request_id: string },
+  Payload extends AttemptPayload,
   Result,
 >({
   scope,
   generation,
+  subject = "đơn",
   build,
   validate,
   send,
@@ -66,7 +74,7 @@ export function useCreateAttempt<
   const [pending, setPending] = useState(() => readAttempt(scope, validate))
   const [error, setError] = useState<AppError | null>(null)
   const [result, setResult] = useState<Result | null>(null)
-  // undefined = no lookup yet, null = no matching order yet.
+  // undefined = no lookup yet, null = no match yet.
   const [lookup, setLookup] = useState<Result | null>()
   const [submitting, setSubmitting] = useState(false)
   const { seconds, onRateLimit } = useCooldown()
@@ -117,7 +125,7 @@ export function useCreateAttempt<
         )
         if (!validate(payload)) {
           setError({
-            message: "Vui lòng kiểm tra lại thông tin đơn và số lượng món.",
+            message: "Vui lòng kiểm tra lại thông tin trước khi gửi.",
           })
           return null
         }
@@ -127,7 +135,7 @@ export function useCreateAttempt<
         setPending(readAttempt(scope, validate))
         setError({
           message:
-            "Chưa thể lưu lần gửi an toàn. Hãy kiểm tra bộ nhớ trình duyệt trước khi gửi đơn.",
+            "Chưa thể lưu lần gửi an toàn. Hãy kiểm tra bộ nhớ trình duyệt trước khi gửi.",
         })
         return null
       }
@@ -142,7 +150,8 @@ export function useCreateAttempt<
     setLookup(undefined)
     try {
       let response: Result | null
-      if (check && find) response = await find(requestId, controller.signal)
+      if (check && find)
+        response = await find(requestId, controller.signal, payload)
       else if (!check && payload && !review) response = await send(payload)
       else return null
       if (!current()) return null
@@ -151,11 +160,13 @@ export function useCreateAttempt<
         setLookup(null)
         setError({
           message:
-            "Chưa tìm thấy đơn. Yêu cầu cũ có thể vẫn đang được xử lý. Hãy kiểm tra lại.",
+            "Chưa tìm thấy " +
+            subject +
+            ". Yêu cầu cũ có thể vẫn đang được xử lý. Hãy kiểm tra lại.",
         })
         return null
       }
-      // A lookup identifies an existing order, not the conflicting intent.
+      // A lookup identifies an existing record, not the conflicting intent.
       // A write started on another screen may have settled during the lookup.
       const stored = check ? readAttempt(scope, validate) : null
       if (review || (stored?.requestId === requestId && stored.review)) {
@@ -182,7 +193,7 @@ export function useCreateAttempt<
       if (!reason) setError({ ...failure, message: explain(failure) })
       if (
         [403, 404, 409].includes(failure.status ?? 0) &&
-        !reason &&
+        (!reason || reason === "conflict") &&
         failure.reason !== "REFRESH_CONFLICT"
       )
         onConflict?.()

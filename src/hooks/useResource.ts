@@ -10,6 +10,7 @@ type Loader<T> = (signal: AbortSignal) => Promise<T>
 interface ReadOptions<T> {
   reconcile?: (previous: T, incoming: T) => T
   pollIntervalMs?: number
+  shouldPoll?: (data: T) => boolean
   poll?: (current: T) => { rateKey: string; load: Loader<T> }
   rateKey?: string
 }
@@ -37,7 +38,13 @@ export function useResource<T>(
   load: Loader<T> | null,
   retainOnError = false,
   access: "session" | "public" = "session",
-  { pollIntervalMs = 0, poll, rateKey, reconcile }: ReadOptions<T> = {}
+  {
+    pollIntervalMs = 0,
+    poll,
+    rateKey,
+    reconcile,
+    shouldPoll,
+  }: ReadOptions<T> = {}
 ) {
   const generation = useSessionStore((state) =>
     access === "public" ? null : state.sessionGeneration
@@ -214,10 +221,18 @@ export function useResource<T>(
     }
   }, [load, read, generation, rateKey, pause])
 
+  const stopPolling =
+    current?.data != null && shouldPoll?.(current.data) === false
   // Schedule from the last settled read so a slow response cannot overlap
   // the next poll. Returning to the tab or network triggers a fresh read.
   useEffect(() => {
-    if (!pollIntervalMs || !current || current.loading) return
+    if (
+      !pollIntervalMs ||
+      (stopPolling && !current?.error) ||
+      !current ||
+      current.loading
+    )
+      return
     if (current.error && !canRetry(current.error)) return
     const scope = active.current
     const partial =
@@ -239,7 +254,16 @@ export function useResource<T>(
       // Leaving a polling screen must not cancel a newer foreground refresh.
       if (scope?.polling) scope.pending?.abort()
     }
-  }, [pollIntervalMs, current, read, load, poll, generation, rateKey])
+  }, [
+    pollIntervalMs,
+    stopPolling,
+    current,
+    read,
+    load,
+    poll,
+    generation,
+    rateKey,
+  ])
 
   const revalidate = useCallback(() => read(false), [read])
   const refresh = useCallback(() => read(true), [read])
