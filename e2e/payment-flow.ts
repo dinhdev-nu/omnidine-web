@@ -360,7 +360,11 @@ export async function exerciseCheckoutConflicts(
     await page.reload()
     await expect(wait).toBeDisabled()
   })
-  await exerciseDailyReport(page, request, {
+  // A separate dashboard tab uses the same cookie without sharing POS's
+  // simulated per-tab payment cooldown.
+  const dashboard = await page.context().newPage()
+  await dashboard.setViewportSize({ width: 360, height: 640 })
+  await exerciseDailyReport(dashboard, request, {
     restaurant,
     headers,
     staff,

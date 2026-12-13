@@ -130,6 +130,72 @@ export async function exerciseDailyReport(
     await dateField.fill(date)
     await checkReport(sales, Number(cancelledOn === date))
     await expect(page.getByRole("link", { name: "Mở POS" })).toHaveCount(0)
+    await page.getByRole("link", { name: "Xem giao dịch" }).click()
+    await expect(page.getByLabel("Ngày thu", { exact: true })).toHaveValue(date)
+    const method = page.getByLabel("Phương thức", { exact: true })
+    // A payment at 17:00 UTC belongs to the next business day in Vietnam.
+    await page.route(
+      restaurant + "/payments?*method=cash*",
+      async (route) => {
+        const response = await route.fetch()
+        const json = await response.json()
+        const payment = json.data.data[0]
+        payment.processed_at = payment.receipt.processed_at =
+          date + "T17:00:00.000Z"
+        await route.fulfill({ response, json })
+      },
+      { times: 1 }
+    )
+    await method.selectOption("cash")
+    const listError = page
+      .getByRole("alert")
+      .filter({ hasText: "Chưa thể cập nhật giao dịch" })
+    await listError.getByRole("button", { name: "Thử lại" }).click()
+    const link = page.getByRole("link", {
+      name: "Xem biên nhận " + cash.payment_number,
+    })
+    await expect(link).toBeVisible()
+    const filtered = page.url()
+    const article = page.getByRole("article", { name: "Biên nhận thanh toán" })
+    const detail = restaurant + "/payments/" + cash.payment_id
+    let reads = 0
+    await page.route(
+      detail,
+      async (route) => {
+        const response = await route.fetch()
+        const json = await response.json()
+        if (++reads === 1) delete json.data.receipt.tax_amount
+        else json.data.receipt.items = [null]
+        await route.fulfill({ response, json })
+      },
+      { times: 2 }
+    )
+    await link.click()
+    const error = page
+      .getByRole("alert")
+      .filter({ hasText: "Chưa thể cập nhật biên nhận" })
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const retry = error.getByRole("button", { name: "Thử lại" })
+      await expect(retry).toBeEnabled()
+      await expect(article).toHaveCount(0)
+      expect(reads).toBe(attempt)
+      const next = page.waitForResponse(detail)
+      await retry.click()
+      await next
+    }
+    await expect(article).toContainText(cash.payment_number)
+    await page.reload()
+    await expect(article).toContainText(cash.payment_number)
+    await page
+      .locator("main")
+      .getByRole("link", { name: "Lịch sử thanh toán", exact: true })
+      .click()
+    await expect(page).toHaveURL(filtered)
+    await expect(method).toHaveValue("cash")
+    await expect(link).toBeVisible()
+  })
+
+  await test.step("open the bank receipt from a read-only order", async () => {
     await page
       .getByRole("link", { name: "Lịch sử đơn hàng", exact: true })
       .click()
