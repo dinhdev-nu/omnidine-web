@@ -343,7 +343,7 @@ test("recover a lost creation, configure independently and archive the correct r
   await guest.getByRole("searchbox").fill("bun bo")
   await expect(guest.getByRole("heading", { name: "Bún bò" })).toBeVisible()
   await expect(
-    guest.getByRole("button", { name: /Thêm .* vào giỏ|Mở giỏ hàng/ })
+    guest.getByRole("button", { name: /Thêm .* vào giỏ|Mở giỏ hàng|Đặt món/ })
   ).toHaveCount(0)
   expect(requests.filter((url) => url.includes("/menu"))).toEqual([
     api + "/public/restaurants/" + slug + "/menu",

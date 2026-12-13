@@ -141,6 +141,8 @@ pnpm test:e2e
 
 Playwright tự chạy Vite, tạo tài khoản test và đọc OTP từ Mailpit trên cổng 18026. Khi xong, dừng API bằng Ctrl+C rồi chạy `pnpm env:test:stop` trong thư mục BE.
 
+Để thử luồng QR, mở nhận đơn tại nhà hàng đã công khai và có món đang bán. Mở liên kết QR của bàn trống trong cửa sổ riêng, gửi món rồi vào **Đơn hàng** trên POS để xác nhận hoặc từ chối. Khách chỉ nhận xác nhận gửi đơn. Nhân viên xử lý món tiếp theo trên POS. Khi đã phục vụ đủ món, đơn hiển thị **Sẵn sàng thanh toán**. Thu tiền và biên nhận thuộc F5. Bộ test còn kiểm tra mất phản hồi khi tạo đơn, đổi mã QR, thêm món và xung đột phiên bản khi hai người cùng sửa.
+
 ---
 
 ## Project Structure
@@ -164,4 +166,4 @@ Dưới đây là các lệnh tiện ích được định nghĩa trong `package
 | `pnpm run lint` | Chạy ESLint để phân tích, tìm lỗi code và đảm bảo code style |
 | `pnpm run format` | Dùng Prettier để tự động định dạng chuẩn cho toàn bộ code |
 | `pnpm run typecheck` | Kiểm tra lỗi kiểu tĩnh (TypeScript) mà không build ra file |
-| `pnpm test:e2e` | Kiểm thử tài khoản, tạo và cấu hình nhà hàng, lời mời và đổi nơi làm việc với API test trên các cỡ màn hình |
+| `pnpm test:e2e` | Kiểm thử tài khoản, nhà hàng, lời mời, bàn, POS và đặt món qua QR trên desktop và mobile |

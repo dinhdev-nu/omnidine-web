@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto"
-import { expect, test } from "@playwright/test"
+import { expect, test, type APIRequestContext } from "@playwright/test"
 import { api, apiLogin, createAccount, holdNext, login } from "./helpers"
+import { exerciseOrderChanges, loseWrite } from "./order-flow"
 
-test("keep the table QR through reactivation, rotate it and reconcile a busy table", async ({
-  browser,
-  page,
-  request,
-}) => {
-  const owner = await createAccount(request, "Nguyễn Hà")
+// Each flow gets its own restaurant. Share the verified identity, never its session.
+let owner: Awaited<ReturnType<typeof createAccount>>
+test.beforeAll(async ({ request }) => {
+  owner = await createAccount(request, "Nguyễn Hà")
+})
+
+async function setupMenu(request: APIRequestContext) {
   const headers = await apiLogin(request, owner)
   const slug = "ban-" + randomUUID().slice(0, 8)
 
@@ -33,7 +35,7 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
     base_price: 45000,
   })
   // A second saleable item keeps ordering open when the chosen dish is disabled.
-  await create(restaurant + "/menu/items", {
+  const extra = await create(restaurant + "/menu/items", {
     category_id: category,
     name: "Cơm sườn",
     base_price: 50000,
@@ -44,6 +46,34 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   }
 
   const tables = restaurant + "/tables"
+  return { restaurant, headers, patch, slug, item, extra, tables }
+}
+
+async function setupSales(request: APIRequestContext) {
+  const menu = await setupMenu(request)
+  const created = await request.post(menu.tables, {
+    headers: menu.headers,
+    data: { table_number: "A1", capacity: 4 },
+  })
+  expect(created.status()).toBe(201)
+  const { data: table } = await created.json()
+  await menu.patch(menu.restaurant + "/publish", { is_published: true })
+  await menu.patch(menu.restaurant + "/online-orders", { accepts_orders: true })
+  return {
+    ...menu,
+    table,
+    pos: "/pos/" + menu.slug,
+    orders: menu.restaurant + "/orders",
+  }
+}
+
+test("keep the table QR through reactivation, rotate it and reconcile a busy table", async ({
+  browser,
+  page,
+  request,
+}) => {
+  const { restaurant, headers, patch, slug, item, tables } =
+    await setupMenu(request)
   const card = page.getByRole("article", { name: "Bàn A1", exact: true })
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
@@ -193,7 +223,7 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
     await expect(
       guest.getByRole("heading", { name: "Món đã chọn (2)" })
     ).toBeVisible()
-    await expect(guest.getByText(/110\.000\s*₫/)).toBeVisible()
+    await expect(guest.getByText(/110\.000\s*₫/).first()).toBeVisible()
     await expect(note).toHaveValue("Ít cay")
     await patch(dish + "/availability", { is_available: false })
     await guest.evaluate("window.dispatchEvent(new Event('focus'))")
@@ -239,4 +269,200 @@ test("keep the table QR through reactivation, rotate it and reconcile a busy tab
   ).toBeVisible()
   await expect(add).toBeDisabled()
   await guest.close()
+})
+
+test("reconcile a lost takeaway response and release the correct dine-in table", async ({
+  page,
+  request,
+}) => {
+  const { orders, pos, table, item, headers, tables } =
+    await setupSales(request)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const open = page.getByRole("link", { name: "Xem đơn hàng", exact: true })
+  const add = button("Thêm Cơm gà vào giỏ hàng")
+  const type = page.locator('[name="pos-order-type"]')
+  const sent: object[] = []
+  page.on("request", (req) => {
+    if (req.url() === orders && req.method() === "POST")
+      sent.push(req.postDataJSON())
+  })
+
+  await page.goto(pos)
+  await login(page, owner)
+  await test.step("recover by request_id after reload without replaying creation", async () => {
+    await add.click()
+    await type.selectOption("takeaway")
+    await page.getByLabel("Ghi chú cho Cơm gà").fill("Ít cơm")
+    const { order } = await loseWrite(page, orders, button("Tạo đơn hàng"), 201)
+    expect(sent).toEqual([
+      {
+        request_id: order.request_id,
+        order_type: "takeaway",
+        items: [{ menu_item_id: item, quantity: 1, notes: "Ít cơm" }],
+      },
+    ])
+    expect(order).toMatchObject({
+      status: "confirmed",
+      table_id: null,
+      total_amount: 45000,
+      source: "pos",
+    })
+    await expect(button("Kiểm tra đơn")).toBeVisible()
+    await expect(open).toHaveCount(0)
+    await page.reload()
+    const lookup = page.waitForResponse(
+      (res) =>
+        res.url().startsWith(orders + "?") &&
+        new URL(res.url()).searchParams.get("request_id") === order.request_id
+    )
+    await button("Kiểm tra đơn").click()
+    expect((await lookup).status()).toBe(200)
+    await expect(open).toHaveAttribute(
+      "href",
+      pos + "/orders?orderId=" + order.id
+    )
+    expect(sent).toHaveLength(1)
+  })
+
+  await test.step("bind the dine-in request to the selected table and cancel", async () => {
+    await page.reload()
+    await add.click()
+    await type.selectOption("dine_in")
+    await page.locator('[name="pos-order-table"]').selectOption(table.id)
+    const created = page.waitForResponse(
+      (r) => r.url() === orders && r.request().method() === "POST"
+    )
+    await button("Tạo đơn hàng").click()
+    const response = await created
+    expect(response.status()).toBe(201)
+    const {
+      data: { order },
+    } = await response.json()
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual({
+      request_id: order.request_id,
+      order_type: "dine_in",
+      table_id: table.id,
+      items: [{ menu_item_id: item, quantity: 1 }],
+    })
+    await open.click()
+    await button("Hủy đơn").click()
+    await page
+      .getByRole("dialog")
+      .locator('[name="reason"]')
+      .fill("Khách đổi ý")
+    const cancelled = page.waitForResponse(orders + "/" + order.id + "/cancel")
+    await button("Xác nhận").click()
+    const result = await cancelled
+    expect(result.status()).toBe(200)
+    expect(result.request().postDataJSON()).toEqual({
+      expected_version: order.version,
+      cancel_reason: "Khách đổi ý",
+    })
+    expect((await result.json()).data).toMatchObject({
+      status: "cancelled",
+      total_amount: 45000,
+    })
+    const released = await request.get(tables + "/" + table.id, { headers })
+    expect((await released.json()).data).toMatchObject({
+      status: "available",
+      active_order_id: null,
+    })
+    await expect(button("Hủy đơn")).toHaveCount(0)
+  })
+})
+
+test("replay only the original guest acknowledgment and process the QR order at POS", async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000)
+  const { orders, pos, table, item, extra, headers, tables } =
+    await setupSales(request)
+  await page.goto(pos + "/orders")
+  await login(page, owner)
+  await expect(
+    page.getByRole("link", { name: "Đơn hàng", exact: true })
+  ).toHaveAttribute("aria-current", "page")
+
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const button = (name: string) =>
+    guest.getByRole("button", { name, exact: true })
+  const endpoint = api + "/public/orders"
+  const writes: object[] = []
+  const reads: string[] = []
+  guest.on("request", (req) => {
+    if (req.url() === endpoint && req.method() === "POST")
+      writes.push(req.postDataJSON())
+    if (
+      req.method() === "GET" &&
+      req.url().startsWith(api) &&
+      req.url().includes("/orders")
+    )
+      reads.push(req.url())
+  })
+
+  await guest.goto(new URL("/public/tables/" + table.qr_code, page.url()).href)
+  await button("Thêm Cơm gà vào giỏ hàng").click()
+  await button("Mở giỏ hàng, 1 món").click()
+  await guest.getByLabel("Ghi chú cho Cơm gà").fill("Ít cay")
+  const { acknowledgment: ack } = await loseWrite(
+    guest,
+    endpoint,
+    button("Đặt món"),
+    201
+  )
+  expect(writes).toEqual([
+    {
+      request_id: expect.any(String),
+      qr_code: table.qr_code,
+      items: [{ menu_item_id: item, quantity: 1, notes: "Ít cay" }],
+    },
+  ])
+  await expect(
+    guest.getByRole("heading", { name: "Chưa xác nhận được đơn" })
+  ).toBeVisible()
+  const open = page.getByRole("link", {
+    name: "Xem đơn " + ack.order_number,
+    exact: true,
+  })
+  // The POS list is already open. There is no reload or synthetic focus event.
+  await expect(open).toBeVisible({ timeout: 15000 })
+  const rotated = await request.post(tables + "/" + table.id + "/qr", {
+    headers,
+    data: { expected_qr_code: table.qr_code },
+  })
+  expect(rotated.status()).toBe(200)
+  expect((await rotated.json()).data.qr_code).not.toBe(table.qr_code)
+  await guest.reload()
+  const replay = guest.waitForResponse(endpoint)
+  await button("Thử lại").click()
+  const response = await replay
+  expect(response.status()).toBe(200)
+  expect((await response.json()).data).toEqual({
+    idempotent: true,
+    acknowledgment: ack,
+  })
+  expect(writes).toEqual([writes[0], writes[0]])
+  await expect(guest.getByRole("heading", { name: "Đã gửi đơn" })).toBeVisible()
+  await expect(guest.locator("body")).toContainText(ack.order_number)
+  await expect(button("Đặt món")).toHaveCount(0)
+  expect(reads).toEqual([])
+  await guest.close()
+
+  await open.click()
+  await exerciseOrderChanges(
+    page,
+    request,
+    headers,
+    orders + "/" + ack.id,
+    extra
+  )
+  await page.goto(pos + "/payments/" + ack.id)
+  await expect(page).toHaveURL(pos + "/orders?orderId=" + ack.id)
+  await expect(
+    page.getByText("Sẵn sàng thanh toán", { exact: true })
+  ).toBeVisible()
 })
