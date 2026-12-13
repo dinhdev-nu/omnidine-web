@@ -8,6 +8,7 @@ import {
 import { api, apiLogin, createAccount } from "./helpers"
 import { loseWrite } from "./order-flow"
 import { exercisePaymentRecovery, rateLimit } from "./payment-recovery"
+import { businessDate, exerciseDailyReport } from "./report-flow"
 
 function checkout(page: Page) {
   const button = (name: string) =>
@@ -218,7 +219,7 @@ export async function exerciseCheckoutConflicts(
   }
 ) {
   const { submit, receipt } = checkout(page)
-  async function readyOrder() {
+  async function createOrder() {
     const create = await request.post(orders, {
       headers,
       data: {
@@ -228,9 +229,10 @@ export async function exerciseCheckoutConflicts(
       },
     })
     expect(create.status()).toBe(201)
-    let {
-      data: { order },
-    } = await create.json()
+    return (await create.json()).data.order
+  }
+  async function readyOrder() {
+    let order = await createOrder()
     const url = orders + "/" + order.id
     for (const status of ["preparing", "ready", "served"]) {
       const progress = await request.patch(
@@ -244,7 +246,7 @@ export async function exerciseCheckoutConflicts(
     await page.getByRole("button", { name: "Đủ tiền" }).click()
     return { url, order }
   }
-  await test.step("review a changed total and show the other cashier’s payment", async () => {
+  const staff = await test.step("review competing payments", async () => {
     const cashier = await createAccount(request, "Lê An")
     const invite = await request.post(restaurant + "/staff", {
       headers,
@@ -322,6 +324,7 @@ export async function exerciseCheckoutConflicts(
       ratio: 1,
     })
     await expect(submit).toHaveCount(0)
+    return staffHeaders
   })
   await test.step("recover by reading the committed payment and preserve history filters", async () => {
     const { url } = await readyOrder()
@@ -331,9 +334,7 @@ export async function exerciseCheckoutConflicts(
       2
     )
     await page.getByLabel("Phương thức", { exact: true }).selectOption("cash")
-    const date = new Date(Date.parse(payment.processed_at) + 7 * 3600000)
-      .toISOString()
-      .slice(0, 10)
+    const date = businessDate(payment.processed_at)
     await page.getByLabel("Ngày thu", { exact: true }).fill(date)
     const link = page.getByRole("link", {
       name: "Xem biên nhận " + payment.payment_number,
@@ -358,5 +359,11 @@ export async function exerciseCheckoutConflicts(
     await expect(wait).toBeDisabled()
     await page.reload()
     await expect(wait).toBeDisabled()
+  })
+  await exerciseDailyReport(page, request, {
+    restaurant,
+    headers,
+    staff,
+    pending: await createOrder(),
   })
 }

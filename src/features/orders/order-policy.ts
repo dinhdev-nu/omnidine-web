@@ -18,3 +18,13 @@ export function canCheckoutOrder(order: Order) {
     )
   )
 }
+
+export function hasReceipt(
+  order: Order
+): order is Order & { payment_id: string } {
+  return (
+    order.status === "completed" &&
+    order.payment_status === "paid" &&
+    !!order.payment_id
+  )
+}

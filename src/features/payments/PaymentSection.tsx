@@ -1,10 +1,9 @@
-import { useCallback, useState } from "react"
+import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Plus } from "lucide-react"
 import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import { Button } from "@/components/ui/button"
 import type { Order } from "@/features/orders/order.types"
-import { useResource } from "@/hooks/useResource"
 import { posOrderPath, posPaymentsPath, posPath } from "@/routes/paths"
 import { CheckoutRecovery } from "./components/CheckoutRecovery"
 import { CheckoutForm } from "./components/CheckoutForm"
@@ -16,40 +15,11 @@ import {
   type Checkout,
   type CheckoutProps,
 } from "./hooks/useCheckout"
-import { getPayment, matchesPaidOrder } from "./payment.api"
+import { SavedReceipt } from "./components/SavedReceipt"
 
 function focusWarning(node: HTMLParagraphElement | null) {
   node?.focus({ preventScroll: true })
   node?.scrollIntoView({ block: "start" })
-}
-
-function SavedReceipt({ order, warning }: { order: Order; warning: boolean }) {
-  const { restaurant_id, payment_id } = order
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      if (!payment_id) throw new Error("Thiếu giao dịch.")
-      return getPayment(restaurant_id, payment_id, signal)
-    },
-    [restaurant_id, payment_id]
-  )
-  const resource = useResource(payment_id ? load : null, false, "session", {
-    rateKey: "payment/" + restaurant_id + "/" + payment_id,
-  })
-  if (!payment_id)
-    return (
-      <p role="alert">
-        Đơn đã thanh toán nhưng thiếu mã giao dịch. Hãy liên hệ quản lý.
-      </p>
-    )
-  if (resource.data && !matchesPaidOrder(order, resource.data))
-    return (
-      <p role="alert">Biên nhận không khớp với đơn. Hãy liên hệ quản lý.</p>
-    )
-  return resource.data ? (
-    <Receipt receipt={resource.data.receipt} focusOnMount={!warning} />
-  ) : (
-    <ResourceStateMessage resource={resource} label="biên nhận" />
-  )
 }
 
 function CheckoutEditor({
@@ -175,7 +145,12 @@ function CheckoutView(props: CheckoutProps) {
               Đơn đã có giao dịch. Không thu thêm tiền.
             </p>
           )}
-          <SavedReceipt order={order} warning={warnPaid} />
+          <SavedReceipt
+            restaurantId={order.restaurant_id}
+            paymentId={order.payment_id}
+            order={order}
+            focusOnMount={!warnPaid}
+          />
         </div>
       )}
       {order && !paid && !pending && !receipt && (

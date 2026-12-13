@@ -7,7 +7,8 @@ import { newerOrder, canCheckoutOrder } from "../order-policy"
 export function useOrderDetail(
   restaurantId: string,
   slug: string,
-  orderId?: string
+  orderId?: string,
+  mode: "pos" | "history" = "pos"
 ) {
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -18,7 +19,7 @@ export function useOrderDetail(
     [restaurantId, slug, orderId]
   )
   const detail = useResource(orderId ? load : null, true, "session", {
-    pollIntervalMs: 5000,
+    pollIntervalMs: mode === "pos" ? 5000 : 0,
     shouldPoll: (order) =>
       order.status !== "completed" && order.status !== "cancelled",
     rateKey: "order/" + restaurantId + "/" + orderId,

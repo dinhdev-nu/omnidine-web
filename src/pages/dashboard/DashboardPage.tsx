@@ -1,4 +1,5 @@
-import { useParams } from "react-router-dom"
+import { Activity, lazy, Suspense } from "react"
+import { useParams, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { DashboardLayout } from "@/layouts/dashboard/DashboardLayout"
@@ -8,10 +9,14 @@ import {
 } from "@/features/restaurants/RestaurantChannels"
 import { RestaurantSettings } from "@/features/restaurants/RestaurantSettings"
 import { useRestaurant } from "@/features/restaurants/useRestaurant"
+import { parseObjectId } from "@/lib/query"
+import { useSessionStore } from "@/stores/session-store"
+
+const History = lazy(() => import("./DashboardHistory"))
 
 export default function DashboardPage() {
-  const { id = "" } = useParams()
-  if (!/^[a-f\d]{24}$/i.test(id))
+  const id = parseObjectId(useParams().id ?? null)
+  if (!id)
     return (
       <DashboardLayout restaurant={null}>
         <p role="alert">Không tìm thấy nhà hàng.</p>
@@ -37,11 +42,24 @@ function RestaurantDashboard({ id }: { id: string }) {
     save,
     uploadImage,
   } = useRestaurant(id)
+  const userId = useSessionStore((s) => s.user?.id)
+  const [params] = useSearchParams()
+  const query = params.get("view")
+  const view =
+    query === "reports" || query === "payments" || query === "orders"
+      ? query
+      : undefined
   const archived = !!restaurant?.deleted_at
   const inaccessible =
     error?.status === 403 || error?.status === 404 || error?.status === 400
+  if (restaurant && (restaurant.id !== id || restaurant.owner_id !== userId))
+    return (
+      <DashboardLayout restaurant={null}>
+        <p role="alert">Bạn không có quyền quản lý nhà hàng này.</p>
+      </DashboardLayout>
+    )
   return (
-    <DashboardLayout restaurant={restaurant}>
+    <DashboardLayout view={view} restaurant={restaurant}>
       {error && (
         <div
           role="alert"
@@ -91,40 +109,53 @@ function RestaurantDashboard({ id }: { id: string }) {
               mới dù đã bật nhận đơn. {restaurant.platform_status_reason}
             </p>
           )}
-          {!archived && (
-            <RestaurantChannels
-              restaurant={restaurant}
-              disabled={blocked}
-              action={action}
-              publish={publish}
-              receive={receive}
-            />
-          )}
-          {message && !archived && (
-            <p
-              role="alert"
-              className="rounded-xl border border-destructive/50 p-3 text-sm text-destructive"
+          {view && (
+            <Suspense
+              fallback={
+                <output className="flex justify-center py-14">
+                  <Spinner /> Đang tải…
+                </output>
+              }
             >
-              {message} {seconds > 0 && `Thử lại sau ${seconds}s.`}
-            </p>
+              <History view={view} restaurantId={id} slug={restaurant.slug} />
+            </Suspense>
           )}
-          <div id="restaurant-profile" tabIndex={-1} className="scroll-mt-24">
-            <RestaurantSettings
-              restaurant={restaurant}
-              disabled={blocked}
-              saving={action === "profile"}
-              onUpload={uploadImage}
-              onSave={save}
-            />
-          </div>
-          {!archived && (
-            <ArchiveRestaurant
-              name={restaurant.name}
-              disabled={blocked}
-              saving={action === "archive"}
-              archive={archive}
-            />
-          )}
+          <Activity mode={view ? "hidden" : "visible"}>
+            {!archived && (
+              <RestaurantChannels
+                restaurant={restaurant}
+                disabled={blocked}
+                action={action}
+                publish={publish}
+                receive={receive}
+              />
+            )}
+            {message && !archived && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/50 p-3 text-sm text-destructive"
+              >
+                {message} {seconds > 0 && `Thử lại sau ${seconds}s.`}
+              </p>
+            )}
+            <div id="restaurant-profile" tabIndex={-1} className="scroll-mt-24">
+              <RestaurantSettings
+                restaurant={restaurant}
+                disabled={blocked}
+                saving={action === "profile"}
+                onUpload={uploadImage}
+                onSave={save}
+              />
+            </div>
+            {!archived && (
+              <ArchiveRestaurant
+                name={restaurant.name}
+                disabled={blocked}
+                saving={action === "archive"}
+                archive={archive}
+              />
+            )}
+          </Activity>
         </>
       )}
     </DashboardLayout>

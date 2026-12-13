@@ -1,24 +1,18 @@
-import { useMemo, useRef } from "react"
+import { useRef } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Plus, RefreshCw } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Pagination } from "@/components/Pagination"
 import { ResourceStateMessage } from "@/components/ResourceStateMessage"
 import type { MenuCatalogData } from "@/features/menu/menu.types"
 import type { Restaurant } from "@/features/restaurants/restaurant.types"
 import { parseObjectId } from "@/lib/query"
-import {
-  posOrderPath,
-  posPaymentPath,
-  posPath,
-  posOrdersPath,
-} from "@/routes/paths"
+import { posPaymentPath, posOrdersPath } from "@/routes/paths"
+import { OrderBrowser } from "./components/OrderBrowser"
 import { OrderDetail } from "./components/OrderDetail"
-import { OrderFilters, type TableOption } from "./components/OrderFilters"
-import { OrderList, OrderHeading } from "./components/OrderList"
+import type { TableOption } from "./components/OrderFilters"
+import { OrderHeading } from "./components/OrderList"
 import { useOrderActions } from "./hooks/useOrderActions"
-import { useOrders } from "./hooks/useOrders"
-import { isPendingPage, parseFilters } from "./order-query"
+import { hasReceipt } from "./order-policy"
 import type { OrderFeed } from "./order.types"
 
 interface Props extends MenuCatalogData {
@@ -93,116 +87,13 @@ function SelectedOrder({
             blocked={blocked || refreshing}
             message={message}
             paymentPath={
-              canCheckout &&
-              (detail.canCheckout ||
-                (order.status === "completed" &&
-                  order.payment_status === "paid" &&
-                  order.payment_id))
+              canCheckout && (detail.canCheckout || hasReceipt(order))
                 ? posPaymentPath(restaurant.slug, orderId, params)
                 : undefined
             }
             fallbackFocusRef={backLink}
             onChange={apply}
           />
-        </>
-      )}
-    </>
-  )
-}
-
-function Orders({ restaurant, tables, queue, canCreate }: Props) {
-  const [params, setParams] = useSearchParams()
-  const query = useMemo(() => parseFilters(params), [params])
-  const page = query.page ?? 1
-  const pendingOnly = isPendingPage(query)
-  const list = useOrders(
-    pendingOnly ? undefined : restaurant.id,
-    restaurant.slug,
-    query
-  )
-  const resource = pendingOnly ? queue : list
-  const { data, error, loading, retryIn } = resource
-  const last = Math.max(1, data?.pagination.total_pages ?? 1)
-  function pageLink(page: number) {
-    const next = new URLSearchParams(params)
-    next.set("page", String(page))
-    return posOrdersPath(restaurant.slug, next)
-  }
-  function update(key: string, value: string) {
-    const next = new URLSearchParams(params)
-    next.delete("page")
-    if (key === "order_type" && value === "takeaway") next.delete("table_id")
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next)
-  }
-  if (data && page > last) return <Navigate to={pageLink(last)} replace />
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold sm:text-2xl">Đơn hàng</h2>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading || !!retryIn}
-            onClick={() => void resource.refresh()}
-            aria-label="Làm mới đơn hàng"
-          >
-            <RefreshCw
-              className={
-                loading ? "animate-spin motion-reduce:animate-none" : ""
-              }
-            />
-            <span className="hidden sm:inline">Làm mới</span>
-          </Button>
-          {canCreate && (
-            <Button asChild>
-              <Link to={posPath(restaurant.slug)}>
-                <Plus />
-                Tạo đơn mới
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-      <OrderFilters
-        query={query}
-        tables={tables}
-        disabled={!!retryIn}
-        update={update}
-        reset={() => setParams({})}
-      />
-      {(!data || error) && (
-        <ResourceStateMessage label="đơn hàng" resource={resource} />
-      )}
-      {data && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <p>{data.pagination.total} đơn hàng</p>
-            <Pagination
-              label="đơn hàng"
-              page={page}
-              last={last}
-              disabled={!!retryIn}
-              linkTo={pageLink}
-            />
-          </div>
-          {data.data.length ? (
-            <OrderList
-              orders={data.data}
-              linkTo={(id) => posOrderPath(restaurant.slug, id, params)}
-            />
-          ) : (
-            <p
-              role="status"
-              className="rounded-lg border border-dashed p-8 text-center text-sm"
-            >
-              {pendingOnly
-                ? "Không có đơn QR chờ xác nhận."
-                : "Không tìm thấy đơn hàng."}
-            </p>
-          )}
         </>
       )}
     </>
@@ -224,7 +115,11 @@ export default function OrderSection(props: Props) {
       {id ? (
         <SelectedOrder key={id} orderId={id} params={params} {...props} />
       ) : (
-        <Orders {...props} />
+        <OrderBrowser
+          restaurantId={props.restaurant.id}
+          slug={props.restaurant.slug}
+          pos={props}
+        />
       )}
     </section>
   )

@@ -3,6 +3,9 @@ import { Link, useLocation } from "react-router-dom"
 import { Dialog } from "radix-ui"
 import {
   Archive,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Wallet,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -15,10 +18,12 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import type { Restaurant } from "@/features/restaurants/restaurant.types"
+import { dashboardPath } from "@/routes/paths"
 import { cn } from "@/lib/utils"
 
 interface DashboardProps {
   restaurant: Restaurant
+  view?: string
 }
 
 interface NavigationProps extends DashboardProps {
@@ -44,12 +49,25 @@ const sections = [
   },
 ]
 
-function Navigation({ restaurant, collapsed, onSelect }: NavigationProps) {
+const historyLinks = [
+  { id: "reports", label: "Báo cáo ngày", icon: ChartNoAxesCombined },
+  { id: "orders", label: "Lịch sử đơn hàng", icon: ClipboardList },
+  { id: "payments", label: "Lịch sử thanh toán", icon: Wallet },
+]
+
+function Navigation({
+  restaurant,
+  view,
+  collapsed,
+  onSelect,
+}: NavigationProps) {
   const { hash } = useLocation()
   const links = sections.filter(
     ({ activeOnly }) => !activeOnly || !restaurant.deleted_at
   )
-  const current = links.find(({ id }) => "#" + id === hash) ?? links[0]
+  const current =
+    view ?? (links.find(({ id }) => "#" + id === hash) ?? links[0]).id
+  const base = dashboardPath(restaurant.id)
 
   return (
     <>
@@ -88,44 +106,52 @@ function Navigation({ restaurant, collapsed, onSelect }: NavigationProps) {
         aria-label="Các mục bảng điều khiển"
         className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4"
       >
-        {links.map(({ id, label, icon: Icon }) => (
-          <Link
-            key={id}
-            to={"#" + id}
-            replace
-            aria-current={id === current.id ? "location" : undefined}
-            title={collapsed ? label : undefined}
-            onClick={() => onSelect?.(id)}
-            className={cn(
-              "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              collapsed && "justify-center",
-              id === current.id
-                ? "bg-sidebar-accent/40 font-semibold text-sidebar-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            )}
-          >
-            {id === current.id && (
-              <span
-                aria-hidden="true"
-                className="absolute left-0 h-6 w-1 rounded-r-full bg-accent"
-              />
-            )}
-            <Icon
+        {[...links, ...historyLinks].map(({ id, label, icon: Icon }) => {
+          const section = id.startsWith("restaurant-")
+          return (
+            <Link
+              key={id}
+              to={base + (section ? "#" : "?view=") + id}
+              replace={!view && section}
+              aria-current={id === current ? "location" : undefined}
+              title={collapsed ? label : undefined}
+              onClick={() =>
+                onSelect?.(section ? id : "dashboard-main-content")
+              }
               className={cn(
-                "size-5 shrink-0",
-                id === current.id && "text-accent"
+                "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+                collapsed && "justify-center",
+                id === "reports" && "mt-5",
+                id === current
+                  ? "bg-sidebar-accent/40 font-semibold text-sidebar-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
               )}
-              aria-hidden="true"
-            />
-            <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
-          </Link>
-        ))}
+            >
+              {id === current && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 h-6 w-1 rounded-r-full bg-accent"
+                />
+              )}
+              <Icon
+                className={cn(
+                  "size-5 shrink-0",
+                  id === current && "text-accent"
+                )}
+                aria-hidden="true"
+              />
+              <span className={collapsed ? "sr-only" : "truncate"}>
+                {label}
+              </span>
+            </Link>
+          )
+        })}
       </nav>
     </>
   )
 }
 
-export function DashboardSidebar({ restaurant }: DashboardProps) {
+export function DashboardSidebar({ restaurant, view }: DashboardProps) {
   const [collapsed, setCollapsed] = useState(false)
   return (
     <aside
@@ -134,7 +160,7 @@ export function DashboardSidebar({ restaurant }: DashboardProps) {
         collapsed ? "w-[72px]" : "w-[260px]"
       )}
     >
-      <Navigation restaurant={restaurant} collapsed={collapsed} />
+      <Navigation restaurant={restaurant} view={view} collapsed={collapsed} />
       <div className="border-t border-sidebar-border p-3">
         <Button
           type="button"
@@ -157,7 +183,7 @@ export function DashboardSidebar({ restaurant }: DashboardProps) {
   )
 }
 
-export function DashboardDrawer({ restaurant }: DashboardProps) {
+export function DashboardDrawer({ restaurant, view }: DashboardProps) {
   const [open, setOpen] = useState(false)
   const destination = useRef<string | null>(null)
   return (
@@ -202,6 +228,7 @@ export function DashboardDrawer({ restaurant }: DashboardProps) {
             </Button>
           </Dialog.Close>
           <Navigation
+            view={view}
             restaurant={restaurant}
             onSelect={(id) => {
               destination.current = id

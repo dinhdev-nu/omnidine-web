@@ -1,5 +1,5 @@
 import { useEffect, type PropsWithChildren } from "react"
-import { Link, useLocation } from "react-router-dom"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Monitor, Moon, Sun, Utensils } from "lucide-react"
 import { useTheme } from "@/components/theme-context"
 import { Button } from "@/components/ui/button"
@@ -12,8 +12,9 @@ import "./analysis-reporting.css"
 
 export function DashboardLayout({
   restaurant,
+  view,
   children,
-}: PropsWithChildren<{ restaurant: Restaurant | null }>) {
+}: PropsWithChildren<{ restaurant: Restaurant | null; view?: string }>) {
   const desktop = useDesktop()
   const { resolvedTheme, setTheme } = useTheme()
   const dark = resolvedTheme === "dark"
@@ -21,15 +22,21 @@ export function DashboardLayout({
   const workspace = archived
     ? WORKSPACE_PATH + "?view=archived"
     : WORKSPACE_PATH
-  const location = useLocation()
+  const { hash } = useLocation()
+  const [params] = useSearchParams()
+  const detail = params.get("paymentId") ?? params.get("orderId")
   const restaurantId = restaurant?.id
 
   useEffect(() => {
-    if (!restaurantId || !location.hash.startsWith("#restaurant-")) return
-    const target = document.getElementById(location.hash.slice(1))
+    if (view) {
+      window.scrollTo(0, 0)
+      return
+    }
+    if (!restaurantId || !hash.startsWith("#restaurant-")) return
+    const target = document.getElementById(hash.slice(1))
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: "start" })
-  }, [location, restaurantId])
+  }, [hash, restaurantId, view, detail])
 
   return (
     <div className="analysis-reporting flex min-h-dvh bg-background text-foreground">
@@ -39,15 +46,21 @@ export function DashboardLayout({
       >
         Chuyển đến nội dung chính
       </a>
-      {restaurant && desktop && <DashboardSidebar restaurant={restaurant} />}
+      {restaurant && desktop && (
+        <DashboardSidebar view={view} restaurant={restaurant} />
+      )}
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:px-6">
           {restaurant && !desktop && (
-            <DashboardDrawer restaurant={restaurant} />
+            <DashboardDrawer view={view} restaurant={restaurant} />
           )}
           <div className="min-w-0 flex-1">
             <h1 className="text-base leading-tight font-semibold sm:text-xl">
-              {archived ? "Nhà hàng đã lưu trữ" : "Cài đặt nhà hàng"}
+              {archived
+                ? "Nhà hàng đã lưu trữ"
+                : view
+                  ? "Báo cáo và lịch sử"
+                  : "Cài đặt nhà hàng"}
             </h1>
             {!desktop && restaurant && (
               <p

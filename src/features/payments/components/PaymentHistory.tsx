@@ -21,9 +21,11 @@ import { listPayments } from "../payment.api"
 export function PaymentHistory({
   restaurantId,
   slug,
+  dashboard = false,
 }: {
   restaurantId: string
   slug: string
+  dashboard?: boolean
 }) {
   const userId = useSessionStore((s) => s.user?.id)
   const [params, setParams] = useSearchParams()
@@ -49,7 +51,8 @@ export function PaymentHistory({
   const { data, error, retryIn, loading } = resource
   const last = Math.max(1, data?.pagination.total_pages ?? 1)
 
-  const filters = new URLSearchParams()
+  const base = dashboard ? { view: "payments" } : undefined
+  const filters = new URLSearchParams(base)
   if (date) filters.set("date", date)
   if (method) filters.set("method", method)
   function update(key: string, value: string) {
@@ -66,11 +69,21 @@ export function PaymentHistory({
   const linkTo = (value: number) => "?" + pageParams(value)
   if (data && page > last) return <Navigate to={linkTo(last)} replace />
   const history = pageParams(page)
-  history.set("from", "history")
+  if (!dashboard) history.set("from", "history")
+  function receiptLink(id: string, orderId: string) {
+    if (!dashboard) return posPaymentPath(slug, orderId) + "?" + history
+    const query = new URLSearchParams(history)
+    query.set("paymentId", id)
+    return "?" + query
+  }
 
   return (
     <section
-      className="mx-auto max-w-7xl min-w-0 space-y-4 p-3 sm:p-5"
+      className={
+        dashboard
+          ? "min-w-0 space-y-4"
+          : "mx-auto max-w-7xl min-w-0 space-y-4 p-3 sm:p-5"
+      }
       aria-label="Giao dịch"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +128,7 @@ export function PaymentHistory({
           type="button"
           variant="ghost"
           disabled={!date && !method}
-          onClick={() => setParams({})}
+          onClick={() => setParams(base ?? {})}
         >
           Xóa bộ lọc
         </Button>
@@ -136,7 +149,7 @@ export function PaymentHistory({
             />
           </div>
           {data.data.length ? (
-            <PaymentList payments={data.data} slug={slug} history={history} />
+            <PaymentList payments={data.data} receiptLink={receiptLink} />
           ) : (
             <p
               role="status"
@@ -153,12 +166,10 @@ export function PaymentHistory({
 
 function PaymentList({
   payments,
-  slug,
-  history,
+  receiptLink,
 }: {
   payments: Payment[]
-  slug: string
-  history: URLSearchParams
+  receiptLink: (id: string, orderId: string) => string
 }) {
   return (
     <div className="overflow-hidden rounded-lg border bg-card text-sm">
@@ -196,7 +207,7 @@ function PaymentList({
               >
                 <td>
                   <Link
-                    to={posPaymentPath(slug, order_id) + "?" + history}
+                    to={receiptLink(id, order_id)}
                     aria-label={"Xem biên nhận " + payment_number}
                     className="font-medium text-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
